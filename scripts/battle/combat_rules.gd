@@ -4,6 +4,7 @@ extends RefCounted
 ## Tune the constants below to balance the game.
 
 const Combatant := preload("res://scripts/battle/combatant.gd")
+const Loot := preload("res://scripts/core/loot.gd")
 
 ## Higher = defense matters less. Damage is multiplied by K / (K + defense).
 const DEFENSE_CONSTANT := 30.0
@@ -43,7 +44,9 @@ const BOSS_STUN_FACTOR := 0.5
 
 const POTION_HEAL_PERCENT := 0.35
 const POTION_MIN_HEAL := 30
-const MAX_POTIONS := 5
+const MANA_POTION_PERCENT := 0.4
+const MANA_POTION_MIN := 20
+const MAX_POTIONS := 10
 const START_POTIONS := 3
 
 ## Monster XP grows by this fraction per level above the monster's base level.
@@ -116,6 +119,10 @@ static func player_goes_first(player: Combatant, enemy: Combatant) -> bool:
 
 static func potion_heal_amount(c: Combatant) -> int:
 	return maxi(POTION_MIN_HEAL, roundi(c.max_health * POTION_HEAL_PERCENT))
+
+
+static func mana_potion_amount(c: Combatant) -> int:
+	return maxi(MANA_POTION_MIN, roundi(c.max_mana * MANA_POTION_PERCENT))
 
 
 static func skill_heal_amount(c: Combatant, heal_percent: float) -> int:
@@ -199,31 +206,39 @@ static func make_monster_combatant(monster: Resource, level: int) -> Combatant:
 	return c
 
 
-## Builds the player's combatant from the saved character (character_data.gd).
+## Builds the player's combatant from the saved character (character_data.gd),
+## with the TOTAL stats (base + gear, see get_total_stats()).
 ## `skills`: the attacks the hero carries (skill_data.gd, at most 4).
 static func make_player_combatant(character: RefCounted, skills: Array) -> Combatant:
+	var stats: Dictionary = character.get_total_stats()
 	var c := Combatant.new()
 	c.is_player = true
 	c.display_name = character.character_name
 	c.level = character.level
-	c.max_health = character.max_health
-	c.health = maxi(1, character.health)
-	c.max_mana = character.max_mana
-	c.mana = character.mana
-	c.attack = character.attack
-	c.defense = character.defense
-	c.speed = character.speed
+	c.max_health = stats["max_health"]
+	c.health = clampi(character.health, 1, c.max_health)
+	c.max_mana = stats["max_mana"]
+	c.mana = clampi(character.mana, 0, c.max_mana)
+	c.attack = stats["attack"]
+	c.defense = stats["defense"]
+	c.speed = stats["speed"]
 	c.potions = character.potions
+	c.mana_potions = character.mana_potions
 	c.skills = skills.duplicate()
 	return c
 
 
-## Rewards for beating a monster: {"xp": int, "potions": int}.
-static func roll_rewards(monster: Resource, level: int, rng: RandomNumberGenerator) -> Dictionary:
+## Rewards for beating a monster: {"xp", "potions", "gold", "items": [[id, n]]}.
+## Gold and items come from loot_tables.gd; `character` (optional) allows
+## quest drops and makes gear for the hero's class more likely.
+static func roll_rewards(monster: Resource, level: int, rng: RandomNumberGenerator,
+		character: RefCounted = null) -> Dictionary:
 	var potions := 0
 	if rng.randf() < float(monster.potion_drop_chance):
 		potions = int(monster.potion_drop_count)
-	return {"xp": monster_xp_reward(monster, level), "potions": potions}
+	var loot := Loot.roll(monster, level, rng, character)
+	return {"xp": monster_xp_reward(monster, level), "potions": potions,
+		"gold": loot["gold"], "items": loot["items"]}
 
 
 static func difficulty(monster_level: int, player_level: int) -> Difficulty:

@@ -31,3 +31,10 @@ encounters = [{
 "monster": "skogvokter",
 "position": Vector2(-3.5, -5.5)
 }]
+pickups = [{
+"id": "lund_amulett",
+"item": "solvamulett",
+"count": 1,
+"quest": "den_tapte_amuletten",
+"position": Vector2(1.5, 8)
+}]

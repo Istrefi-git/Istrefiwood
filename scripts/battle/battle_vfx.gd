@@ -400,15 +400,15 @@ func explosion(pos: Vector3) -> void:
 	burst(pos, Color("ff5a1a"), 20, 3.5, 0.22)
 
 
-## A red health potion that rises, then bursts into healing sparkles.
-func potion(pos: Vector3) -> void:
+## A potion (red = health, blue = mana) that rises, then bursts into sparkles.
+func potion(pos: Vector3, mana: bool = false) -> void:
 	var flask := Node3D.new()
 	flask.position = pos
 	add_child(flask)
 	var body := SphereMesh.new()
 	body.radius = 0.14
 	body.height = 0.28
-	_attach(flask, _mesh(body, Color(1.0, 0.2, 0.3, 0.95), Vector3.ZERO, false))
+	_attach(flask, _mesh(body, Color(0.25, 0.5, 1.0, 0.95) if mana else Color(1.0, 0.2, 0.3, 0.95), Vector3.ZERO, false))
 	var neck := CylinderMesh.new()
 	neck.top_radius = 0.04
 	neck.bottom_radius = 0.05
@@ -418,5 +418,5 @@ func potion(pos: Vector3) -> void:
 	tw.tween_property(flask, "position:y", pos.y + 0.6, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(flask, "rotation:z", 0.8, 0.35)
 	tw.tween_callback(func() -> void:
-		burst(flask.position, Color("ff7a8a"), 16, 2.0, 0.1)
+		burst(flask.position, Color("8ab8ff") if mana else Color("ff7a8a"), 16, 2.0, 0.1)
 		flask.queue_free())

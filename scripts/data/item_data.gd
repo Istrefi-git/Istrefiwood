@@ -1,0 +1,168 @@
+extends RefCounted
+## One kind of item (weapon, armour, potion, material or quest item).
+## Built from the plain dictionaries in item_catalog.gd by item_registry.gd,
+## so new items are added there without touching any game code.
+
+const Category := {
+	WEAPON = "vapen",
+	SHIELD = "skjold",
+	HELMET = "hjelm",
+	CHEST = "brystpanser",
+	LEGS = "bukser",
+	BOOTS = "stovler",
+	GLOVES = "hansker",
+	ACCESSORY = "tilbehor",
+	HEALTH_POTION = "helsedrikk",
+	MANA_POTION = "manadrikk",
+	MATERIAL = "materiale",
+	QUEST = "oppdrag",
+}
+
+## Category id -> Norwegian name (plural, as shown in the inventory).
+const CATEGORY_NAMES := {
+	"vapen": "Våpen",
+	"skjold": "Skjold",
+	"hjelm": "Hjelmer",
+	"brystpanser": "Brystpanser",
+	"bukser": "Bukser",
+	"stovler": "Støvler",
+	"hansker": "Hansker",
+	"tilbehor": "Tilbehør",
+	"helsedrikk": "Helsedrikker",
+	"manadrikk": "Manadrikker",
+	"materiale": "Materialer",
+	"oppdrag": "Oppdragsgjenstander",
+}
+
+## The eight equipment slots, in display order. Slot id = category id.
+const EQUIP_SLOTS := ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor"]
+const SLOT_NAMES := {
+	"vapen": "Våpen",
+	"skjold": "Skjold",
+	"hjelm": "Hjelm",
+	"brystpanser": "Brystpanser",
+	"bukser": "Bukser",
+	"stovler": "Støvler",
+	"hansker": "Hansker",
+	"tilbehor": "Tilbehør",
+}
+
+enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
+const RARITY_NAMES := ["Vanlig", "Uvanlig", "Sjelden", "Episk", "Legendarisk", "Mytisk"]
+const RARITY_COLORS := [
+	Color("b9b4ab"), # grå
+	Color("5fd35a"), # grønn
+	Color("4a9dff"), # blå
+	Color("b36bff"), # lilla
+	Color("ff9a2e"), # oransje
+	Color("ff4040"), # rød
+]
+
+## Stat keys an item can raise, with their Norwegian names.
+const STAT_KEYS := ["max_health", "max_mana", "attack", "defense", "speed"]
+const STAT_NAMES := {
+	"max_health": "Helse",
+	"max_mana": "Mana",
+	"attack": "Angrep",
+	"defense": "Forsvar",
+	"speed": "Hastighet",
+}
+
+var id := ""
+var display_name := ""
+var description := ""
+var category := ""
+var rarity: int = Rarity.COMMON
+var level_required := 1
+## Class ids that may equip it (empty = every class).
+var classes: Array[String] = []
+## Short word for what kind of gear it is ("Tung rustning", "Stav" ...).
+var gear_type := ""
+## Stat key -> bonus added on top of the base stats while equipped.
+var bonuses: Dictionary = {}
+var max_stack := 1
+## Consumables: "heal" or "mana", and the share of max restored.
+var use_effect := ""
+var use_percent := 0.0
+var use_min := 0
+## Gold value (for a later shop).
+var value := 1
+## Drawing used for the icon (item_icon.gd) and its main colour.
+var icon := "bag"
+var color := Color.WHITE
+
+
+static func from_dict(item_id: String, d: Dictionary) -> RefCounted:
+	var item: RefCounted = (load("res://scripts/data/item_data.gd") as GDScript).new()
+	item.id = item_id
+	item.display_name = str(d.get("name", item_id))
+	item.description = str(d.get("desc", ""))
+	item.category = str(d.get("cat", "materiale"))
+	item.rarity = clampi(int(d.get("rarity", 0)), 0, Rarity.MYTHIC)
+	item.level_required = maxi(1, int(d.get("level", 1)))
+	for c: Variant in d.get("classes", []):
+		item.classes.append(str(c))
+	item.gear_type = str(d.get("type", ""))
+	item.bonuses = (d.get("stats", {}) as Dictionary).duplicate()
+	item.max_stack = maxi(1, int(d.get("stack", 1)))
+	item.use_effect = str(d.get("use", ""))
+	item.use_percent = float(d.get("use_percent", 0.0))
+	item.use_min = int(d.get("use_min", 0))
+	item.value = int(d.get("value", 1))
+	item.icon = str(d.get("icon", "bag"))
+	item.color = Color(str(d.get("color", "ffffff")))
+	return item
+
+
+func is_equipment() -> bool:
+	return category in EQUIP_SLOTS
+
+
+func is_consumable() -> bool:
+	return use_effect != ""
+
+
+func is_quest_item() -> bool:
+	return category == Category.QUEST
+
+
+func is_stackable() -> bool:
+	return max_stack > 1
+
+
+func rarity_name() -> String:
+	return RARITY_NAMES[rarity]
+
+
+func rarity_color() -> Color:
+	return RARITY_COLORS[rarity]
+
+
+func category_name() -> String:
+	if is_equipment():
+		return SLOT_NAMES[category]
+	return CATEGORY_NAMES.get(category, category)
+
+
+func bonus(stat: String) -> int:
+	return int(bonuses.get(stat, 0))
+
+
+## "+6 Angrep  +1 Hastighet".
+func bonus_text(separator: String = "  ") -> String:
+	var parts: Array[String] = []
+	for key: String in STAT_KEYS:
+		var v := bonus(key)
+		if v != 0:
+			parts.append("%+d %s" % [v, STAT_NAMES[key]])
+	return separator.join(parts)
+
+
+## What a consumable does, e.g. "Gir tilbake 35 % helse".
+func use_text() -> String:
+	match use_effect:
+		"heal":
+			return "Gir tilbake %d %% av helsen (minst %d)" % [roundi(use_percent * 100.0), use_min]
+		"mana":
+			return "Gir tilbake %d %% av manaen (minst %d)" % [roundi(use_percent * 100.0), use_min]
+	return ""

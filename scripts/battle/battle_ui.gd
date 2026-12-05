@@ -9,9 +9,12 @@ signal continue_pressed
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
+const RewardList := preload("res://scripts/ui/reward_list.gd")
+const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
+const QuestLog := preload("res://scripts/core/quest_log.gd")
 
-## The utility buttons under the attacks (keys 5-7).
-const UTILITY_ACTIONS := ["defend", "potion", "flee"]
+## The utility buttons under the attacks (keys 5-8).
+const UTILITY_ACTIONS := ["defend", "potion", "mana_potion", "flee"]
 const MAX_ATTACK_SLOTS := 4
 const LOG_LINES := 4
 const LOG_LINES_COMPACT := 3
@@ -229,7 +232,7 @@ func _build_log_and_actions(skills: Array) -> void:
 	_log_box.alignment = BoxContainer.ALIGNMENT_END
 	log_panel.add_child(_log_box)
 
-	# Row 1: the (up to) four attacks. Row 2: Forsvar, Helsedrikk, Flykt.
+	# Row 1: the (up to) four attacks. Row 2: Forsvar, Helsedrikk, Manadrikk, Flykt.
 	var attack_row := HBoxContainer.new()
 	attack_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	attack_row.add_theme_constant_override("separation", 8)
@@ -246,14 +249,14 @@ func _build_log_and_actions(skills: Array) -> void:
 		var id := "skill_%d" % i
 		_add_button(attack_row, id, "%d  %s" % [i + 1, skill.display_name], true,
 			Vector2(attack_width, 58 if compact else 70), skill.description)
-	var util_titles := {"defend": "Forsvar", "potion": "Helsedrikk", "flee": "Flykt"}
-	var util_width := (half_width * 2.0 - 16.0) / 3.0
+	var util_titles := {"defend": "Forsvar", "potion": "Helsedrikk", "mana_potion": "Manadrikk", "flee": "Flykt"}
+	var util_width := (half_width * 2.0 - 8.0 * (UTILITY_ACTIONS.size() - 1)) / UTILITY_ACTIONS.size()
 	for i in UTILITY_ACTIONS.size():
 		var id: String = UTILITY_ACTIONS[i]
 		_add_button(util_row, id, "%d  %s" % [MAX_ATTACK_SLOTS + i + 1, util_titles[id]], false,
 			Vector2(util_width, 42 if compact else 50), "")
-	_button_subtitles["defend"].text = "Demper neste angrep"
-	_button_subtitles["flee"].text = "Forlat kampen"
+	_button_subtitles["defend"].text = "Mindre skade"
+	_button_subtitles["flee"].text = "Forlat"
 
 
 func _add_button(row: HBoxContainer, id: String, title_text: String, dark: bool, min_size: Vector2,
@@ -370,7 +373,7 @@ func add_log(text: String, color: Color = UIStyle.PARCHMENT) -> void:
 
 ## Enables the buttons for the player's turn (with per-action availability).
 ## `availability`: action -> "" (allowed) or a short reason.
-func set_actions_enabled(enabled: bool, availability: Dictionary = {}, potions: int = -1) -> void:
+func set_actions_enabled(enabled: bool, availability: Dictionary = {}, potions: int = -1, mana_potions: int = -1) -> void:
 	for id: String in actions:
 		var button: Button = _buttons[id]
 		var reason: String = availability.get(id, "")
@@ -392,6 +395,9 @@ func set_actions_enabled(enabled: bool, availability: Dictionary = {}, potions: 
 	if potions >= 0:
 		var psub: Label = _button_subtitles["potion"]
 		psub.text = "x%d" % potions if potions > 0 else "tom"
+	if mana_potions >= 0:
+		var msub: Label = _button_subtitles["mana_potion"]
+		msub.text = "x%d" % mana_potions if mana_potions > 0 else "tom"
 
 
 func show_toast(text: String) -> void:
@@ -486,14 +492,23 @@ func show_victory(report: Dictionary, monster_name: String, character: RefCounte
 	var box := _result_panel("SEIER!", UIStyle.GOLD)
 	_centered(box, "Du beseiret %s!" % monster_name, 20, UIStyle.PARCHMENT)
 	_centered(box, "+%d XP" % report["xp"], 34, Color("ffd84a"))
+	if int(report.get("gold", 0)) > 0:
+		_centered(box, "+%d gull" % int(report["gold"]), 22, UIStyle.GOLD)
 	var found: int = report["potions_found"]
+	var loot: Array = report.get("loot_added", []).duplicate()
 	if found > 0:
-		var text := "Funnet: Helsedrikk x%d" % found
-		if int(report["potions_added"]) < found:
-			text += "  (du kan bare bære %d)" % character.MAX_POTIONS
-		_centered(box, text, 18, Color("ff9b9b"))
-	else:
+		loot.push_front(["helsedrikk", found])
+	if loot.is_empty() and report.get("loot_pending", []).is_empty():
 		_centered(box, "Ingen gjenstander funnet.", 16, Color(1, 1, 1, 0.65))
+	else:
+		RewardList.add_rows(box, loot, 40.0 if ScreenScale.compact else 44.0, 440.0)
+	if found > int(report["potions_added"]):
+		_centered(box, "Du kan bare bære %d helsedrikker." % character.MAX_POTIONS, 14, Color("ff9b9b"))
+	if not report.get("loot_pending", []).is_empty():
+		_centered(box, "Inventaret er fullt! %d gjenstand(er) venter på deg i Inventar." % report["loot_pending"].size(),
+			15, Color("ff9b7a"))
+	for quest_id: String in report.get("quests_progressed", []):
+		_centered(box, _quest_progress_text(quest_id, character), 16, Color("9fd0ff"))
 	# XP progress towards the next level.
 	var xp_row := HBoxContainer.new()
 	xp_row.add_theme_constant_override("separation", 8)
@@ -533,6 +548,20 @@ func show_victory(report: Dictionary, monster_name: String, character: RefCounte
 		for id: String in report.get("skills_pending", []):
 			_centered(box, "Nytt angrep: %s  -  velg plass etter kampen" % cls.find_skill(id).display_name, 19, Color("9fd0ff"))
 	_continue_button(box)
+
+
+## "Problemer i skogen: 3 / 5 Gobliner beseiret" (or ready to hand in).
+func _quest_progress_text(quest_id: String, character: RefCounted) -> String:
+	var q: Dictionary = QuestRegistry.find(quest_id)
+	if character.quest_status(quest_id) == "ready":
+		return "Oppdrag: %s - klart til å leveres!" % q["title"]
+	var objectives: Array = q["objectives"]
+	for i in objectives.size():
+		var o: Dictionary = objectives[i]
+		if o["type"] == "kill":
+			return "Oppdrag: %s - %d / %d %s" % [q["title"], character.quests.objective_progress(quest_id, i, character),
+				QuestLog.objective_needed(o), o["text"]]
+	return "Oppdrag: %s" % q["title"]
 
 
 func show_defeat() -> void:

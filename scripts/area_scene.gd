@@ -8,6 +8,7 @@ const AreaBuilder := preload("res://scripts/world/area_builder.gd")
 const AreaEntrance := preload("res://scripts/world/area_entrance.gd")
 const EncounterCircle := preload("res://scripts/world/encounter_circle.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
+const WorldPickup := preload("res://scripts/world/world_pickup.gd")
 
 @onready var _player: CharacterBody3D = $Player
 @onready var _camera: Camera3D = $IsoCamera
@@ -50,6 +51,15 @@ func _ready() -> void:
 		var p: Vector2 = e["position"]
 		circle.position = Vector3(p.x, 0, p.y)
 		add_child(circle)
+
+	for pk: Dictionary in area.pickups:
+		var pickup := Node3D.new()
+		pickup.set_script(WorldPickup)
+		pickup.name = "Pickup_" + str(pk.get("id", ""))
+		pickup.call("setup", pk)
+		var pp: Vector2 = pk["position"]
+		pickup.position = Vector3(pp.x, 0, pp.y)
+		add_child(pickup)
 
 	var spawn: Vector3 = builder.call("get_player_spawn")
 	if GameState.spawn_position is Vector3:

@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Dialogue window with a typewriter effect.
 ## Opens on Events.dialogue_requested. Advance with a click/tap anywhere on
 ## screen, or with E / Space / Enter. While open, GameState.in_dialogue is true.
+## Events.dialogue_choice_requested adds answer buttons after the last line
+## (keys 1 / 2 also pick them); the answer is sent with dialogue_choice_made.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CHARS_PER_SECOND := 50.0
@@ -18,6 +20,8 @@ var _panel: PanelContainer
 var _name_label: Label
 var _text_label: Label
 var _continue_label: Label
+var _choice_row: HBoxContainer
+var _choices := PackedStringArray()
 var _time := 0.0
 
 
@@ -26,6 +30,8 @@ func _ready() -> void:
 	_build_ui()
 	_blocker.visible = false
 	Events.dialogue_requested.connect(open)
+	Events.dialogue_choice_requested.connect(func(speaker: String, lines: PackedStringArray,
+			choices: PackedStringArray, source: Node) -> void: open(speaker, lines, source, choices))
 	get_viewport().size_changed.connect(_update_layout)
 	_update_layout()
 
@@ -71,6 +77,12 @@ func _build_ui() -> void:
 	_continue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	vbox.add_child(_continue_label)
 
+	_choice_row = HBoxContainer.new()
+	_choice_row.alignment = BoxContainer.ALIGNMENT_END
+	_choice_row.add_theme_constant_override("separation", 12)
+	_choice_row.visible = false
+	vbox.add_child(_choice_row)
+
 
 func _update_layout() -> void:
 	var view_width := get_viewport().get_visible_rect().size.x
@@ -82,10 +94,12 @@ func _update_layout() -> void:
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
-func open(speaker: String, lines: PackedStringArray, source: Node) -> void:
+func open(speaker: String, lines: PackedStringArray, source: Node, choices: PackedStringArray = PackedStringArray()) -> void:
 	if lines.is_empty():
 		return
 	_lines = lines
+	_choices = choices
+	_choice_row.visible = false
 	_index = 0
 	_source = source
 	_name_label.text = speaker
@@ -102,7 +116,34 @@ func open(speaker: String, lines: PackedStringArray, source: Node) -> void:
 	Events.dialogue_started.emit()
 
 
+## Picks an answer button (only once the last line is fully shown).
+func choose(index: int) -> void:
+	if not is_open() or _choices.is_empty() or not _choice_row.visible:
+		return
+	if index < 0 or index >= _choices.size():
+		return
+	var source := _source
+	_choices = PackedStringArray()
+	Events.dialogue_choice_made.emit(source, index)
+	close()
+
+
+func _show_choices() -> void:
+	for child in _choice_row.get_children():
+		child.queue_free()
+	for i in _choices.size():
+		var button := UIStyle.make_button("%d  %s" % [i + 1, _choices[i]], i == 0, 18, Vector2(190, 46))
+		button.pressed.connect(choose.bind(i))
+		_choice_row.add_child(button)
+	_choice_row.visible = true
+
+
+func has_choices() -> bool:
+	return not _choices.is_empty()
+
+
 func close() -> void:
+	_choice_row.visible = false
 	_blocker.visible = false
 	GameState.in_dialogue = false
 	var source := _source
@@ -132,6 +173,8 @@ func _advance() -> void:
 	if _is_typing():
 		_text_label.visible_characters = -1
 		return
+	if _index >= _lines.size() - 1 and has_choices():
+		return  # an answer button must be picked
 	_index += 1
 	if _index >= _lines.size():
 		close()
@@ -148,6 +191,11 @@ func _process(delta: float) -> void:
 		_text_label.visible_characters = int(_visible_chars)
 	else:
 		var last := _index >= _lines.size() - 1
+		if last and has_choices():
+			_continue_label.text = ""
+			if not _choice_row.visible:
+				_show_choices()
+			return
 		var hint := "Lukk" if last else "Fortsett"
 		_continue_label.text = ("%s  >" % hint) if fmod(_time, 1.0) < 0.7 else ("%s   " % hint)
 
@@ -159,6 +207,14 @@ func _on_blocker_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_open() and event.is_action_pressed("interact") and not event.is_echo():
+	if not is_open():
+		return
+	if _choice_row.visible and event is InputEventKey and event.pressed and not event.is_echo():
+		var index: int = (event as InputEventKey).keycode - KEY_1
+		if index >= 0 and index < _choices.size():
+			choose(index)
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("interact") and not event.is_echo():
 		_advance()
 		get_viewport().set_input_as_handled()

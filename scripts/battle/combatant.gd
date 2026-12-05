@@ -14,6 +14,8 @@ var defense := 0
 var speed := 1
 ## Player only: health potions carried.
 var potions := 0
+## Player only: mana potions carried.
+var mana_potions := 0
 ## True after choosing "Forsvar": the next enemy attack is reduced.
 var defending := false
 ## Stunned: loses the next turn.
@@ -39,6 +41,13 @@ func take_damage(amount: int) -> int:
 	var taken := mini(amount, health)
 	health -= taken
 	return taken
+
+
+## Restores mana and returns the amount actually restored.
+func restore_mana(amount: int) -> int:
+	var restored := mini(amount, max_mana - mana)
+	mana += restored
+	return restored
 
 
 ## Heals and returns the amount actually restored.

@@ -47,6 +47,8 @@ var _path_index := 0
 var _destination := Vector3.ZERO
 var _repath_timer := 0.0
 
+const GearLook := preload("res://scripts/characters/gear_look.gd")
+
 @onready var _visual: Node3D = $Visual # character_model.gd
 
 
@@ -56,6 +58,7 @@ func _ready() -> void:
 	GameState.player_node = self
 	Events.dialogue_started.connect(_on_dialogue_started)
 	Events.interact_button_pressed.connect(try_interact)
+	GameState.inventory_changed.connect(_apply_character)
 
 
 func _physics_process(delta: float) -> void:
@@ -104,13 +107,24 @@ func _physics_process(delta: float) -> void:
 	_update_nearby_interactable()
 
 
-## Builds the model for the active class and sets the walking speed.
+var _look_key := ""
+
+## Builds the model for the active class (coloured by the worn gear) and
+## sets the walking speed. Called again when the gear changes.
 func _apply_character() -> void:
-	_visual.call("apply_class", GameState.get_class_data())
+	var c: RefCounted = GameState.character
+	if c == null:
+		if _look_key == "":
+			_visual.call("apply_class", GameState.get_class_data())
+			_look_key = "-"
+	else:
+		var key := GearLook.key_for(c)
+		if key != _look_key:
+			_look_key = key
+			_visual.call("apply_class", GearLook.look_for(c))
+		move_speed = speed_from_stat(int(c.get_total_stats()["speed"]))
 	# Slightly larger than life so the hero reads well from the isometric camera.
 	_visual.scale = Vector3.ONE * WORLD_MODEL_SCALE
-	if GameState.character != null:
-		move_speed = speed_from_stat(GameState.character.speed)
 
 
 ## Converts the Hastighet stat into walking speed (m/s). Kept mild so that all

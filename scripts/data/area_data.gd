@@ -30,3 +30,7 @@ enum Kind { HOUSE, CAVE, GROVE }
 ## Battle circles. Each: {"id": unique id, "monster": monster id,
 ## "level": int, "position": Vector2 (x, z)}
 @export var encounters: Array = []
+## Items lying on the ground. Each: {"id": unique id (saved when taken),
+## "item": item id, "count": int, "position": Vector2 (x, z),
+## "quest": quest id (optional: only shown while that quest needs it)}
+@export var pickups: Array = []

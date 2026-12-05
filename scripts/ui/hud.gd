@@ -5,6 +5,13 @@ extends CanvasLayer
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const SkillChoicePanel := preload("res://scripts/ui/skill_choice_panel.gd")
+const InventoryPanel := preload("res://scripts/ui/inventory_panel.gd")
+const QuestLogPanel := preload("res://scripts/ui/quest_log_panel.gd")
+const RewardPanel := preload("res://scripts/ui/reward_panel.gd")
+const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
+const QuestLog := preload("res://scripts/core/quest_log.gd")
+## The tracker shows at most this many active quests.
+const TRACKER_MAX := 3
 const MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 
 var _portrait: Panel
@@ -19,6 +26,9 @@ var _mana_text: Label
 var _xp_bar: ProgressBar
 var _xp_text: Label
 var _potion_label: Label
+var _gold_label: Label
+var _tracker: VBoxContainer
+var _window: CanvasLayer
 var _menu: Control
 var _talk_box: VBoxContainer
 var _talk_hint: Label
@@ -37,6 +47,7 @@ func _ready() -> void:
 
 	_build_character_panel(root)
 	_build_menu_button(root)
+	_build_quest_tracker(root)
 	_build_talk_button(root)
 	_build_toasts(root)
 	_build_controls_hint(root)
@@ -49,7 +60,11 @@ func _ready() -> void:
 	Events.dialogue_started.connect(func() -> void: _talk_box.visible = false)
 	Events.dialogue_finished.connect(func(_source: Node) -> void: _talk_box.visible = _talk_hint.text != "")
 	GameState.skill_choice_needed.connect(_on_skill_choice_needed)
+	GameState.inventory_changed.connect(_refresh)
+	GameState.quests_changed.connect(_refresh_tracker)
+	Events.quest_reward_requested.connect(_show_reward)
 	_refresh(false)
+	_refresh_tracker()
 	# A choice left open (e.g. the game was closed first, or an older save).
 	if GameState.character != null and not GameState.character.pending_skills.is_empty():
 		get_tree().create_timer(1.2).timeout.connect(_on_skill_choice_needed)
@@ -75,9 +90,13 @@ func open_skill_panel(pending: bool) -> void:
 
 
 func _on_skill_choice_needed() -> void:
-	if GameState.in_dialogue:
+	if GameState.in_dialogue and not is_instance_valid(_window):
 		# Wait until the conversation that gave the XP is over.
 		await Events.dialogue_finished
+		await get_tree().process_frame
+	# ... and until a reward screen or other window is closed.
+	while is_instance_valid(_window):
+		await _window.closed
 		await get_tree().process_frame
 	if GameState.character != null and not GameState.character.pending_skills.is_empty():
 		open_skill_panel(true)
@@ -155,8 +174,13 @@ func _build_character_panel(root: Control) -> void:
 	info.add_child(xp[0])
 	_xp_bar = xp[1]
 	_xp_text = xp[2]
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 12)
+	info.add_child(bottom)
 	_potion_label = UIStyle.make_label("", 12, Color("ff8f8f"), 3)
-	info.add_child(_potion_label)
+	bottom.add_child(_potion_label)
+	_gold_label = UIStyle.make_label("", 12, UIStyle.GOLD, 3)
+	bottom.add_child(_gold_label)
 
 
 ## Returns [row, bar, value_label].
@@ -188,13 +212,16 @@ func _refresh(animate: bool = true) -> void:
 	_level_label.text = "Nivå %d" % c.level
 	_initial.text = c.character_name.substr(0, 1).to_upper()
 	_portrait.add_theme_stylebox_override("panel", UIStyle.panel(cls.primary_color.darkened(0.1), cls.aura_color, 28, 3))
-	_hp_bar.max_value = c.max_health
-	_mana_bar.max_value = maxi(1, c.max_mana)
+	var max_hp: int = c.get_max_health()
+	var max_mp: int = c.get_max_mana()
+	_hp_bar.max_value = max_hp
+	_mana_bar.max_value = maxi(1, max_mp)
 	_xp_bar.max_value = c.xp_to_next_level
-	_hp_text.text = "%d / %d" % [c.health, c.max_health]
-	_mana_text.text = "%d / %d" % [c.mana, c.max_mana]
+	_hp_text.text = "%d / %d" % [c.health, max_hp]
+	_mana_text.text = "%d / %d" % [c.mana, max_mp]
 	_xp_text.text = "%d / %d" % [c.xp, c.xp_to_next_level]
-	_potion_label.text = "Helsedrikker: %d / %d" % [c.potions, c.MAX_POTIONS]
+	_potion_label.text = "Drikker: %d helse, %d mana" % [c.potions, c.mana_potions]
+	_gold_label.text = "Gull: %d" % c.gold
 	var targets := [[_hp_bar, float(c.health)], [_mana_bar, float(c.mana)], [_xp_bar, float(c.xp)]]
 	for pair: Array in targets:
 		var bar: ProgressBar = pair[0]
@@ -209,15 +236,29 @@ func _refresh(animate: bool = true) -> void:
 # -----------------------------------------------------------------------------
 
 func _build_menu_button(root: Control) -> void:
+	# Top right: Oppdrag, Inventar and Meny.
+	var row := HBoxContainer.new()
+	row.name = "TopButtons"
+	row.anchor_left = 1.0
+	row.anchor_right = 1.0
+	row.offset_left = -330
+	row.offset_right = -14
+	row.offset_top = 14
+	row.offset_bottom = 54
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(row)
+	var quests := UIStyle.make_button("Oppdrag", false, 16, Vector2(100, 40))
+	quests.pressed.connect(open_quest_log)
+	row.add_child(quests)
+	var bag := UIStyle.make_button("Inventar", false, 16, Vector2(100, 40))
+	bag.pressed.connect(open_inventory)
+	row.add_child(bag)
 	var button := UIStyle.make_button("Meny", false, 16, Vector2(92, 40))
-	button.anchor_left = 1.0
-	button.anchor_right = 1.0
-	button.offset_left = -106
-	button.offset_right = -14
-	button.offset_top = 14
-	button.offset_bottom = 54
 	button.pressed.connect(toggle_menu)
-	root.add_child(button)
+	row.add_child(button)
 
 	_menu = ColorRect.new()
 	(_menu as ColorRect).color = Color(0, 0, 0, 0.55)
@@ -271,9 +312,121 @@ func toggle_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.is_echo() and event.physical_keycode == KEY_ESCAPE:
-		toggle_menu()
-		get_viewport().set_input_as_handled()
+	if not (event is InputEventKey and event.pressed and not event.is_echo()):
+		return
+	match (event as InputEventKey).physical_keycode:
+		KEY_ESCAPE:
+			toggle_menu()
+		KEY_I:
+			open_inventory()
+		KEY_J:
+			open_quest_log()
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+# -----------------------------------------------------------------------------
+# Inventory, quest log and rewards
+# -----------------------------------------------------------------------------
+
+func _can_open_window() -> bool:
+	return GameState.character != null and not GameState.in_dialogue and not is_instance_valid(_window) \
+		and not _menu.visible
+
+
+func open_inventory() -> void:
+	if _can_open_window():
+		_open_window(InventoryPanel)
+
+
+func open_quest_log() -> void:
+	if _can_open_window():
+		_open_window(QuestLogPanel)
+
+
+func _open_window(script: GDScript) -> CanvasLayer:
+	_window = CanvasLayer.new()
+	_window.set_script(script)
+	add_child(_window)
+	return _window
+
+
+func _show_reward(report: Dictionary) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(_window):
+		_window.queue_free()
+	var panel := _open_window(RewardPanel)
+	panel.call("show_report", report)
+
+
+## Small list of the active quests under the buttons (tap to open the log).
+func _build_quest_tracker(root: Control) -> void:
+	var holder := PanelContainer.new()
+	holder.name = "QuestTracker"
+	var style := UIStyle.panel(Color(0.08, 0.06, 0.05, 0.62), Color(UIStyle.GOLD_DARK, 0.7), 10, 1)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 7
+	holder.add_theme_stylebox_override("panel", style)
+	holder.anchor_left = 1.0
+	holder.anchor_right = 1.0
+	holder.offset_left = -270
+	holder.offset_right = -14
+	holder.offset_top = 62
+	holder.offset_bottom = 62
+	holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	holder.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			open_quest_log())
+	root.add_child(holder)
+	_tracker = VBoxContainer.new()
+	_tracker.add_theme_constant_override("separation", 1)
+	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_tracker)
+
+
+func _refresh_tracker() -> void:
+	if _tracker == null:
+		return
+	for child in _tracker.get_children():
+		_tracker.remove_child(child)
+		child.queue_free()
+	var c: RefCounted = GameState.character
+	var holder := _tracker.get_parent() as Control
+	if c == null:
+		holder.visible = false
+		return
+	var active: Array = c.quests.ids_with_status("active", c)
+	var compact: bool = ScreenScale.compact
+	var shown := 0
+	for id: String in active:
+		if shown >= (2 if compact else TRACKER_MAX):
+			break
+		shown += 1
+		var q := QuestRegistry.find(id)
+		var ready: bool = c.quest_status(id) == "ready"
+		_tracker.add_child(UIStyle.make_label(str(q["title"]), 14, UIStyle.GOLD, 3))
+		if ready:
+			var who := QuestRegistry.npc_name(QuestRegistry.turn_in_npc(q))
+			_tracker.add_child(UIStyle.make_label("  Klar! Lever til %s" % who, 12, Color("7dffb2"), 3))
+			continue
+		var objectives: Array = q["objectives"]
+		for i in objectives.size():
+			var o: Dictionary = objectives[i]
+			var needed := QuestLog.objective_needed(o)
+			var have: int = c.quests.objective_progress(id, i, c)
+			var text := "  %d / %d %s" % [have, needed, o["text"]] if o["type"] != "talk" else "  " + str(o["text"])
+			_tracker.add_child(UIStyle.make_label(text, 12, Color("7dffb2") if have >= needed else Color(1, 1, 1, 0.85), 3))
+	if active.size() > shown:
+		_tracker.add_child(UIStyle.make_label("  + %d til (J)" % (active.size() - shown), 11, Color(1, 1, 1, 0.55), 2))
+	if not c.pending_rewards.is_empty():
+		_tracker.add_child(UIStyle.make_label("Belønninger venter i Inventar!", 12, Color("ff9b7a"), 3))
+	holder.visible = _tracker.get_child_count() > 0
+	holder.offset_bottom = holder.offset_top
+	holder.reset_size()
 
 
 # -----------------------------------------------------------------------------
@@ -362,7 +515,7 @@ func show_toast(text: String) -> void:
 
 func _build_controls_hint(root: Control) -> void:
 	var text := "Trykk på bakken for å gå  -  Trykk på noen for å snakke  -  To fingre: zoom" if _is_touch() \
-		else "WASD / piltaster: Gå    Klikk: Gå dit    E / Mellomrom: Snakk    Musehjul: Zoom"
+		else "WASD / piltaster: Gå    Klikk: Gå dit    E / Mellomrom: Snakk    I: Inventar    J: Oppdrag    Musehjul: Zoom"
 	var hint := UIStyle.make_label(text, 14, Color(1, 1, 1, 0.85), 4)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0

@@ -12,6 +12,8 @@ const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const WORLD_SCENE := "res://scenes/main.tscn"
 const AREA_SCENE := "res://scenes/area.tscn"
 const AreaRegistry := preload("res://scripts/data/area_registry.gd")
+const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
+const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 ## Health and mana slowly return while exploring (share of max per second).
 const REGEN_PER_SECOND := 0.01
 ## Monsters leave the player alone this long after a battle (milliseconds).
@@ -22,6 +24,10 @@ signal character_changed
 signal game_saved
 ## New attacks were learned but all four slots are full: the player chooses.
 signal skill_choice_needed
+## The bag, worn gear, gold or waiting rewards changed.
+signal inventory_changed
+## A quest was accepted, moved forward or handed in.
+signal quests_changed
 
 ## The active character (CharacterData), or null before one is created/loaded.
 var character: RefCounted = null
@@ -72,10 +78,12 @@ func _process(delta: float) -> void:
 ## Restores a little health and mana per second outside battle.
 func _regenerate() -> void:
 	var c: RefCounted = character
-	if c.health >= c.max_health and c.mana >= c.max_mana:
+	var max_hp: int = c.get_max_health()
+	var max_mp: int = c.get_max_mana()
+	if c.health >= max_hp and c.mana >= max_mp:
 		return
-	c.set_health(c.health + maxi(1, roundi(c.max_health * REGEN_PER_SECOND)))
-	c.set_mana(c.mana + maxi(1, roundi(c.max_mana * REGEN_PER_SECOND)))
+	c.set_health(c.health + maxi(1, roundi(max_hp * REGEN_PER_SECOND)))
+	c.set_mana(c.mana + maxi(1, roundi(max_mp * REGEN_PER_SECOND)))
 	stats_changed.emit()
 
 
@@ -117,6 +125,8 @@ func start_new_character(character_name: String, class_id: String) -> void:
 	save_game()
 	character_changed.emit()
 	stats_changed.emit()
+	inventory_changed.emit()
+	quests_changed.emit()
 
 
 ## Loads the saved character. Returns false if there is no valid save.
@@ -140,6 +150,8 @@ func load_saved_game() -> bool:
 	in_dialogue = false
 	character_changed.emit()
 	stats_changed.emit()
+	inventory_changed.emit()
+	quests_changed.emit()
 	return true
 
 
@@ -186,15 +198,129 @@ func add_xp(amount: int) -> void:
 	if character == null:
 		return
 	var gained: int = character.add_xp(amount)
-	if gained > 0:
+	_after_xp(gained)
+	stats_changed.emit()
+	save_game()
+
+
+## Notifications and the attack choice after XP was added.
+func _after_xp(levels_gained: int) -> void:
+	if levels_gained > 0:
 		Events.notification_requested.emit("Nivå opp! Du nådde nivå %d" % character.level)
 		var cls: Resource = character.get_class_data()
 		for id: String in character.recently_learned:
 			Events.notification_requested.emit("Nytt angrep: %s" % cls.find_skill(id).display_name)
-	stats_changed.emit()
-	save_game()
+		quests_changed.emit()  # new quests may be offered at the new level
 	if not character.pending_skills.is_empty():
-		skill_choice_needed.emit()
+		skill_choice_needed.emit.call_deferred()
+
+
+# -----------------------------------------------------------------------------
+# Quests (rules in quest_log.gd, data in quest_catalog.gd)
+# -----------------------------------------------------------------------------
+
+func accept_quest(quest_id: String) -> bool:
+	if character == null or not character.accept_quest(quest_id):
+		return false
+	var quest := QuestRegistry.find(quest_id)
+	Events.notification_requested.emit("Nytt oppdrag: %s" % quest["title"])
+	save_game()
+	quests_changed.emit()
+	return true
+
+
+## Hands in a ready quest. Returns the reward report ({} if not allowed).
+func turn_in_quest(quest_id: String) -> Dictionary:
+	if character == null:
+		return {}
+	var report: Dictionary = character.turn_in_quest(quest_id)
+	if report.is_empty():
+		return {}
+	Events.notification_requested.emit("Oppdrag fullført: %s" % QuestRegistry.find(quest_id)["title"])
+	if not report["pending"].is_empty():
+		Events.notification_requested.emit("Inventaret er fullt! Belønningen venter på deg.")
+	_after_xp(int(report["levels_gained"]))
+	save_game()
+	stats_changed.emit()
+	inventory_changed.emit()
+	quests_changed.emit()
+	return report
+
+
+## The player talked to an NPC: counts "talk" objectives.
+func record_talk(npc_id: String) -> Array:
+	if character == null:
+		return []
+	var changed: Array = character.quests.record_talk(npc_id)
+	if not changed.is_empty():
+		save_game()
+		quests_changed.emit()
+	return changed
+
+
+# -----------------------------------------------------------------------------
+# Items, gear and gold
+# -----------------------------------------------------------------------------
+
+func _items_changed(stats_too: bool = false) -> void:
+	save_game()
+	inventory_changed.emit()
+	quests_changed.emit()  # collect objectives follow the bag
+	if stats_too:
+		stats_changed.emit()
+
+
+func equip_item(index: int) -> String:
+	var reason: String = character.equip_from_inventory(index)
+	if reason == "":
+		_items_changed(true)
+	return reason
+
+
+func unequip_item(slot: String) -> String:
+	var reason: String = character.unequip_to_inventory(slot)
+	if reason == "":
+		_items_changed(true)
+	return reason
+
+
+func use_item(index: int) -> Dictionary:
+	var result: Dictionary = character.use_item(index)
+	if result["ok"]:
+		_items_changed(true)
+	return result
+
+
+## Throws away items (never quest items). Returns "" or the reason.
+func discard_item(index: int, amount: int = 1) -> String:
+	var reason: String = character.inventory.discard_block_reason(index)
+	if reason != "":
+		return reason
+	character.inventory.remove_at(index, amount)
+	_items_changed()
+	return ""
+
+
+## Picks up an item lying in the world. Returns false if the bag is full.
+func pick_up_item(item_id: String, count: int, pickup_id: String) -> bool:
+	if character == null or character.inventory.space_for(item_id) < count:
+		Events.notification_requested.emit("Inventaret er fullt!")
+		return false
+	character.inventory.add(item_id, count)
+	if pickup_id != "":
+		set_flag("picked_" + pickup_id)
+	var item: RefCounted = ItemRegistry.find(item_id)
+	Events.notification_requested.emit("Funnet: %s%s" % [item.display_name, " x%d" % count if count > 1 else ""])
+	_items_changed()
+	return true
+
+
+## Moves rewards that waited for room into the bag. Returns what was collected.
+func collect_pending_rewards() -> Array:
+	var got: Array = character.collect_pending_rewards()
+	if not got.is_empty():
+		_items_changed()
+	return got
 
 
 # -----------------------------------------------------------------------------
@@ -219,34 +345,48 @@ func start_battle(monster_id: String, level: int, spawn_id: String, return_posit
 
 ## Applies the result of a battle to the character and saves.
 ## outcome: "victory", "defeat" or "fled". Returns a report for the UI:
-## {"xp", "levels_gained", "old_stats", "new_stats", "potions_found", "potions_added"}.
+## {"xp", "levels_gained", "old_stats", "new_stats", "potions_found",
+##  "potions_added", "gold", "loot_added", "loot_pending", "quests_progressed"}.
+## `mana_potions_left` = -1 keeps the mana potions as they are.
 func finish_battle(outcome: String, player_health: int, player_mana: int, potions_left: int,
-		rewards: Dictionary = {}) -> Dictionary:
+		rewards: Dictionary = {}, mana_potions_left: int = -1) -> Dictionary:
 	var c: RefCounted = character
 	var report := {"xp": 0, "levels_gained": 0, "potions_found": 0, "potions_added": 0,
+		"gold": 0, "loot_added": [], "loot_pending": [], "quests_progressed": [],
 		"old_stats": _stat_snapshot(), "new_stats": {}}
 	c.set_health(player_health)
 	c.set_mana(player_mana)
 	c.potions = clampi(potions_left, 0, c.MAX_POTIONS)
+	if mana_potions_left >= 0:
+		c.mana_potions = mini(mana_potions_left, c.mana_potions)
 	match outcome:
 		"victory":
 			defeated_spawns[str(pending_battle.get("spawn_id", ""))] = Time.get_ticks_msec()
+			var monster_id := str(pending_battle.get("monster_id", ""))
+			report["quests_progressed"] = c.quests.record_kill(monster_id)
 			report["xp"] = int(rewards.get("xp", 0))
 			report["potions_found"] = int(rewards.get("potions", 0))
 			report["potions_added"] = c.add_potions(report["potions_found"])
+			report["gold"] = int(rewards.get("gold", 0))
+			c.add_gold(report["gold"])
+			var got: Dictionary = c.receive_items(rewards.get("items", []))
+			report["loot_added"] = got["added"]
+			report["loot_pending"] = got["pending"]
 			report["levels_gained"] = c.add_xp(report["xp"])
 			report["skills_learned"] = c.recently_learned.duplicate()
 			report["skills_pending"] = c.pending_skills.duplicate()
 		"defeat":
 			# Nothing is lost except the fight: wake up in the village, half restored.
-			c.set_health(maxi(1, roundi(c.max_health * 0.5)))
-			c.set_mana(maxi(c.mana, roundi(c.max_mana * 0.5)))
+			c.set_health(maxi(1, roundi(c.get_max_health() * 0.5)))
+			c.set_mana(maxi(c.mana, roundi(c.get_max_mana() * 0.5)))
 			spawn_position = null
 			current_area = ""
 	report["new_stats"] = _stat_snapshot()
 	monster_grace_until = Time.get_ticks_msec() + BATTLE_GRACE_MSEC
 	save_game()
 	stats_changed.emit()
+	inventory_changed.emit()
+	quests_changed.emit()
 	return report
 
 
@@ -311,9 +451,9 @@ func is_spawn_available(spawn_id: String, respawn_seconds: float) -> bool:
 
 
 func _stat_snapshot() -> Dictionary:
-	var c: RefCounted = character
-	return {"level": c.level, "max_health": c.max_health, "max_mana": c.max_mana,
-		"attack": c.attack, "defense": c.defense, "speed": c.speed}
+	var snapshot: Dictionary = character.get_total_stats()
+	snapshot["level"] = character.level
+	return snapshot
 
 
 ## Fades the whole screen to a colour (used for scene transitions).

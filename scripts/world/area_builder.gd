@@ -28,6 +28,8 @@ func build(area_data: Resource) -> void:
 	_reserved.append([area.start_position, 1.6])
 	for e: Dictionary in area.encounters:
 		_reserved.append([e["position"], 2.8])
+	for pk: Dictionary in area.pickups:
+		_reserved.append([pk["position"], 1.4])
 
 	match area.kind:
 		AreaData.Kind.CAVE:

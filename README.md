@@ -30,8 +30,11 @@ separate battle screen.
 | Menu (save / main menu) | **Meny** button or **Esc** | **Meny** button |
 | Enter / leave a house or dungeon | Walk into the gold circle, or **E** / **GÅ INN** / **GÅ UT** | Tap the gold circle, or the button |
 | Start a battle | Walk into a red circle, or **E** / **KJEMP** near it | Tap the red circle, or **KJEMP** |
-| Battle actions | Buttons, or keys **1**–**4** (attacks), **5** Forsvar, **6** Helsedrikk, **7** Flykt | Tap the buttons |
+| Battle actions | Buttons, or keys **1**–**4** (attacks), **5** Forsvar, **6** Helsedrikk, **7** Manadrikk, **8** Flykt | Tap the buttons |
 | Change attacks | **Meny** > **Mine angrep** | Same |
+| Inventory and equipment | **Inventar** button or **I** | **Inventar** button |
+| Quest log | **Oppdrag** button, **J**, or tap the quest tracker | **Oppdrag** button or the tracker |
+| Accept a quest | Answer button, or **1** / **2** | Tap the answer button |
 
 ## Phones and tablets
 
@@ -101,7 +104,8 @@ headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it
 
 - **Turns:** the faster fighter (Hastighet) acts first; ties go to the player. One action
   per turn: one of your **four attacks**, **Forsvar** (the next enemy attack does about
-  45 % of its damage), **Helsedrikk** (heals 35 %, at most 5 carried, 3 at the start) or
+  45 % of its damage), **Helsedrikk** (heals 35 %, at most 10 carried, 3 at the start),
+  **Manadrikk** (restores 40 % mana) or
   **Flykt** (leave the battle). Buttons only work on your turn; an attack you cannot
   afford is dimmed and explains why.
 - **Attacks** (`data/skills/*.tres`, listed per class in `data/classes/*.tres`): every
@@ -164,6 +168,43 @@ headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it
   `godot --path . -- --kamp=ulv:3`. Rules test:
   `godot --headless --path . --script res://tests/battle_rules_test.gd` (overwrites the local save).
 
+## Quests, inventory, equipment and loot (phase 5)
+
+Everything is data-driven: add content by editing the data files, not the game code.
+
+- **Quests** (`scripts/data/quest_catalog.gd`): each quest has a giver, the person it is
+  handed in to, a level, requirements, objectives, rewards and dialogue. Objective
+  types: `kill` (beat monsters), `collect` (items from monsters or the world; taken at
+  hand-in, so it also works as "deliver"), `talk` (speak to someone). Six quests in
+  Greenvale: *Et nytt ansikt* (Maren, talk), *Problemer i skogen* (guard, 5 goblins),
+  *Forsyninger til smeden* (smith, 3 metallbiter), *Ulveproblemet* (hunter, 3 wolves,
+  class weapon), *Den tapte amuletten* (Ingrid, find the amulet in the grove) and
+  *Skogens vokter* (Maren, beat the boss). Markers: yellow **!** new, grey **?** in
+  progress, green **?** ready to hand in. `scripts/core/quest_log.gd` keeps the state;
+  a quest can only be handed in once (status must be "ready").
+- **Inventory** (`scripts/core/inventory.gd`): 30 slots. Potions, materials and quest
+  items stack; gear takes one slot each. Quest items cannot be thrown away. Health
+  potions *are* "helsedrikk" items (old saves are converted).
+- **Equipment** (`scripts/core/equipment.gd`): 8 slots. Total stats are worked out in
+  ONE place, `CharacterData.get_total_stats()` = base (class + level) + gear; the base
+  values never change, so taking gear off always gives them back. Class and level
+  requirements are checked with a clear reason. Worn armour and good weapons tint the
+  hero's model (`scripts/characters/gear_look.gd`).
+- **Items** (`scripts/data/item_catalog.gd`): 57 items with their own name,
+  description, bonuses and rarity (Vanlig grå, Uvanlig grønn, Sjelden blå, Episk lilla,
+  Legendarisk oransje, Mytisk rød). Icons are drawn in code (`scripts/ui/item_icon.gd`).
+- **Loot** (`scripts/data/loot_tables.gd`, rolled by `scripts/core/loot.gd`): gold range
+  and drop chance per item per monster. Goblins: 60 % goblin ear, 14 % gear, 8 % mana
+  potion, metallbit only during the smith's quest. Wolves: pelt, tooth, 13 % hunter
+  gear. Skogvokteren: always gold, a core and good gear; 30 % epic, 3 % legendary,
+  0.5 % mythic. Gear for your class is 3x as likely. If the bag is full, nothing is
+  lost: items wait in "pending rewards" and are collected from the inventory.
+- **Gold** is saved and shown in the HUD; prepared for a later shop (items have a value).
+- **Saving:** quests, bag, counts, gear, gold and pending rewards are saved with the
+  character (`save_version` 2). Older saves keep level, XP, stats and attacks.
+- **Tests:** `godot --headless --path . --script res://tests/phase5_test.gd`
+  (overwrites the local save).
+
 ## Project structure
 
 ```
@@ -193,8 +234,8 @@ scripts/
   player/player.gd       Keyboard + tap-to-move (pathfinding) + interaction
   characters/character_model.gd  Stylised human model (rig with knees/elbows, face, hair),
                          class armour and weapons, walk animation, merged meshes
-  npc/npc.gd             Dialogue lines, XP reward, faces the player
-  npc/elder_model.gd     Elder Maren (reuses the human character model)
+  npc/npc.gd             Dialogue, quests (offer / progress / hand in), quest marker
+  npc/elder_model.gd     Villager looks (Maren, guard, hunter, smith, villager)
   ui/hud.gd, ui/dialogue_box.gd, ui/ui_style.gd
   battle/battle_controller.gd  Turn state machine; returns events for the scene to play
   battle/combat_rules.gd Every combat number: damage, crits, potions, scaling, colours
@@ -213,6 +254,13 @@ scripts/
   data/area_data.gd, data/area_registry.gd  Place resource (entrance, size, encounters)
   ui/skill_choice_panel.gd     Choose which attack a new one replaces / "Mine angrep"
   ui/skill_text.gd             Norwegian texts for an attack (cost, strength, tags)
+  core/inventory.gd, core/equipment.gd, core/quest_log.gd, core/loot.gd  Phase 5 logic
+  data/item_catalog.gd, data/item_registry.gd, data/item_data.gd  Items
+  data/quest_catalog.gd, data/quest_registry.gd, data/loot_tables.gd  Quests and loot
+  ui/inventory_panel.gd, ui/quest_log_panel.gd, ui/reward_panel.gd  Windows (modal_panel.gd)
+  ui/item_icon.gd, ui/item_text.gd, ui/reward_list.gd  Item icons and texts
+  world/world_pickup.gd        Items lying in houses / dungeons (area_data.gd `pickups`)
+  characters/gear_look.gd      The hero's colours from the worn gear
   data/skill_data.gd, data/monster_data.gd, data/monster_action.gd
   world/greenvale_builder.gd  Village layout data + building + nav bake
   world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging
@@ -222,7 +270,7 @@ data/classes/            kriger.tres, magiker.tres, jeger.tres, paladin.tres
 data/skills/             All attacks (8 per class, "angrep" is shared)
 data/monsters/           goblin.tres, ulv.tres, skogvokter.tres
 data/areas/              forlatt_hus.tres, ulvehiet.tres, skogvokterens_lund.tres
-tests/                   Headless rules test
+tests/                   Headless tests (battle rules, phase 5)
 assets/shaders/          Grass ground and water shaders
 ```
 

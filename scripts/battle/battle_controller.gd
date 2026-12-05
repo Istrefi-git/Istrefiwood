@@ -8,7 +8,7 @@ extends RefCounted
 ##        enemy_act()        (only in ENEMY_TURN)  -> PLAYER_TURN | DEFEAT
 ##
 ## Player actions: "skill_0".."skill_3" (the equipped attacks), "defend",
-## "potion", "flee". ("attack" = the plain attack, kept for tests.)
+## "potion", "mana_potion", "flee". ("attack" = the plain attack, kept for tests.)
 ##
 ## Event types:
 ##   message {text}                     turn {who: "player"/"enemy"}
@@ -31,6 +31,7 @@ const ACTION_ATTACK := "attack"
 const ACTION_SKILL_PREFIX := "skill_"
 const ACTION_DEFEND := "defend"
 const ACTION_POTION := "potion"
+const ACTION_MANA_POTION := "mana_potion"
 const ACTION_FLEE := "flee"
 
 var state: State = State.NOT_STARTED
@@ -40,8 +41,10 @@ var monster: Resource
 var rng := RandomNumberGenerator.new()
 ## Counts full rounds (one player action + one enemy action).
 var round_number := 1
-## Rewards decided at victory: {"xp": int, "potions": int}.
+## Rewards decided at victory: {"xp", "potions", "gold", "items"}.
 var rewards: Dictionary = {}
+## The hero's character_data.gd (optional): quest drops and class-biased loot.
+var character: RefCounted = null
 
 var _cooldowns: Dictionary = {}
 var _charging: Resource = null
@@ -110,6 +113,11 @@ func block_reason(action: String) -> String:
 				return "Du har ingen helsedrikker igjen!"
 			if player.health >= player.max_health:
 				return "Helsen din er allerede full."
+		ACTION_MANA_POTION:
+			if player.mana_potions <= 0:
+				return "Du har ingen manadrikker!"
+			if player.mana >= player.max_mana:
+				return "Manaen din er allerede full."
 	return ""
 
 
@@ -141,6 +149,12 @@ func player_act(action: String) -> Array:
 			events.append({"type": "action", "actor": "player", "id": ACTION_POTION, "name": "Helsedrikk", "effect": "potion",
 				"text": "%s drikker en helsedrikk. (%d igjen)" % [player.display_name, player.potions]})
 			events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
+		ACTION_MANA_POTION:
+			player.mana_potions -= 1
+			var restored := player.restore_mana(CombatRules.mana_potion_amount(player))
+			events.append({"type": "action", "actor": "player", "id": ACTION_MANA_POTION, "name": "Manadrikk", "effect": "mana_potion",
+				"text": "%s drikker en manadrikk. (%d igjen)" % [player.display_name, player.mana_potions]})
+			events.append({"type": "mana", "target": "player", "amount": restored, "remaining": player.mana})
 		ACTION_FLEE:
 			state = State.FLED
 			events.append({"type": "message", "text": "%s flykter fra kampen!" % player.display_name})
@@ -265,7 +279,7 @@ func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power
 
 func _win(events: Array) -> void:
 	state = State.VICTORY
-	rewards = CombatRules.roll_rewards(monster, enemy.level, rng)
+	rewards = CombatRules.roll_rewards(monster, enemy.level, rng, character)
 	events.append({"type": "message", "text": "%s er beseiret!" % enemy.display_name})
 	events.append({"type": "victory", "rewards": rewards})
 

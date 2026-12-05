@@ -28,6 +28,9 @@ const HOUSES := [
 	{"pos": Vector2(-16.0, 9.0), "rot": 180.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "f0e4cc", "roof": "b04a3a", "shutter": "3f6fb5"},
 ]
 
+## Where the villagers stand (main.tscn): kept free of trees and props.
+const NPC_SPOTS := [Vector2(2.8, 8.2), Vector2(3.3, 19.4), Vector2(12.2, 3.6), Vector2(-11.4, -3.2), Vector2(-5.0, 11.8)]
+
 const LAMP_POSITIONS := [
 	Vector2(-2.1, 7.5), Vector2(2.1, -7.5), Vector2(7.5, 2.0), Vector2(-7.5, -2.0),
 	Vector2(-2.1, 15.0), Vector2(2.1, -16.0), Vector2(15.0, 2.0), Vector2(-15.0, -2.0),
@@ -67,6 +70,8 @@ func _ready() -> void:
 
 ## Keeps trees and rocks away from the entrance circles of houses and dungeons.
 func _reserve_entrance_spots() -> void:
+	for p: Vector2 in NPC_SPOTS:
+		_blockers.append([p, 1.4])
 	for area: Resource in AreaRegistry.get_all():
 		_blockers.append([area.entrance_position, 3.2])
 		_blockers.append([area.return_position, 1.5])
@@ -197,6 +202,7 @@ func _build_decorations() -> void:
 	_place(PropFactory.create_signpost("Everfall-skogen"), Vector2(-2.4, -15.8), 0.0, 0.6)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(12.2, -6.0), 15.0, 1.2)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(-12.4, -5.6), -10.0, 1.2)
+	_place(_create_anvil(), Vector2(-12.9, -2.4), 20.0, 0.8)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(11.8, 6.4), 190.0, 1.2)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(3.2, -5.6), 5.0, 1.2)
 
@@ -224,6 +230,20 @@ func _build_decorations() -> void:
 		else:
 			_place(PropFactory.create_bush(_rng, true), p, _rng.randf() * 360.0, 0.9)
 		placed += 1
+
+
+## The smith's anvil on a stump, with a glowing ember bucket.
+func _create_anvil() -> Node3D:
+	var anvil := Node3D.new()
+	anvil.name = "Anvil"
+	PropFactory.add_cylinder(anvil, 0.32, 0.38, 0.55, Color("6b4a2b"), Vector3(0, 0.275, 0), 10)
+	PropFactory.add_box(anvil, Vector3(0.62, 0.16, 0.28), Color("3a3d42"), Vector3(0, 0.63, 0))
+	PropFactory.add_box(anvil, Vector3(0.3, 0.14, 0.22), Color("3a3d42"), Vector3(0, 0.5, 0))
+	PropFactory.add_box(anvil, Vector3(0.22, 0.1, 0.16), Color("4a4e55"), Vector3(0.38, 0.66, 0))
+	PropFactory.add_cylinder(anvil, 0.2, 0.17, 0.32, Color("2e2a28"), Vector3(0.75, 0.16, 0.35), 10)
+	PropFactory.add_sphere(anvil, 0.15, Color("ff7a2a"), Vector3(0.75, 0.32, 0.35), Vector3(1, 0.4, 1), 8, 2.5)
+	PropFactory.add_box_collider(anvil, Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0))
+	return anvil
 
 
 func _build_trees() -> void:

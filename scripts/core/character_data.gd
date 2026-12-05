@@ -4,29 +4,57 @@ extends RefCounted
 
 const ClassRegistry := preload("res://scripts/data/class_registry.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
+const Inventory := preload("res://scripts/core/inventory.gd")
+const Equipment := preload("res://scripts/core/equipment.gd")
+const QuestLog := preload("res://scripts/core/quest_log.gd")
+const ItemRegistry := preload("res://scripts/data/item_registry.gd")
+const ItemData := preload("res://scripts/data/item_data.gd")
 
 const MAX_LEVEL := 50
 const BASE_XP := 100
 const XP_GROWTH := 1.5
 const START_POTIONS := 3
-const MAX_POTIONS := 5
+## Health potions are "helsedrikk" items in the bag (one stack).
+const MAX_POTIONS := 10
+const HEALTH_POTION_ID := "helsedrikk"
+const MANA_POTION_ID := "manadrikk"
+## Version of the saved character layout (2 = inventory, gear, gold, quests).
+const SAVE_VERSION := 2
 ## The hero carries at most this many attacks into battle.
 const MAX_EQUIPPED_SKILLS := 4
 
 var character_name := ""
+## The bag, worn gear and quests (see their scripts).
+var inventory := Inventory.new()
+var equipment := Equipment.new()
+var quests := QuestLog.new()
+var gold := 0
+## Items won while the bag was full, waiting to be collected: [[id, count]].
+var pending_rewards: Array = []
 var class_id := ""
 var level := 1
 var xp := 0
 var xp_to_next_level := BASE_XP
 var health := 0
+## BASE stats from class and level (gear is added on top: get_total_stats()).
 var max_health := 0
 var mana := 0
 var max_mana := 0
 var attack := 0
 var defense := 0
 var speed := 0
-## Health potions carried (usable in battle).
-var potions := START_POTIONS
+## Health potions carried (the "helsedrikk" items in the bag).
+var potions: int:
+	get:
+		return inventory.count_of(HEALTH_POTION_ID)
+	set(value):
+		_set_item_count(HEALTH_POTION_ID, clampi(value, 0, MAX_POTIONS))
+## Mana potions carried (the "manadrikk" items in the bag).
+var mana_potions: int:
+	get:
+		return inventory.count_of(MANA_POTION_ID)
+	set(value):
+		_set_item_count(MANA_POTION_ID, maxi(0, value))
 ## Ids of the attacks taken into battle (at most MAX_EQUIPPED_SKILLS).
 var equipped_skills: Array[String] = []
 ## Ids of every attack the hero has learned.
@@ -52,6 +80,11 @@ func setup_new(new_name: String, class_data: Resource) -> void:
 	speed = stats["speed"]
 	health = max_health
 	mana = max_mana
+	inventory = Inventory.new()
+	equipment = Equipment.new()
+	quests = QuestLog.new()
+	gold = 0
+	pending_rewards = []
 	potions = START_POTIONS
 	learned_skills = class_data.starting_skill_ids()
 	equipped_skills = learned_skills.duplicate()
@@ -93,8 +126,8 @@ func _level_up() -> void:
 	attack += cls.attack_per_level
 	defense += cls.defense_per_level
 	speed += cls.speed_per_level
-	health = max_health
-	mana = max_mana
+	health = get_max_health()
+	mana = get_max_mana()
 	for skill: Resource in cls.skills_unlocked_at(level):
 		_learn_skill(skill.id)
 
@@ -155,11 +188,11 @@ func resolve_pending_skill(skill_id: String, slot: int) -> bool:
 
 
 func set_health(value: int) -> void:
-	health = clampi(value, 0, max_health)
+	health = clampi(value, 0, get_max_health())
 
 
 func set_mana(value: int) -> void:
-	mana = clampi(value, 0, max_mana)
+	mana = clampi(value, 0, get_max_mana())
 
 
 func to_dict() -> Dictionary:
@@ -180,6 +213,12 @@ func to_dict() -> Dictionary:
 		"skills": equipped_skills.duplicate(),
 		"learned_skills": learned_skills.duplicate(),
 		"pending_skills": pending_skills.duplicate(),
+		"save_version": SAVE_VERSION,
+		"gold": gold,
+		"inventory": inventory.to_array(),
+		"equipment": equipment.to_dict(),
+		"quests": quests.to_dict(),
+		"pending_rewards": pending_rewards.duplicate(true),
 	}
 
 
@@ -198,10 +237,32 @@ func load_dict(data: Dictionary) -> void:
 	attack = int(data.get("attack", attack))
 	defense = int(data.get("defense", defense))
 	speed = int(data.get("speed", speed))
-	health = clampi(int(data.get("health", max_health)), 0, max_health)
-	mana = clampi(int(data.get("mana", max_mana)), 0, max_mana)
-	potions = clampi(int(data.get("potions", START_POTIONS)), 0, MAX_POTIONS)
+	_load_items(data)
+	health = clampi(int(data.get("health", get_max_health())), 0, get_max_health())
+	mana = clampi(int(data.get("mana", get_max_mana())), 0, get_max_mana())
 	_load_skills(data)
+
+
+## Reads gold, bag, gear, quests and waiting rewards. Saves from before the
+## inventory (no "inventory" key) keep their health potions: they become
+## "helsedrikk" items in an otherwise empty bag.
+func _load_items(data: Dictionary) -> void:
+	inventory = Inventory.new()
+	equipment = Equipment.new()
+	quests = QuestLog.new()
+	gold = maxi(0, int(data.get("gold", 0)))
+	if data.has("inventory"):
+		inventory.load_array(data["inventory"])
+	else:
+		potions = clampi(int(data.get("potions", START_POTIONS)), 0, MAX_POTIONS)
+	equipment.load_dict(data.get("equipment", {}))
+	quests.load_dict(data.get("quests", {}))
+	pending_rewards = []
+	var saved: Variant = data.get("pending_rewards", [])
+	if typeof(saved) == TYPE_ARRAY:
+		for pair: Variant in saved:
+			if typeof(pair) == TYPE_ARRAY and pair.size() == 2 and ItemRegistry.exists(str(pair[0])) and int(pair[1]) > 0:
+				pending_rewards.append([str(pair[0]), int(pair[1])])
 
 
 ## Reads the attacks from a save. Saves from before the attack system (no
@@ -250,6 +311,198 @@ func _load_skills(data: Dictionary) -> void:
 
 ## Adds potions up to the limit. Returns how many were actually added.
 func add_potions(amount: int) -> int:
-	var added := clampi(amount, 0, MAX_POTIONS - potions)
-	potions += added
+	var added := clampi(amount, 0, mini(MAX_POTIONS - potions, inventory.space_for(HEALTH_POTION_ID)))
+	inventory.add(HEALTH_POTION_ID, added)
 	return added
+
+
+func _set_item_count(item_id: String, value: int) -> void:
+	var have := inventory.count_of(item_id)
+	if value > have:
+		inventory.add(item_id, value - have)
+	elif value < have:
+		inventory.remove(item_id, have - value)
+
+
+# -----------------------------------------------------------------------------
+# Stats: base (class + level) + gear = total
+# -----------------------------------------------------------------------------
+
+## The ONE place where the hero's real stats are worked out: the base stats
+## from class and level plus the bonuses of everything worn. Gear never
+## changes the base values, so taking it off always gives them back.
+func get_total_stats() -> Dictionary:
+	var bonus := equipment.total_bonuses()
+	return {
+		"max_health": maxi(1, max_health + int(bonus["max_health"])),
+		"max_mana": maxi(0, max_mana + int(bonus["max_mana"])),
+		"attack": maxi(1, attack + int(bonus["attack"])),
+		"defense": maxi(0, defense + int(bonus["defense"])),
+		"speed": maxi(1, speed + int(bonus["speed"])),
+	}
+
+
+func get_base_stats() -> Dictionary:
+	return {"max_health": max_health, "max_mana": max_mana, "attack": attack, "defense": defense, "speed": speed}
+
+
+func get_max_health() -> int:
+	return maxi(1, max_health + int(equipment.total_bonuses()["max_health"]))
+
+
+func get_max_mana() -> int:
+	return maxi(0, max_mana + int(equipment.total_bonuses()["max_mana"]))
+
+
+## Health and mana never exceed the (new) maximum after a gear change.
+func _clamp_to_totals() -> void:
+	health = clampi(health, 0, get_max_health())
+	mana = clampi(mana, 0, get_max_mana())
+
+
+# -----------------------------------------------------------------------------
+# Gear
+# -----------------------------------------------------------------------------
+
+## Why the item in bag slot `index` cannot be worn ("" = it can).
+func equip_block_reason(index: int) -> String:
+	var item := inventory.item_at(index)
+	if item == null:
+		return "Ingen gjenstand her."
+	return Equipment.block_reason(item, class_id, level)
+
+
+## Wears the item in bag slot `index`. Whatever was in that equipment slot
+## goes back into the bag in its place, so nothing is ever lost or copied.
+## Returns "" on success, otherwise the reason.
+func equip_from_inventory(index: int) -> String:
+	var reason := equip_block_reason(index)
+	if reason != "":
+		return reason
+	var item := inventory.item_at(index)
+	var slot: String = item.category
+	var old_id: String = equipment.slots[slot]
+	inventory.remove_at(index, 1)
+	if old_id != "":
+		inventory.entries.insert(mini(index, inventory.entries.size()), {"id": old_id, "count": 1})
+	equipment.slots[slot] = item.id
+	_clamp_to_totals()
+	return ""
+
+
+## Takes off the item in `slot` and puts it in the bag. Returns "" on
+## success, otherwise the reason (e.g. the bag is full).
+func unequip_to_inventory(slot: String) -> String:
+	var id: String = equipment.slots.get(slot, "")
+	if id == "":
+		return "Ingenting å ta av."
+	if inventory.space_for(id) <= 0:
+		return "Inventaret er fullt."
+	inventory.add(id, 1)
+	equipment.slots[slot] = ""
+	_clamp_to_totals()
+	return ""
+
+
+# -----------------------------------------------------------------------------
+# Consumables, gold and rewards
+# -----------------------------------------------------------------------------
+
+## Drinks the potion in bag slot `index` outside battle. Returns a message
+## for the player; `ok` in the result says whether it was used.
+func use_item(index: int) -> Dictionary:
+	var item := inventory.item_at(index)
+	if item == null or not item.is_consumable():
+		return {"ok": false, "text": "Denne gjenstanden kan ikke brukes."}
+	match item.use_effect:
+		"heal":
+			if health >= get_max_health():
+				return {"ok": false, "text": "Helsen din er allerede full."}
+			var before := health
+			set_health(health + maxi(item.use_min, roundi(get_max_health() * item.use_percent)))
+			inventory.remove_at(index, 1)
+			return {"ok": true, "text": "+%d helse" % (health - before)}
+		"mana":
+			if mana >= get_max_mana():
+				return {"ok": false, "text": "Manaen din er allerede full."}
+			var before := mana
+			set_mana(mana + maxi(item.use_min, roundi(get_max_mana() * item.use_percent)))
+			inventory.remove_at(index, 1)
+			return {"ok": true, "text": "+%d mana" % (mana - before)}
+	return {"ok": false, "text": "Denne gjenstanden kan ikke brukes."}
+
+
+func add_gold(amount: int) -> void:
+	gold = maxi(0, gold + amount)
+
+
+## Puts won items in the bag. What does not fit is kept in pending_rewards
+## (never lost). Returns {"added": [[id, n]], "pending": [[id, n]]}.
+func receive_items(items: Array) -> Dictionary:
+	var report := {"added": [], "pending": []}
+	for pair: Array in items:
+		var id := str(pair[0])
+		var count := int(pair[1])
+		if not ItemRegistry.exists(id) or count <= 0:
+			continue
+		var added := inventory.add(id, count)
+		if added > 0:
+			report["added"].append([id, added])
+		if count - added > 0:
+			report["pending"].append([id, count - added])
+			_add_pending(id, count - added)
+	return report
+
+
+func _add_pending(id: String, count: int) -> void:
+	for pair: Array in pending_rewards:
+		if pair[0] == id:
+			pair[1] += count
+			return
+	pending_rewards.append([id, count])
+
+
+func pending_count() -> int:
+	var n := 0
+	for pair: Array in pending_rewards:
+		n += int(pair[1])
+	return n
+
+
+## Moves waiting rewards into the bag as far as there is room.
+## Returns the [[id, n]] that were collected.
+func collect_pending_rewards() -> Array:
+	var collected: Array = []
+	for pair: Array in pending_rewards:
+		var added := inventory.add(str(pair[0]), int(pair[1]))
+		if added > 0:
+			collected.append([pair[0], added])
+			pair[1] = int(pair[1]) - added
+	pending_rewards = pending_rewards.filter(func(p: Array) -> bool: return int(p[1]) > 0)
+	return collected
+
+
+# -----------------------------------------------------------------------------
+# Quests
+# -----------------------------------------------------------------------------
+
+func quest_status(quest_id: String) -> String:
+	return quests.status(quest_id, self)
+
+
+func accept_quest(quest_id: String) -> bool:
+	return quests.accept(quest_id, self)
+
+
+## Hands in a ready quest and gives its rewards. Returns {} if the quest is
+## not ready (so the rewards can only ever be received once), otherwise
+## {"quest", "xp", "gold", "items" (all), "added", "pending", "levels_gained"}.
+func turn_in_quest(quest_id: String) -> Dictionary:
+	if not quests.complete(quest_id, self):
+		return {}
+	var rewards := QuestLog.rewards_for(quest_id, class_id)
+	add_gold(int(rewards["gold"]))
+	var got := receive_items(rewards["items"])
+	var levels := add_xp(int(rewards["xp"]))
+	return {"quest": quest_id, "xp": rewards["xp"], "gold": rewards["gold"], "items": rewards["items"],
+		"added": got["added"], "pending": got["pending"], "levels_gained": levels}

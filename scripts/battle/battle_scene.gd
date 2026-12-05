@@ -126,6 +126,7 @@ func _ready() -> void:
 	var player := CombatRules.make_player_combatant(GameState.character, skills)
 	var enemy := CombatRules.make_monster_combatant(monster, level)
 	controller = BattleController.new()
+	controller.character = GameState.character
 	controller.setup(player, enemy)
 	_shown_player_hp = player.health
 	_shown_player_mana = player.mana
@@ -169,7 +170,7 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		# Keys 1-4: the attacks, 5 Forsvar, 6 Helsedrikk, 7 Flykt.
+		# Keys 1-4: the attacks, 5 Forsvar, 6 Helsedrikk, 7 Manadrikk, 8 Flykt.
 		var index: int = (event as InputEventKey).keycode - KEY_1
 		if _ui and index >= 0 and index < _ui.actions.size():
 			_on_action_pressed(_ui.actions[index])
@@ -189,7 +190,7 @@ func _build_fighters() -> void:
 	_player_model = Node3D.new()
 	_player_model.set_script(CharacterModel)
 	_player_root.add_child(_player_model)
-	_player_model.call("apply_class", cls, true)
+	_player_model.call("apply_class", preload("res://scripts/characters/gear_look.gd").look_for(GameState.character), true)
 	_player_model.scale = Vector3.ONE * PLAYER_MODEL_SCALE
 
 	_enemy_home = BOSS_HOME if monster.is_boss else ENEMY_HOME
@@ -365,7 +366,7 @@ func _begin_player_turn() -> void:
 	var availability := {}
 	for id: String in _ui.actions:
 		availability[id] = controller.block_reason(id)
-	_ui.set_actions_enabled(true, availability, controller.player.potions)
+	_ui.set_actions_enabled(true, availability, controller.player.potions, controller.player.mana_potions)
 
 
 func _begin_enemy_turn() -> void:
@@ -400,10 +401,9 @@ func _play_action(ev: Dictionary) -> void:
 
 func _player_windup(ev: Dictionary) -> void:
 	var effect: String = ev["effect"]
-	if effect == "potion":
-		_vfx.potion(_player_root.position + Vector3(0, 1.5, 0.3))
-		_ui.set_player_stats(_shown_player_hp, controller.player.max_health, _shown_player_mana,
-			controller.player.max_mana, controller.player.potions)
+	if effect == "potion" or effect == "mana_potion":
+		_vfx.potion(_player_root.position + Vector3(0, 1.5, 0.3), effect == "mana_potion")
+		_refresh_player_bars()
 		await _wait(0.45)
 		return
 	var fx := _fx(effect)
@@ -758,10 +758,10 @@ func _play_victory() -> void:
 	_vfx.sparkles(_player_root.position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.4), 30)
 	await _wait(0.6)
 	var p := controller.player
-	var report := GameState.finish_battle("victory", p.health, p.mana, p.potions, controller.rewards)
+	var report := GameState.finish_battle("victory", p.health, p.mana, p.potions, controller.rewards, p.mana_potions)
 	_ui.add_log("Du fikk %d XP." % report["xp"], Color("ffd84a"))
 	var c: RefCounted = GameState.character
-	_ui.set_player_stats(c.health, c.max_health, c.mana, c.max_mana, c.potions)
+	_ui.set_player_stats(c.health, c.get_max_health(), c.mana, c.get_max_mana(), c.potions)
 	_ui.set_player_level(c.level)
 	if int(report["levels_gained"]) > 0:
 		_vfx.pillar(Vector3(_player_root.position.x, 0, _player_root.position.z), Color(0.5, 1.0, 0.7), 7.0)
@@ -780,7 +780,7 @@ func _play_defeat() -> void:
 	tw.tween_property(_player_root, "position:y", 0.12, 0.7)
 	await _wait(1.0)
 	var p := controller.player
-	GameState.finish_battle("defeat", 0, p.mana, p.potions)
+	GameState.finish_battle("defeat", 0, p.mana, p.potions, {}, p.mana_potions)
 	_ui.show_defeat()
 
 
@@ -794,5 +794,5 @@ func _play_flee() -> void:
 	tw.tween_property(_player_root, "position", PLAYER_HOME + Vector3(-6, 0, 0), 0.8)
 	await tw.finished
 	var p := controller.player
-	GameState.finish_battle("fled", p.health, p.mana, p.potions)
+	GameState.finish_battle("fled", p.health, p.mana, p.potions, {}, p.mana_potions)
 	GameState.return_to_world()

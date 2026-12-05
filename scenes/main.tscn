@@ -17,6 +17,42 @@ script = ExtResource("1_main")
 transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 2.8, 0, 8.2)
 display_name = "Eldste Maren"
 
+[node name="Landsbyvakt" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(-0.629320, 0, 0.777146, 0, 1, 0, -0.777146, 0, -0.629320, 3.30, 0, 19.40)
+display_name = "Landsbyvakt Bjørn"
+npc_id = "vakt"
+look = "vakt"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("Hold øynene åpne der ute, {navn}. Det er mer enn vind som rasler i skogen.", "Porten er trygg så lenge jeg står her.")
+
+[node name="Jeger" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(-0.275637, 0, 0.961262, 0, 1, 0, -0.961262, 0, -0.275637, 12.20, 0, 3.60)
+display_name = "Jeger Sigrid"
+npc_id = "jeger"
+look = "jeger"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("Fersk ulvespor ved hiet i øst. De blir dristigere.", "En god jeger lytter mer enn hun snakker, {navn}.")
+
+[node name="Smed" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(0.275637, 0, -0.961262, 0, 1, 0, 0.961262, 0, 0.275637, -11.40, 0, -3.20)
+display_name = "Smed Halvard"
+npc_id = "smed"
+look = "smed"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("Godt stål og ærlig arbeid. Det er alt en smed trenger.", "Kom tilbake når du har mer jern til meg, {navn}.")
+
+[node name="Landsbyboer" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(-0.913545, 0, -0.406737, 0, 1, 0, 0.406737, 0, -0.913545, -5.00, 0, 11.80)
+display_name = "Landsbyboer Ingrid"
+npc_id = "ingrid"
+look = "bonde"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("Det er så fint her i Greenvale når sola skinner.", "Har du smakt honningteen på Den gylne kjelen? Den er himmelsk.")
+
 [node name="Player" parent="." instance=ExtResource("3_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 17)
 

@@ -15,3 +15,10 @@ signal interactable_changed(interactable: Node)
 signal interact_button_pressed
 ## Show a short floating message in the HUD.
 signal notification_requested(text: String)
+## Like dialogue_requested, but the last line ends with answer buttons.
+signal dialogue_choice_requested(speaker: String, lines: PackedStringArray, choices: PackedStringArray, source: Node)
+## An answer was picked (sent right before dialogue_finished).
+signal dialogue_choice_made(source: Node, index: int)
+## A quest was handed in: show the reward screen. `report` comes from
+## GameState.turn_in_quest().
+signal quest_reward_requested(report: Dictionary)
