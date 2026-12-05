@@ -349,6 +349,11 @@ func get_total_stats() -> Dictionary:
 	}
 
 
+## Special effects of the worn gear and set bonuses (gear_catalog.gd).
+func get_effects() -> Dictionary:
+	return equipment.total_effects()
+
+
 func get_base_stats() -> Dictionary:
 	return {"max_health": max_health, "max_mana": max_mana, "attack": attack, "defense": defense, "speed": speed}
 

@@ -22,3 +22,6 @@ signal dialogue_choice_made(source: Node, index: int)
 ## A quest was handed in: show the reward screen. `report` comes from
 ## GameState.turn_in_quest().
 signal quest_reward_requested(report: Dictionary)
+## A shopkeeper was asked to trade: open the shop window
+## (shop_catalog.gd id, the keeper's name).
+signal shop_requested(shop_id: String, keeper: String)

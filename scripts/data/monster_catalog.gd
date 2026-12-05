@@ -257,7 +257,8 @@ static func all() -> Dictionary:
 		"potion": [0.45, 1],
 		"respawn": 120.0,
 		"loot": {"gold": 1.9, "drops": [{"item": "trollhud", "chance": 0.55}, {"item": "frostpels", "chance": 0.3}],
-			"gear": {"chance": 0.2, "rarity": [30, 42, 22, 6]}},
+			"gear": {"chance": 0.2, "rarity": [30, 42, 22, 6]},
+			"gear_rolls": [{"chance": 0.05, "pool": [["trolltannamulett", 1]]}]},
 	}
 	M["isdrageunge"] = {"name": "Isdrageunge", "family": "drage", "model": "DRAKE",
 		"desc": "En ung isdrage, ikke større enn en hest, men stolt og farlig. Skjellene glitrer som frost.",
@@ -274,7 +275,8 @@ static func all() -> Dictionary:
 		"potion": [1.0, 1],
 		"respawn": 600.0,
 		"loot": {"gold": 4.0, "drops": [{"item": "isdrageskjell", "chance": 1.0, "count": [1, 2]}, {"item": "frostkjerne", "chance": 0.5}],
-			"gear": {"chance": 1.0, "rarity": [0, 35, 45, 18, 2]}},
+			"gear": {"chance": 1.0, "rarity": [0, 35, 45, 18, 2]},
+			"gear_rolls": [{"chance": 0.3, "pool": [["frostkrystallring", 1], ["trolltannamulett", 1]]}]},
 	}
 
 	# =====================================================================
@@ -354,7 +356,8 @@ static func all() -> Dictionary:
 		"potion": [1.0, 1],
 		"respawn": 600.0,
 		"loot": {"gold": 4.5, "drops": [{"item": "runestein", "chance": 1.0, "count": [1, 3]}, {"item": "eldgammel_mynt", "chance": 1.0, "count": [2, 5]}],
-			"gear": {"chance": 1.0, "rarity": [0, 30, 45, 22, 3]}},
+			"gear": {"chance": 1.0, "rarity": [0, 30, 45, 22, 3]},
+			"gear_rolls": [{"chance": 0.1, "pool": [["runevoktersigil", 1]]}]},
 	}
 
 	# =====================================================================
@@ -385,7 +388,8 @@ static func all() -> Dictionary:
 		],
 		"potion": [0.25, 1],
 		"loot": {"gold": 0.9, "drops": [{"item": "edderkoppsilke", "chance": 0.55}],
-			"gear": {"chance": 0.1, "rarity": [50, 35, 12, 3]}},
+			"gear": {"chance": 0.1, "rarity": [50, 35, 12, 3]},
+			"gear_rolls": [{"chance": 0.04, "pool": [["silkeveverhansker", 1]]}]},
 	}
 	M["mork_gruvearbeider"] = {"name": "Mørk gruvearbeider", "family": "vandod", "model": "HUMANOID",
 		"desc": "En gruvearbeider som gikk for dypt. Øynene er tomme, men hakka svinger fortsatt.",
@@ -435,7 +439,10 @@ static func all() -> Dictionary:
 				{"item": "gruveherrens_hjerte", "chance": 1.0},
 				{"item": "glodende_krystall", "chance": 1.0, "count": [1, 2]},
 				{"item": "solvmalm", "chance": 1.0, "count": [2, 4]}],
-			"gear": {"chance": 1.0, "rarity": [0, 0, 50, 42, 8]}},
+			"gear": {"chance": 1.0, "rarity": [0, 0, 50, 42, 8]},
+			"gear_rolls": [
+				{"chance": 1.0, "pool": [["gruveherrens_hansker", 1], ["gruveherrens_stovler", 1], ["gruveherrens_lykt", 1]]},
+				{"chance": 0.35, "pool": [["frostbitt", 1], ["vinterens_arkanstav", 1], ["vintervindens_bue", 1], ["frostlysets_klinge", 1]]}]},
 		"boss_rules": {
 			"phases": [
 				{"below": 0.66, "text": "Gruvens herre brøler: «Kom, mine slaver! Kom og forsvar herren deres!»", "summon": true,
@@ -516,7 +523,14 @@ static func all() -> Dictionary:
 				{"item": "vokterens_lys", "chance": 1.0},
 				{"item": "skyggekrystall", "chance": 1.0, "count": [2, 3]},
 				{"item": "hellig_relikvie", "chance": 0.5}],
-			"gear": {"chance": 1.0, "rarity": [0, 0, 40, 48, 12]}},
+			"gear": {"chance": 1.0, "rarity": [0, 0, 40, 48, 12]},
+			"gear_rolls": [
+				{"chance": 1.0, "pool": [["isstormens_storsverd", 1], ["isstorm_hjelm", 1], ["isstorm_brystpanser", 1], ["isstorm_hansker", 1],
+					["frostkrystallens_stav", 1], ["frostkrystall_hjelm", 1], ["frostkrystall_brystpanser", 1], ["frostkrystall_hansker", 1],
+					["isjegeren", 1], ["isjeger_hjelm", 1], ["isjeger_brystpanser", 1], ["isjeger_hansker", 1],
+					["den_evige_vokters_sverd", 1], ["evig_vokter_hjelm", 1], ["evig_vokter_brystpanser", 1], ["evig_vokter_hansker", 1]]},
+				{"chance": 0.25, "pool": [["fjellknuseren", 1], ["nordlyssepteret", 1], ["den_hvite_orns_bue", 1], ["nordlysets_hellige_klinge", 1]]},
+				{"chance": 0.15, "pool": [["vokterens_hjerte", 1]]}]},
 		"boss_rules": {
 			"phases": [
 				{"below": 0.7, "text": "Den falne vokteren hever et skjold av skygger!", "shield": 0.12, "shield_turns": 3,

@@ -90,6 +90,20 @@ var value := 1
 ## Drawing used for the icon (item_icon.gd) and its main colour.
 var icon := "bag"
 var color := Color.WHITE
+## Phase 6 gear (gear_catalog.gd): special effects, the set it belongs to,
+## and "no_drop" for items that only come from bosses, chests and quests.
+var effects: Dictionary = {}
+var set_id := ""
+var no_drop := false
+
+## Effect key -> Norwegian text ("%d" = percent).
+const EFFECT_TEXTS := {
+	"frost": "+%d %% frostskade",
+	"crit": "+%d %% sjanse for kritisk treff",
+	"magic": "+%d %% magisk skade",
+	"lifesteal": "Leger %d %% av skaden du gjør",
+	"defense_pct": "+%d %% forsvar",
+}
 
 
 static func from_dict(item_id: String, d: Dictionary) -> RefCounted:
@@ -111,6 +125,9 @@ static func from_dict(item_id: String, d: Dictionary) -> RefCounted:
 	item.value = int(d.get("value", 1))
 	item.icon = str(d.get("icon", "bag"))
 	item.color = Color(str(d.get("color", "ffffff")))
+	item.effects = (d.get("effects", {}) as Dictionary).duplicate(true)
+	item.set_id = str(d.get("set", ""))
+	item.no_drop = bool(d.get("no_drop", false))
 	return item
 
 
@@ -159,6 +176,19 @@ func bonus_text(separator: String = "  ") -> String:
 
 
 ## What a consumable does, e.g. "Gir tilbake 35 % helse".
+## Effect lines in Norwegian ("+12 % frostskade", "+15 % skade mot Kjempe").
+static func effect_texts(fx: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for key: String in ["frost", "magic", "crit", "lifesteal", "defense_pct"]:
+		if float(fx.get(key, 0.0)) > 0.0:
+			out.append(EFFECT_TEXTS[key] % roundi(float(fx[key]) * 100.0))
+	var vs: Dictionary = fx.get("vs", {})
+	var names: Dictionary = (load("res://scripts/data/monster_catalog.gd") as GDScript).FAMILY_NAMES
+	for fam: String in vs:
+		out.append("+%d %% skade mot %s" % [roundi(float(vs[fam]) * 100.0), str(names.get(fam, fam))])
+	return out
+
+
 func use_text() -> String:
 	match use_effect:
 		"heal":

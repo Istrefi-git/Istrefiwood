@@ -17,6 +17,7 @@ extends RefCounted
 ##   drops: as above
 ##   gear: {chance, rarity: [weights Vanlig .. Mytisk]} - one piece of gear
 ##         near the monster's level (loot.gd picks it from all items).
+##   gear_rolls: as above (named weapons, set pieces and rare gear).
 
 const MonsterCatalog := preload("res://scripts/data/monster_catalog.gd")
 
@@ -93,4 +94,4 @@ static func find(monster_id: String) -> Dictionary:
 		return {}
 	var loot: Dictionary = m.get("loot", {})
 	return {"gold_mult": float(loot.get("gold", 1.0)), "drops": loot.get("drops", []),
-		"gear": loot.get("gear", {})}
+		"gear": loot.get("gear", {}), "gear_rolls": loot.get("gear_rolls", [])}

@@ -110,7 +110,7 @@ static func roll_damage(attacker: Combatant, defender: Combatant, power: float, 
 		defense_ignore: float = 0.0, aoe: bool = false) -> Dictionary:
 	if rng.randf() > hit_chance(attacker, defender, accuracy):
 		return {"hit": false, "damage": 0, "crit": false}
-	var crit := rng.randf() < crit_chance(attacker, crit_bonus)
+	var crit := rng.randf() < crit_chance(attacker, crit_bonus + float(attacker.effects.get("crit", 0.0)))
 	var amount := expected_damage(attacker, defender, power, magic, defense_ignore)
 	amount *= rng.randf_range(1.0 - DAMAGE_VARIANCE, 1.0 + DAMAGE_VARIANCE)
 	if crit:
@@ -127,7 +127,23 @@ static func expected_damage(attacker: Combatant, defender: Combatant, power: flo
 	var def := defender.defense * (1.0 - defense_ignore)
 	if magic:
 		def *= MAGIC_DEFENSE_FACTOR if attacker.is_player else MONSTER_MAGIC_DEFENSE_FACTOR
-	return maxf(1.0, atk * power * DEFENSE_CONSTANT / (DEFENSE_CONSTANT + maxf(0.0, def)) * level_gap_factor(attacker, defender))
+	return maxf(1.0, atk * power * DEFENSE_CONSTANT / (DEFENSE_CONSTANT + maxf(0.0, def)) * level_gap_factor(attacker, defender)
+		* gear_damage_factor(attacker, defender, magic))
+
+
+## Extra damage from the hero's gear effects: frost on every hit, magic
+## damage for spells and bonus damage against the monster's family.
+static func gear_damage_factor(attacker: Combatant, defender: Combatant, magic: bool) -> float:
+	var fx: Dictionary = attacker.effects
+	if fx.is_empty():
+		return 1.0
+	var f := 1.0 + float(fx.get("frost", 0.0))
+	if magic:
+		f += float(fx.get("magic", 0.0))
+	var family: String = str(defender.source.get("family")) if defender.source != null else ""
+	if family != "":
+		f += float((fx.get("vs", {}) as Dictionary).get(family, 0.0))
+	return f
 
 
 ## Damage factor from the level gap between hero and a phase 6 monster
@@ -279,6 +295,9 @@ static func make_player_combatant(character: RefCounted, skills: Array) -> Comba
 	c.potions = character.potions
 	c.mana_potions = character.mana_potions
 	c.skills = skills.duplicate()
+	if character.has_method("get_effects"):
+		c.effects = character.get_effects()
+		c.defense = roundi(c.defense * (1.0 + float(c.effects.get("defense_pct", 0.0))))
 	return c
 
 

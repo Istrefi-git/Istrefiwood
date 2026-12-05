@@ -51,6 +51,9 @@ func _run() -> void:
 	_test_bosses()
 	_test_boss_persistence()
 	_test_dungeons()
+	_test_gear()
+	_test_effects_and_sets()
+	_test_shops()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -574,3 +577,211 @@ func _test_dungeons() -> void:
 	gs.flags.clear()
 	gs.load_saved_game()
 	check(gs.get_flag("secret_gruve_lagervegg"), "En åpnet hemmelig vegg huskes etter lasting")
+
+
+# -----------------------------------------------------------------------------
+# Del 6: gear, effects, sets and shops
+# -----------------------------------------------------------------------------
+
+func _test_gear() -> void:
+	var ItemRegistry := load("res://scripts/data/item_registry.gd")
+	var ItemCatalog := load("res://scripts/data/item_catalog.gd")
+	var GearCatalog := load("res://scripts/data/gear_catalog.gd")
+	var missing := []
+	var weaker := []
+	for class_id: String in CLASSES:
+		var slots: Array = GearCatalog.CLASS_GEAR[class_id].keys()
+		for slot: String in slots:
+			var last := -1
+			for level: int in [10, 15, 20, 25, 30, 35, 40]:
+				var item = ItemRegistry.find("%s_%s_%d" % [class_id, slot, level])
+				if item == null:
+					missing.append("%s_%s_%d" % [class_id, slot, level])
+					continue
+				var power := 0
+				for k: String in ["attack", "defense", "max_health", "max_mana", "speed"]:
+					power += item.bonus(k)
+				if power <= last:
+					weaker.append(item.id)
+				last = power
+	check(missing.is_empty(), "Utstyr: alle klasser har alle plasser på nivå 10-40 (%s)" % str(missing))
+	check(weaker.is_empty(), "Utstyr: hvert nivå er sterkere enn det forrige (%s)" % str(weaker))
+	var named := ["Frostbitt", "Isstormens storsverd", "Fjellknuseren", "Vinterens arkanstav", "Frostkrystallens stav",
+		"Nordlyssepteret", "Vintervindens bue", "Isjegeren", "Den hvite ørns bue", "Frostlysets klinge",
+		"Den evige vokters sverd", "Nordlysets hellige klinge"]
+	var found := 0
+	for item in ItemRegistry.get_all():
+		if item.display_name in named and item.category == "vapen" and not item.effects.is_empty():
+			found += 1
+	check(found == named.size(), "Utstyr: alle %d navngitte våpen finnes, med effekter (%d)" % [named.size(), found])
+	# Nothing above level 40, and new gear is not old gear with a new name.
+	var old_names := {}
+	var old_stats := {}
+	for id: String in ItemCatalog.ITEMS:
+		old_names[str(ItemCatalog.ITEMS[id]["name"])] = true
+		if ItemCatalog.ITEMS[id].has("stats"):
+			old_stats[str(ItemCatalog.ITEMS[id]["cat"]) + str(ItemCatalog.ITEMS[id]["stats"])] = id
+	var too_high := []
+	var copies := []
+	var names := {}
+	var dup_names := []
+	for id: String in GearCatalog.items():
+		var d: Dictionary = GearCatalog.items()[id]
+		if int(d["level"]) > 40:
+			too_high.append(id)
+		if old_names.has(str(d["name"])) or old_stats.has(str(d["cat"]) + str(d["stats"])):
+			copies.append(id)
+		if names.has(str(d["name"])):
+			dup_names.append(str(d["name"]))
+		names[str(d["name"])] = true
+	check(too_high.is_empty(), "Utstyr: ingenting over nivå 40")
+	check(copies.is_empty(), "Utstyr: ingen gjenbruk av Greenvale-utstyr med nytt navn (%s)" % str(copies))
+	check(dup_names.is_empty(), "Utstyr: alle navn er unike (%s)" % str(dup_names))
+	# Greenvale stays capped: no monster up to level 20 drops gear above 20,
+	# and named, set and rare gear never drops at random.
+	var Loot := load("res://scripts/core/loot.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var over := 0
+	var special := 0
+	for i in 400:
+		var lv := 10 + i % 11
+		var id: String = Loot.pick_level_gear(lv, [10, 40, 30, 15, 5], rng, null)
+		var item = ItemRegistry.find(id) if id != "" else null
+		if item != null and item.level_required > lv:
+			over += 1
+		var lv2 := 20 + i % 21
+		var id2: String = Loot.pick_level_gear(lv2, [10, 40, 30, 15, 5], rng, null)
+		var item2 = ItemRegistry.find(id2) if id2 != "" else null
+		if item2 != null and item2.no_drop:
+			special += 1
+	check(over == 0, "Utstyr: monstre slipper aldri utstyr over sitt eget nivå (Greenvale maks 20)")
+	check(special == 0, "Utstyr: navngitte våpen og sett slippes bare av bosser og kister")
+	# The mine boss always gives a piece of Gruveherrens arv.
+	var m := MonsterRegistry.find("gruvens_herre")
+	var arv := 0
+	for i in 20:
+		rng.seed = 500 + i
+		var r: Dictionary = CombatRules.roll_rewards(m, 30, rng, _new("kriger", 30))
+		for pair: Array in r["items"]:
+			if str(pair[0]).begins_with("gruveherrens_") and str(pair[0]) != "gruveherrens_hjerte":
+				arv += 1
+	check(arv == 20, "Gruvens herre gir alltid en del av Gruveherrens arv (%d/20)" % arv)
+
+
+func _test_effects_and_sets() -> void:
+	var c := _new("kriger", 35)
+	var m := MonsterRegistry.find("frosttroll")
+	var e = CombatRules.make_monster_combatant(m, 35)
+	var plain = CombatRules.make_player_combatant(c, c.get_equipped_skills())
+	var base_dmg := CombatRules.expected_damage(plain, e, 1.0)
+	c.equipment.slots["vapen"] = "fjellknuseren"
+	var p = CombatRules.make_player_combatant(c, c.get_equipped_skills())
+	check(float(p.effects.get("crit", 0.0)) > 0.0, "Effekt: kritisk treff fra Fjellknuseren")
+	var with_fx := CombatRules.expected_damage(p, e, 1.0)
+	var fx_only: float = CombatRules.gear_damage_factor(p, e, false)
+	check(absf(fx_only - 1.2) < 0.01 and with_fx > base_dmg, "Effekt: Fjellknuseren gjør +20 %% mot kjemper (faktor %.2f)" % fx_only)
+	var wolf = CombatRules.make_monster_combatant(MonsterRegistry.find("frostulv"), 35)
+	check(absf(CombatRules.gear_damage_factor(p, wolf, false) - 1.0) < 0.01, "Effekt: bonusen gjelder bare riktig monstertype")
+	# Frost and magic.
+	var mg := _new("magiker", 35)
+	mg.equipment.slots["vapen"] = "vinterens_arkanstav"
+	var pm = CombatRules.make_player_combatant(mg, mg.get_equipped_skills())
+	check(absf(CombatRules.gear_damage_factor(pm, wolf, true) - 1.15) < 0.01 and absf(CombatRules.gear_damage_factor(pm, wolf, false) - 1.05) < 0.01,
+		"Effekt: frostskade på alle treff, magisk skade bare på magi")
+	# Lifesteal heals in battle.
+	var pal := _new("paladin", 35)
+	pal.equipment.slots["vapen"] = "frostlysets_klinge"
+	var pp = CombatRules.make_player_combatant(pal, pal.get_equipped_skills())
+	pp.health = pp.max_health / 2
+	var bc := BattleController.new()
+	bc.setup(pp, CombatRules.make_monster_combatant(MonsterRegistry.find("frostulv"), 30), 3)
+	bc.start()
+	if not bc.is_player_turn():
+		bc.enemy_act()
+	var healed := false
+	for i in 6:
+		if bc.is_over():
+			break
+		if bc.is_player_turn():
+			for ev: Dictionary in bc.player_act(BattleController.ACTION_ATTACK):
+				if str(ev["type"]) == "heal" and str(ev["target"]) == "player":
+					healed = true
+		else:
+			bc.enemy_act()
+	check(healed, "Effekt: Frostlysets klinge leger ved treff")
+	# Extra defense.
+	var def_before: int = CombatRules.make_player_combatant(pal, pal.get_equipped_skills()).defense
+	pal.equipment.slots["vapen"] = "nordlysets_hellige_klinge"
+	var def_after: int = CombatRules.make_player_combatant(pal, pal.get_equipped_skills()).defense
+	check(def_after > def_before, "Effekt: ekstra forsvar (%d -> %d)" % [def_before, def_after])
+	# Sets: two pieces give stats, four give effects.
+	var k := _new("kriger", 35)
+	var before: Dictionary = k.get_total_stats()
+	k.equipment.slots["hjelm"] = "isstorm_hjelm"
+	var one: Dictionary = k.get_total_stats()
+	k.equipment.slots["brystpanser"] = "isstorm_brystpanser"
+	var two: Dictionary = k.get_total_stats()
+	var item_bonus: int = load("res://scripts/data/item_registry.gd").find("isstorm_brystpanser").bonus("attack")
+	check(int(two["attack"]) - int(one["attack"]) == item_bonus + 10, "Sett: 2 deler gir +10 angrep")
+	check(k.get_effects().is_empty(), "Sett: ingen effekt før 4 deler")
+	k.equipment.slots["hansker"] = "isstorm_hansker"
+	k.equipment.slots["vapen"] = "isstormens_storsverd"
+	var fx: Dictionary = k.get_effects()
+	check(float(fx.get("frost", 0.0)) >= 0.24 and float(fx.get("crit", 0.0)) >= 0.09, "Sett: 4 deler gir frost og kritisk treff (%s)" % str(fx))
+	check(int(before["attack"]) < int(two["attack"]), "Sett: bonusen vises i stats")
+	# Sets and effects survive saving.
+	gs.character = k
+	gs.save_game()
+	gs.load_saved_game()
+	check(float(gs.character.get_effects().get("frost", 0.0)) >= 0.24, "Sett og effekter overlever lagring og lasting")
+
+
+func _test_shops() -> void:
+	var ShopCatalog := load("res://scripts/data/shop_catalog.gd")
+	var ItemRegistry := load("res://scripts/data/item_registry.gd")
+	var bad := []
+	var counts := {}
+	for shop_id: String in ["frostheim_vapen", "frostheim_rustning", "frostheim_smed", "frostheim_alkymist", "frostheim_vertshus"]:
+		var wares: Array = ShopCatalog.wares(shop_id)
+		counts[shop_id] = wares.size()
+		for id: String in wares:
+			var item = ItemRegistry.find(id)
+			if item.level_required > 40 or item.no_drop or (item.is_equipment() and item.level_required < 20):
+				bad.append(id)
+	check(bad.is_empty(), "Butikk: Frostheims butikker selger bare nivå 20-40, aldri boss- eller settutstyr (%s)" % str(bad))
+	check(counts["frostheim_vapen"] == 20 and counts["frostheim_rustning"] == 100 and counts["frostheim_smed"] == 25,
+		"Butikk: våpen, rustning og smie har varer for alle klasser (%s)" % str(counts))
+	check(counts["frostheim_alkymist"] >= 2, "Butikk: alkymisten selger drikker")
+	# The shopkeepers are linked to their shops.
+	var linked := 0
+	for area_id: String in ["frostheim_vapen", "frostheim_rustning", "frostheim_alkymist", "frostheim_vertshus", "frostheim_smie"]:
+		for n: Dictionary in AreaRegistry.find(area_id).npcs:
+			if ShopCatalog.exists(str(n.get("shop", ""))):
+				linked += 1
+	check(linked == 5, "Butikk: alle fem butikkene i Frostheim har en handelsmann (%d)" % linked)
+	# Buying and selling.
+	var c := _new("jeger", 26)
+	c.gold = 0
+	check(ShopCatalog.buy(c, "jeger_vapen_25") != "", "Butikk: kan ikke kjøpe uten gull")
+	var price: int = ShopCatalog.price(ItemRegistry.find("jeger_vapen_25"))
+	c.gold = price + 5
+	check(ShopCatalog.buy(c, "jeger_vapen_25") == "" and c.gold == 5 and c.inventory.count_of("jeger_vapen_25") == 1,
+		"Butikk: kjøp trekker gull og legger varen i sekken")
+	gs.save_game()
+	gs.load_saved_game()
+	c = gs.character
+	check(c.gold == 5 and c.inventory.count_of("jeger_vapen_25") == 1, "Butikk: kjøpet er lagret (kan ikke angres eller dobles ved lasting)")
+	var idx := -1
+	for i in c.inventory.entries.size():
+		if str(c.inventory.entries[i]["id"]) == "jeger_vapen_25":
+			idx = i
+	var got: int = ShopCatalog.sell(c, idx)
+	check(got > 0 and got < price and c.inventory.count_of("jeger_vapen_25") == 0 and c.gold == 5 + got,
+		"Butikk: salg gir en fjerdedel av verdien (%d av %d)" % [got, price])
+	c.gold = 1000
+	c.potions = c.MAX_POTIONS
+	check(ShopCatalog.buy(c, "helsedrikk") != "", "Butikk: kan ikke bære mer enn %d helsedrikker" % c.MAX_POTIONS)
+	c.set_health(1)
+	check(ShopCatalog.rest(c, "frostheim_vertshus") == "" and c.health == c.get_max_health(), "Vertshus: et rom gir full helse")
+	check(ShopCatalog.rest(c, "frostheim_vapen") != "", "Bare vertshuset har senger")

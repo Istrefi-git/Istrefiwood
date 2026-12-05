@@ -7,6 +7,7 @@ const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const SkillChoicePanel := preload("res://scripts/ui/skill_choice_panel.gd")
 const InventoryPanel := preload("res://scripts/ui/inventory_panel.gd")
 const QuestLogPanel := preload("res://scripts/ui/quest_log_panel.gd")
+const ShopPanel := preload("res://scripts/ui/shop_panel.gd")
 const RewardPanel := preload("res://scripts/ui/reward_panel.gd")
 const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
 const QuestLog := preload("res://scripts/core/quest_log.gd")
@@ -63,6 +64,7 @@ func _ready() -> void:
 	GameState.inventory_changed.connect(_refresh)
 	GameState.quests_changed.connect(_refresh_tracker)
 	Events.quest_reward_requested.connect(_show_reward)
+	Events.shop_requested.connect(_open_shop)
 	_refresh(false)
 	_refresh_tracker()
 	# A choice left open (e.g. the game was closed first, or an older save).
@@ -350,6 +352,14 @@ func _open_window(script: GDScript) -> CanvasLayer:
 	_window.set_script(script)
 	add_child(_window)
 	return _window
+
+
+func _open_shop(shop_id: String, keeper: String) -> void:
+	await get_tree().process_frame
+	if not _can_open_window():
+		return
+	var panel := _open_window(ShopPanel)
+	panel.call("setup", shop_id, keeper)
 
 
 func _show_reward(report: Dictionary) -> void:

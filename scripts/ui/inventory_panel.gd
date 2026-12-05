@@ -188,6 +188,13 @@ func _build_stats(parent: Control, c: RefCounted) -> void:
 		grid.add_child(bonus_label)
 	var potions := UIStyle.make_label("Helsedrikker: %d   Manadrikker: %d" % [c.potions, c.mana_potions], 13, Color(1, 1, 1, 0.7), 3)
 	parent.add_child(potions)
+	# Gear effects and set bonuses in one short line.
+	var fx: Array[String] = ItemData.effect_texts(c.get_effects())
+	if not fx.is_empty():
+		var fx_label := UIStyle.make_label("Effekter: " + ", ".join(fx), 13, ItemText.EFFECT_COLOR, 3)
+		fx_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fx_label.custom_minimum_size = Vector2(300, 0)
+		parent.add_child(fx_label)
 
 
 ## A tappable icon cell.
@@ -336,6 +343,9 @@ func _info_card(item: RefCounted, count: int, worn: bool) -> PanelContainer:
 	elif item.is_equipment() and worn:
 		for line: Array in ItemText.compare_lines(item, null):
 			_label(info, line[0], 15, line[1])
+	if item.is_equipment():
+		for line: Array in ItemText.effect_lines(item) + ItemText.set_lines(item, _character().equipment):
+			_label(info, line[0], 14, line[1], 380)
 	elif not item.is_equipment():
 		_label(info, "Verdi: %d gull" % item.value if item.value > 0 else "", 13, Color(1, 1, 1, 0.55))
 	var buttons := HBoxContainer.new()

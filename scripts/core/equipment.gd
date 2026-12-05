@@ -7,6 +7,7 @@ extends RefCounted
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 const ClassRegistry := preload("res://scripts/data/class_registry.gd")
+const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
 
 ## Slot id -> item id ("" = empty).
 var slots: Dictionary = {}
@@ -37,7 +38,59 @@ func total_bonuses() -> Dictionary:
 			continue
 		for key: String in ItemData.STAT_KEYS:
 			out[key] += item.bonus(key)
+	for bonus: Dictionary in active_set_bonuses():
+		var stats: Dictionary = bonus.get("stats", {})
+		for key: String in stats:
+			out[key] = int(out.get(key, 0)) + int(stats[key])
 	return out
+
+
+## Worn pieces per set: {set id: count}.
+func set_counts() -> Dictionary:
+	var out := {}
+	for slot: String in slots.keys():
+		var item := item_in(slot)
+		if item != null and item.set_id != "":
+			out[item.set_id] = int(out.get(item.set_id, 0)) + 1
+	return out
+
+
+## The set bonuses reached right now: [{set, pieces, stats, effects}].
+func active_set_bonuses() -> Array:
+	var out: Array = []
+	var counts := set_counts()
+	for set_id: String in counts:
+		var bonus: Dictionary = GearCatalog.SETS.get(set_id, {}).get("bonus", {})
+		for need: int in bonus:
+			if int(counts[set_id]) >= need:
+				var b: Dictionary = (bonus[need] as Dictionary).duplicate(true)
+				b["set"] = set_id
+				b["pieces"] = need
+				out.append(b)
+	return out
+
+
+## All effects of the worn items and set bonuses added together.
+func total_effects() -> Dictionary:
+	var out := {}
+	for slot: String in slots.keys():
+		var item := item_in(slot)
+		if item != null:
+			add_effects(out, item.effects)
+	for bonus: Dictionary in active_set_bonuses():
+		add_effects(out, bonus.get("effects", {}))
+	return out
+
+
+static func add_effects(into: Dictionary, fx: Dictionary) -> void:
+	for key: String in fx:
+		if key == "vs":
+			var vs: Dictionary = into.get("vs", {})
+			for fam: String in fx["vs"]:
+				vs[fam] = float(vs.get(fam, 0.0)) + float(fx["vs"][fam])
+			into["vs"] = vs
+		else:
+			into[key] = float(into.get(key, 0.0)) + float(fx[key])
 
 
 ## Why this character cannot wear the item ("" = it can).

@@ -13,6 +13,7 @@ extends Node3D
 ##   * its click/tap collider carries meta "interactable" pointing back to this node
 
 const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
+const ShopCatalog := preload("res://scripts/data/shop_catalog.gd")
 
 const MARKER_Y := 3.15
 const COLOR_NEW := Color(1, 0.84, 0.2, 1)
@@ -117,6 +118,9 @@ func interact(player: Node3D) -> void:
 		lines.append_array(PackedStringArray(QuestRegistry.find(active).get("progress", [])))
 	if lines.is_empty():
 		lines = repeat_lines
+	if shop_id != "" and ShopCatalog.exists(shop_id):
+		_say(lines, {"type": "shop"}, PackedStringArray(["Handle", "Ha det"]))
+		return
 	_say(lines, {"type": "none"})
 
 
@@ -174,6 +178,9 @@ func _on_dialogue_finished(source: Node) -> void:
 			var report := GameState.turn_in_quest(str(pending["quest"]))
 			if not report.is_empty():
 				Events.quest_reward_requested.emit(report)
+		"shop":
+			if _choice == 0:
+				Events.shop_requested.emit(shop_id, display_name)
 		"offer":
 			var quest_id := str(pending["quest"])
 			if _choice == 0 and GameState.accept_quest(quest_id):

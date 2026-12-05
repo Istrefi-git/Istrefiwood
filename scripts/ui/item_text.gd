@@ -5,6 +5,11 @@ extends RefCounted
 const ItemData := preload("res://scripts/data/item_data.gd")
 const Equipment := preload("res://scripts/core/equipment.gd")
 const ClassRegistry := preload("res://scripts/data/class_registry.gd")
+const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
+
+const EFFECT_COLOR := Color("8fd8ff")
+const SET_COLOR := Color("7dffb2")
+const SET_OFF_COLOR := Color(1, 1, 1, 0.45)
 
 
 ## "Sjelden  -  Våpen (Stav)".
@@ -59,3 +64,36 @@ static func short_stats(item: RefCounted) -> String:
 	if item.is_consumable():
 		return item.use_text()
 	return item.bonus_text(", ")
+
+
+## The item's special effects: [[text, color], ...].
+static func effect_lines(item: RefCounted) -> Array:
+	var out: Array = []
+	for t: String in ItemData.effect_texts(item.effects):
+		out.append([t, EFFECT_COLOR])
+	return out
+
+
+## The set the item belongs to: name with worn pieces, then each bonus,
+## bright when reached. `equipment` may be null.
+static func set_lines(item: RefCounted, equipment: RefCounted) -> Array:
+	var out: Array = []
+	if item.set_id == "":
+		return out
+	var info: Dictionary = GearCatalog.SETS.get(item.set_id, {})
+	var total := GearCatalog.set_items(item.set_id).size()
+	var worn: int = int(equipment.set_counts().get(item.set_id, 0)) if equipment != null else 0
+	out.append(["Sett: %s (%d/%d)" % [str(info.get("name", item.set_id)), worn, total], SET_COLOR])
+	var bonus: Dictionary = info.get("bonus", {})
+	var needs: Array = bonus.keys()
+	needs.sort()
+	for need: int in needs:
+		var b: Dictionary = bonus[need]
+		var parts: Array[String] = []
+		var stats: Dictionary = b.get("stats", {})
+		for key: String in ItemData.STAT_KEYS:
+			if stats.has(key):
+				parts.append("%+d %s" % [int(stats[key]), ItemData.STAT_NAMES[key]])
+		parts.append_array(ItemData.effect_texts(b.get("effects", {})))
+		out.append(["  %d deler: %s" % [need, ", ".join(parts)], SET_COLOR if worn >= need else SET_OFF_COLOR])
+	return out

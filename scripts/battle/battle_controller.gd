@@ -369,7 +369,14 @@ func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power
 		if damage <= 0:
 			return true
 	var taken := defender.take_damage(damage)
-	events.append({"type": "hit", "target": target, "amount": taken, "crit": result["crit"], "remaining": defender.health})
+	events.append({"type": "hit", "target": target, "amount": taken, "crit": result["crit"], "remaining": defender.health,
+		"frost": attacker.is_player and float(attacker.effects.get("frost", 0.0)) > 0.0})
+	# Gear that heals on hit (lifesteal).
+	var steal := float(attacker.effects.get("lifesteal", 0.0)) if attacker.is_player else 0.0
+	if steal > 0.0 and taken > 0 and attacker.is_alive():
+		var healed := attacker.heal(maxi(1, roundi(taken * steal)))
+		if healed > 0:
+			events.append({"type": "heal", "target": "player", "amount": healed, "remaining": attacker.health})
 	return true
 
 

@@ -4,6 +4,7 @@ extends RefCounted
 
 const ItemCatalog := preload("res://scripts/data/item_catalog.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
+const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
 
 static var _items: Dictionary = {}
 
@@ -13,6 +14,10 @@ static func _ensure_loaded() -> void:
 		return
 	for id: String in ItemCatalog.ITEMS.keys():
 		_items[id] = ItemData.from_dict(id, ItemCatalog.ITEMS[id])
+	var gear := GearCatalog.items()
+	for id: String in gear:
+		if not _items.has(id):
+			_items[id] = ItemData.from_dict(id, gear[id])
 
 
 ## The item with this id, or null.

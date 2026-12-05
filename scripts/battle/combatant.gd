@@ -24,6 +24,9 @@ var stunned := false
 var stun_immune := false
 ## Player only: the equipped attacks (skill_data.gd, up to 4).
 var skills: Array = []
+## Player: effects of the worn gear (gear_catalog.gd: frost, crit, magic,
+## lifesteal, defense_pct, vs {family: share}).
+var effects: Dictionary = {}
 ## Monster: its monster_data.gd.
 var source: Resource = null
 
