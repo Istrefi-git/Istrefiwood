@@ -466,7 +466,7 @@ func _build_fallen_guardian() -> void:
 		_knees.append(knee)
 	_body = _pivot(Vector3(0, hip_y, 0), _float)
 	# Tattered tabard and plate.
-	_cloth(_body, 0.5, 0.62, 1.0, Color("2a1a3a"), Vector3(0, 0.1, 0.22), 0.06)
+	_cloth(_body, 0.5, 0.62, 1.0, Color("4e2e70"), Vector3(0, 0.1, 0.22), 0.06)
 	_cyl(_body, 0.34, 0.3, 0.75, armor, Vector3(0, 0.5, 0), Vector3.ZERO, true, 10)
 	_box(_body, Vector3(0.62, 0.5, 0.2), armor.lightened(0.08), Vector3(0, 0.62, 0.22), Vector3(4, 0, 0), true)
 	_box(_body, Vector3(0.08, 0.5, 0.22), trim, Vector3(0, 0.62, 0.24), Vector3(4, 0, 0), true)
@@ -486,9 +486,8 @@ func _build_fallen_guardian() -> void:
 	for side in 2:
 		var sx := -1.0 if side == 0 else 1.0
 		var w := _pivot(Vector3(sx * 0.2, 0.9, -0.22), _body)
-		_cyl(w, 0.04, 0.03, 1.2, armor.darkened(0.2), Vector3(sx * 0.55, 0.35, 0), Vector3(0, 0, sx * -55.0), true, 5)
 		for k in 5:
-			_box(w, Vector3(0.18, 1.1 - k * 0.12, 0.03), wing.lerp(glow, 0.1 * k), Vector3(sx * (0.35 + k * 0.17), 0.2 - k * 0.08, -0.05 - k * 0.03),
+			_box(w, Vector3(0.2, 1.2 - k * 0.12, 0.03), wing.lerp(glow, 0.1 * k), Vector3(sx * (0.3 + k * 0.17), 0.05 + k * 0.03, -0.05 - k * 0.03),
 				Vector3(0, sx * 10.0, sx * (10.0 + k * 9.0)))
 		if side == 0:
 			_wing_l = w

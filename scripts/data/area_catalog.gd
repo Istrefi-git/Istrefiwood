@@ -554,4 +554,121 @@ const AREAS := {
 			{"id": "gd_kiste_reir", "tier": "dungeon", "position": Vector2(-23, -2), "rot": 90.0},
 		],
 	},
+	# =====================================================================
+	# SKYGGETEMPELET - under De gamle ruinene (level 30-35)
+	# =====================================================================
+	"skyggetempel": {
+		"display_name": "Skyggetempelet",
+		"subtitle": "~ her ble lyset tilbedt, til vokteren vendte det ryggen ~",
+		"kind": "dungeon", "theme": "tempel",
+		"parent": "ruiner", "entrance_position": Vector2(0, -16.4), "return_position": Vector2(0, -13.4),
+		"requires_level": 30,
+		"size": Vector2(56, 52), "camera_distance": 20.0,
+		"exit_position": Vector2(0, 21.8), "start_position": Vector2(0, 19.2),
+		"arena": "temple",
+		"layout": {
+			"rooms": [
+				{"id": "forhall", "c": Vector2(0, 19), "s": Vector2(12, 8), "kind": "shrine"},
+				{"id": "hovedhall", "c": Vector2(0, 4), "s": Vector2(18, 12)},
+				{"id": "vestkapell", "c": Vector2(-20, 6), "s": Vector2(9, 10), "kind": "shrine"},
+				{"id": "ostkapell", "c": Vector2(20, 6), "s": Vector2(9, 10), "kind": "shrine"},
+				{"id": "bibliotek", "c": Vector2(-19, -14), "s": Vector2(10, 9)},
+				{"id": "trapperom", "c": Vector2(0, -14), "s": Vector2(12, 8)},
+				{"id": "relikvie", "c": Vector2(20, -16), "s": Vector2(8, 7), "kind": "hidden"},
+			],
+			"halls": [
+				[Vector2(0, 15), Vector2(0, 10), 3.4], [Vector2(-9, 5), Vector2(-15.5, 5), 3.0],
+				[Vector2(9, 5), Vector2(15.5, 5), 3.0], [Vector2(0, -2), Vector2(0, -10), 3.4],
+				[Vector2(-20, 1), Vector2(-20, -9.5), 2.8], [Vector2(-14, -14), Vector2(-6, -14), 2.8],
+				[Vector2(20, 1), Vector2(20, -12.5), 2.6],
+			],
+			"secrets": [{"id": "kapellvegg", "at": Vector2(20, -5), "axis": "z", "w": 2.6, "hidden": ["relikvie"],
+				"text": "Steinene i kapellveggen glir til side. Bak dem ligger et glemt relikviekammer!"}],
+			"lights": [Vector2(-3, 19), Vector2(3, 19), Vector2(-5, 4), Vector2(5, 4), Vector2(-20, 6), Vector2(20, 6),
+				Vector2(-19, -14), Vector2(0, -14), Vector2(20, -16)],
+		},
+		"signs": [{"text": "Bare de rene av hjertet", "position": Vector2(-3.8, 16.0), "rot": 20.0}],
+		"npcs": [
+			{"id": "eirik", "name": "Pilegrim Eirik", "look": "laerd", "position": Vector2(4.2, 20.6), "rot": 200.0, "xp": 60,
+				"first": ["Du kom ned trappene? Da er du modigere enn meg.",
+					"Dette var et tempel for lyset en gang. Vokteren som skulle verne det, falt for skyggene.",
+					"Prestene hans ber fremdeles der inne. Og bønnene deres er ikke til lyset lenger."],
+				"lines": ["Vokteren venter i den indre helligdommen, under trapperommet.",
+					"Kapellet i øst har en vegg som ikke stemmer med resten. Jeg har ikke turt å se nærmere."]},
+		],
+		"encounters": [
+			{"id": "st_prest_1", "monster": "skyggeprest", "level": 30, "position": Vector2(-4, 6)},
+			{"id": "st_ridder_1", "monster": "forbannet_ridder", "level": 31, "position": Vector2(4, 2)},
+			{"id": "st_mag_1", "monster": "mork_magiker", "level": 31, "position": Vector2(-21, 8)},
+			{"id": "st_prest_2", "monster": "skyggeprest", "level": 32, "position": Vector2(21, 8)},
+			{"id": "st_vokter_1", "monster": "tempelvokter", "level": 33, "position": Vector2(-19, -14)},
+			{"id": "st_ridder_2", "monster": "forbannet_ridder", "level": 33, "position": Vector2(3, -12.5)},
+			{"id": "st_mag_2", "monster": "mork_magiker", "level": 34, "position": Vector2(-3.5, -15)},
+			{"id": "st_prest_3", "monster": "skyggeprest", "level": 35, "position": Vector2(20, -15.5)},
+		],
+		"pickups": [
+			{"id": "st_krystall", "item": "skyggekrystall", "count": 1, "position": Vector2(-22.5, -17)},
+			{"id": "st_relikvie", "item": "hellig_relikvie", "count": 1, "position": Vector2(17.5, -18)},
+		],
+		"chests": [
+			{"id": "st_kiste_vest", "tier": "vanlig", "position": Vector2(-23, 10), "rot": 90.0},
+			{"id": "st_kiste_ost", "tier": "sjelden", "position": Vector2(23, 10), "rot": -90.0},
+			{"id": "st_kiste_bibl", "tier": "magisk", "position": Vector2(-22.5, -11), "rot": 90.0},
+			{"id": "st_kiste_skjult", "tier": "skjult", "position": Vector2(22.5, -18), "rot": -90.0},
+		],
+	},
+
+	# =====================================================================
+	# DEN INDRE HELLIGDOMMEN - the temple's depths, Den falne vokteren (35-40)
+	# =====================================================================
+	"helligdom": {
+		"display_name": "Den indre helligdommen",
+		"subtitle": "~ lyset brant her en gang. Nå brenner bare skyggene ~",
+		"kind": "dungeon", "theme": "tempel",
+		"parent": "skyggetempel", "entrance_position": Vector2(4.5, -16.5), "return_position": Vector2(2.5, -13),
+		"requires_level": 35,
+		"size": Vector2(52, 52), "camera_distance": 20.0,
+		"exit_position": Vector2(0, 21.8), "start_position": Vector2(0, 19),
+		"arena": "temple",
+		"layout": {
+			"rooms": [
+				{"id": "trappefot", "c": Vector2(0, 19), "s": Vector2(10, 8), "kind": "shrine"},
+				{"id": "sjelehall", "c": Vector2(0, 4), "s": Vector2(14, 10)},
+				{"id": "vest", "c": Vector2(-19, 4), "s": Vector2(9, 9), "kind": "shrine"},
+				{"id": "ost", "c": Vector2(19, 4), "s": Vector2(9, 9)},
+				{"id": "forkammer", "c": Vector2(0, -10), "s": Vector2(12, 6), "kind": "shrine"},
+				{"id": "tronsal", "c": Vector2(0, -19.5), "s": Vector2(20, 10), "kind": "boss"},
+				{"id": "skattkammer", "c": Vector2(19, -17), "s": Vector2(8, 7), "kind": "hidden"},
+			],
+			"halls": [
+				[Vector2(0, 15), Vector2(0, 9), 3.2], [Vector2(-7, 4), Vector2(-14.5, 4), 3.0],
+				[Vector2(7, 4), Vector2(14.5, 4), 3.0], [Vector2(0, -1), Vector2(0, -7), 3.4],
+				[Vector2(0, -13), Vector2(0, -14.5), 4.0], [Vector2(19, -0.5), Vector2(19, -13.5), 2.6],
+			],
+			"secrets": [{"id": "sjelevegg", "at": Vector2(19, -6), "axis": "z", "w": 2.6, "hidden": ["skattkammer"],
+				"text": "Runene flammer opp, og veggen smuldrer. Templets skattkammer ligger åpent!"}],
+			"lights": [Vector2(0, 19), Vector2(-4, 4), Vector2(4, 4), Vector2(-19, 4), Vector2(19, 4), Vector2(0, -10),
+				Vector2(-7, -19), Vector2(7, -19), Vector2(19, -17)],
+		},
+		"signs": [{"text": "Vokterens tronsal", "position": Vector2(4.4, -8.0), "rot": -20.0}],
+		"encounters": [
+			{"id": "hd_vokter_1", "monster": "tempelvokter", "level": 35, "position": Vector2(-3, 5)},
+			{"id": "hd_ridder_1", "monster": "forbannet_ridder", "level": 36, "position": Vector2(4, 3)},
+			{"id": "hd_prest_1", "monster": "skyggeprest", "level": 36, "position": Vector2(-19, 5)},
+			{"id": "hd_mag_1", "monster": "mork_magiker", "level": 37, "position": Vector2(19, 6)},
+			{"id": "hd_vokter_2", "monster": "tempelvokter", "level": 38, "position": Vector2(-3, -10)},
+			{"id": "hd_mag_2", "monster": "mork_magiker", "level": 38, "position": Vector2(3.5, -10.5)},
+			{"id": "hd_prest_2", "monster": "skyggeprest", "level": 39, "position": Vector2(19, -16)},
+			{"id": "hd_boss", "monster": "den_falne_vokteren", "level": 40, "position": Vector2(0, -19.5)},
+		],
+		"pickups": [
+			{"id": "hd_krystall", "item": "skyggekrystall", "count": 2, "position": Vector2(-21.5, 1.5)},
+			{"id": "hd_relikvie", "item": "hellig_relikvie", "count": 1, "position": Vector2(16.5, -18.5)},
+		],
+		"chests": [
+			{"id": "hd_kiste_boss", "tier": "boss", "position": Vector2(0, -23), "boss": "hd_boss"},
+			{"id": "hd_kiste_skjult", "tier": "skjult", "position": Vector2(21.5, -19), "rot": -90.0},
+			{"id": "hd_kiste_vest", "tier": "dungeon", "position": Vector2(-22, 7), "rot": 90.0},
+		],
+	},
 }

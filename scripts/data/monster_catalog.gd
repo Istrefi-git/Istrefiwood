@@ -454,7 +454,7 @@ static func all() -> Dictionary:
 	M["skyggeprest"] = {"name": "Skyggeprest", "family": "menneske", "model": "HUMANOID",
 		"desc": "En prest som ber til mørket under tempelet. Bønnene hans gjør vondt å høre på.",
 		"look": {"armor": 1, "headgear": 2, "weapon": 1, "cape": false, "bulk": 0.94,
-			"primary": "2a1a3a", "secondary": "15101e", "accent": "a070ff",
+			"primary": "4e3470", "secondary": "2e2244", "accent": "b890ff",
 			"skin": "c8b0b8", "hair": "1a1a1a", "aura": "a070ff"},
 		"mult": {"hp": 0.9, "atk": 1.1, "def": 0.85, "spd": 1.0, "xp": 1.1},
 		"actions": [
@@ -469,7 +469,7 @@ static func all() -> Dictionary:
 	M["mork_magiker"] = {"name": "Mørk magiker", "family": "menneske", "model": "HUMANOID",
 		"desc": "En magiker som solgte navnet sitt til skyggene for mer makt. Han fikk den.",
 		"look": {"armor": 1, "headgear": 1, "weapon": 1, "cape": true, "bulk": 0.92,
-			"primary": "3a1a2a", "secondary": "1a0a14", "accent": "ff5a7a", "cape_color": "2a0a1a",
+			"primary": "6a2a44", "secondary": "3a1a2a", "accent": "ff7a94", "cape_color": "4a1428",
 			"skin": "d8c0b8", "hair": "e8e0e8", "aura": "ff5a9a"},
 		"mult": {"hp": 0.8, "atk": 1.25, "def": 0.8, "spd": 1.05, "xp": 1.15},
 		"actions": [
@@ -484,7 +484,7 @@ static func all() -> Dictionary:
 	}
 	M["tempelvokter"] = {"name": "Tempelvokter", "family": "konstrukt", "model": "GOLEM",
 		"desc": "En vokter av svart stein og gull. Den lar ingen nå templets indre.",
-		"look": {"body": "3a3440", "dark": "1e1a24", "core": "c070ff", "runes": "ffd27a", "gold": true},
+		"look": {"body": "6a6278", "dark": "433c50", "core": "c070ff", "runes": "ffd27a", "gold": true},
 		"scale": 1.1,
 		"mult": {"hp": 1.45, "atk": 1.05, "def": 1.6, "spd": 0.7, "xp": 1.3},
 		"actions": [
@@ -500,14 +500,14 @@ static func all() -> Dictionary:
 	}
 	M["den_falne_vokteren"] = {"name": "Den falne vokteren", "family": "and", "model": "FALLEN_GUARDIAN", "boss": true,
 		"desc": "Templets siste vokter. Han vendte seg mot lyset han sverget å beskytte, og skyggene gjorde ham udødelig.",
-		"look": {"armor": "3a3448", "trim": "c9a24a", "glow": "a070ff", "wings": "2a2234", "eye": "e0c8ff"},
+		"look": {"armor": "6a6088", "trim": "d8b25a", "glow": "b080ff", "wings": "4a3c66", "eye": "e8d8ff"},
 		"scale": 1.0,
-		"mult": {"hp": 3.8, "atk": 1.1, "def": 1.2, "spd": 1.0, "xp": 18.0},
+		"mult": {"hp": 2.9, "atk": 1.05, "def": 1.0, "spd": 1.0, "xp": 18.0},
 		"actions": [
 			_a("sverd", "Skyggesverd", "%s hugger med et sverd av mørke!", 1.0, "heavy_slash", {"weight": 40}),
-			_a("bolt", "Fallent lys", "%s kaster en bolt av forvridd lys!", 1.25, "shadow", {"weight": 30, "magic": true, "cd": 1}),
-			_a("morkeregn", "Mørkets regn", "%s sprer vingene ...", 2.6, "smite",
-				{"weight": 20, "enrage": 35, "cd": 4, "min_round": 3, "magic": true, "aoe": true,
+			_a("bolt", "Fallent lys", "%s kaster en bolt av forvridd lys!", 1.12, "shadow", {"weight": 30, "magic": true, "cd": 1}),
+			_a("morkeregn", "Mørkets regn", "%s sprer vingene ...", 2.0, "smite",
+				{"weight": 20, "enrage": 35, "cd": 4, "min_round": 3, "magic": true, "aoe": true, "pierce": 0.5,
 				"charge": "%s sprer vingene, og mørke samler seg i taket ..."}),
 		],
 		"potion": [1.0, 3],
@@ -519,10 +519,10 @@ static func all() -> Dictionary:
 			"gear": {"chance": 1.0, "rarity": [0, 0, 40, 48, 12]}},
 		"boss_rules": {
 			"phases": [
-				{"below": 0.7, "text": "Den falne vokteren hever et skjold av skygger!", "shield": 0.18,
+				{"below": 0.7, "text": "Den falne vokteren hever et skjold av skygger!", "shield": 0.12, "shield_turns": 3,
 					"weights": {"bolt": 45}},
 				{"below": 0.4, "text": "Den falne vokteren roper: «Lyset sviktet meg. Nå skal mørket svikte deg!»",
-					"shield": 0.22, "atk": 1.25, "weights": {"morkeregn": 40, "bolt": 40}},
+					"shield": 0.14, "shield_turns": 3, "atk": 1.15, "weights": {"morkeregn": 40, "bolt": 40}},
 			],
 		},
 	}

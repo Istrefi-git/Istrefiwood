@@ -456,7 +456,7 @@ func _test_bosses() -> void:
 	check(faded or bc.shield_left() == 0, "Den falne vokteren: skjoldet forsvinner etter noen runder")
 
 	# Bosses are a real fight for a hero of their level, but winnable.
-	for boss: Array in [["gruvens_herre", 30]]:
+	for boss: Array in [["gruvens_herre", 30], ["den_falne_vokteren", 40]]:
 		var win := 0.0
 		var worst := 1.0
 		var turns := 0.0
@@ -498,7 +498,8 @@ func _test_boss_persistence() -> void:
 
 func _test_dungeons() -> void:
 	var Builder := load("res://scripts/world/dungeon_builder.gd")
-	for id: String in ["gruve", "gruvedypet"]:
+	var ranges := {"gruve": [20, 30], "gruvedypet": [20, 30], "skyggetempel": [30, 40], "helligdom": [30, 40]}
+	for id: String in ranges:
 		var area: Resource = AreaRegistry.find(id)
 		check(area != null, "Dungeon %s finnes" % id)
 		if area == null:
@@ -537,7 +538,7 @@ func _test_dungeons() -> void:
 		for e: Dictionary in area.encounters:
 			lo = mini(lo, int(e["level"]))
 			hi = maxi(hi, int(e["level"]))
-		check(lo >= 20 and hi <= 30, "%s: monsternivå %d-%d passer gruven (20-30)" % [id, lo, hi])
+		check(lo >= ranges[id][0] and hi <= ranges[id][1], "%s: monsternivå %d-%d passer stedet (%d-%d)" % [id, lo, hi, ranges[id][0], ranges[id][1]])
 		b.free()
 	var deep: Resource = AreaRegistry.find("gruvedypet")
 	var has_boss := false
@@ -552,6 +553,20 @@ func _test_dungeons() -> void:
 	check(str(deep.parent) == "gruve" and str(AreaRegistry.find("gruve").parent) == "skyggeskog",
 		"Gruven nås fra Skyggenes skog, og dypet fra gruven")
 	check(int(deep.requires_level) > int(AreaRegistry.find("gruve").requires_level), "Gruvedypet krever høyere nivå enn gruven")
+	var inner: Resource = AreaRegistry.find("helligdom")
+	var temple_boss := false
+	var temple_chest := false
+	for e: Dictionary in inner.encounters:
+		if str(e["monster"]) == "den_falne_vokteren" and int(e["level"]) == 40:
+			temple_boss = true
+	for c: Dictionary in inner.chests:
+		if str(c.get("tier", "")) == "boss" and str(c.get("boss", "")) == "hd_boss":
+			temple_chest = true
+	check(temple_boss and temple_chest, "Den indre helligdommen: Den falne vokteren (nivå 40) med bosskiste")
+	check(str(inner.parent) == "skyggetempel" and str(AreaRegistry.find("skyggetempel").parent) == "ruiner",
+		"Skyggetempelet nås fra De gamle ruinene, og helligdommen fra tempelet")
+	check(str(AreaRegistry.find("skyggetempel").theme) == "tempel" and str(AreaRegistry.find("gruve").theme) == "gruve",
+		"Gruven og tempelet har hvert sitt utseende")
 	# Secret walls: the flag is saved, and an opened wall stays open.
 	_new("kriger", 22)
 	gs.flags["secret_gruve_lagervegg"] = true

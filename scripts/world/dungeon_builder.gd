@@ -31,7 +31,7 @@ const THEMES := {
 	},
 	"tempel": {
 		"env": ["06050a", "9a8ac0", 1.0, "140c20", 0.0, "d0bcff", 0.55],
-		"floor": ["5a5468", "524c60", "4a4458"], "wall": "463e56", "wall_top": "2e283a",
+		"floor": ["625a74", "5a526c", "6a6280"], "wall": "6e6488", "wall_top": "4a4262",
 		"light": "b070ff", "glow": "c070ff", "dark": "040306",
 	},
 	"isgrotte": {
@@ -318,8 +318,8 @@ func _brazier() -> Node3D:
 
 func _pillar() -> Node3D:
 	var n := Node3D.new()
-	PropFactory.add_box(n, Vector3(1.0, 0.3, 1.0), Color("3a3446"), Vector3(0, 0.15, 0))
-	PropFactory.add_box(n, Vector3(0.7, 2.6, 0.7), Color("2e2838"), Vector3(0, 1.6, 0))
+	PropFactory.add_box(n, Vector3(1.0, 0.3, 1.0), Color("6a6284"), Vector3(0, 0.15, 0))
+	PropFactory.add_box(n, Vector3(0.7, 2.6, 0.7), Color("5a5274"), Vector3(0, 1.6, 0))
 	PropFactory.add_box(n, Vector3(0.8, 0.1, 0.8), NP.GOLD, Vector3(0, 1.2, 0))
 	PropFactory.add_box_collider(n, Vector3(0.9, 2.8, 0.9), Vector3(0, 1.4, 0))
 	return n
@@ -329,7 +329,7 @@ func _rubble_pile() -> Node3D:
 	var n := Node3D.new()
 	for k in _rng.randi_range(2, 4):
 		var s := _rng.randf_range(0.2, 0.45)
-		PropFactory.add_box(n, Vector3(s * 1.4, s, s), Color("4a4458").darkened(_rng.randf_range(0.0, 0.2)),
+		PropFactory.add_box(n, Vector3(s * 1.4, s, s), Color("6a6284").darkened(_rng.randf_range(0.0, 0.2)),
 			Vector3(_rng.randf_range(-0.5, 0.5), s * 0.5, _rng.randf_range(-0.5, 0.5)), Vector3(0, _rng.randf() * 90.0, 0))
 	return n
 
