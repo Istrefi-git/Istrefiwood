@@ -12,6 +12,7 @@ const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 
 const ACTIONS := ["attack", "skill", "defend", "potion", "flee"]
 const LOG_LINES := 4
+const LOG_LINES_COMPACT := 3
 
 var _root: Control
 var _player_hp: ProgressBar
@@ -66,16 +67,21 @@ func _card(anchor_right: bool) -> VBoxContainer:
 	style.content_margin_top = 10
 	style.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", style)
-	panel.custom_minimum_size = Vector2(340, 0)
+	var width := 310.0 if ScreenScale.compact else 340.0
+	var margin := 10.0 if ScreenScale.compact else 14.0
+	if ScreenScale.compact:
+		style.content_margin_top = 6
+		style.content_margin_bottom = 8
+	panel.custom_minimum_size = Vector2(width, 0)
 	if anchor_right:
 		panel.anchor_left = 1.0
 		panel.anchor_right = 1.0
-		panel.offset_left = -354
-		panel.offset_right = -14
+		panel.offset_left = -width - margin
+		panel.offset_right = -margin
 	else:
-		panel.offset_left = 14
-		panel.offset_right = 354
-	panel.offset_top = 14
+		panel.offset_left = margin
+		panel.offset_right = width + margin
+	panel.offset_top = margin
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(panel)
 	var box := VBoxContainer.new()
@@ -160,7 +166,9 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 	_enemy_hp_text = hp[1]
 	var desc := UIStyle.make_label(monster.description, 12, Color(1, 1, 1, 0.7), 2)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(300, 0)
+	desc.custom_minimum_size = Vector2(280, 0)
+	# Phones: no room for the flavour text.
+	desc.visible = not ScreenScale.compact
 	box.add_child(desc)
 
 
@@ -174,7 +182,7 @@ func _build_banner() -> void:
 	_banner.add_theme_stylebox_override("panel", style)
 	_banner.anchor_left = 0.5
 	_banner.anchor_right = 0.5
-	_banner.offset_top = 18
+	_banner.offset_top = 10 if ScreenScale.compact else 18
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_banner)
@@ -190,21 +198,24 @@ func _build_log_and_actions(skill: Resource) -> void:
 	bottom.anchor_right = 0.5
 	bottom.anchor_top = 1.0
 	bottom.anchor_bottom = 1.0
-	bottom.offset_left = -430
-	bottom.offset_right = 430
-	bottom.offset_top = -236
-	bottom.offset_bottom = -14
+	var compact := ScreenScale.compact
+	var half_width := minf(430.0, ScreenScale.ui_size.x * 0.5 - 10.0)
+	bottom.offset_left = -half_width
+	bottom.offset_right = half_width
+	bottom.offset_top = -178 if compact else -236
+	bottom.offset_bottom = -8 if compact else -14
 	bottom.alignment = BoxContainer.ALIGNMENT_END
-	bottom.add_theme_constant_override("separation", 10)
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom.add_theme_constant_override("separation", 6 if compact else 10)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bottom)
 
 	var log_panel := PanelContainer.new()
 	var ls := UIStyle.panel(Color(0.08, 0.06, 0.05, 0.78), UIStyle.GOLD_DARK, 12, 2)
-	ls.content_margin_top = 8
-	ls.content_margin_bottom = 8
+	ls.content_margin_top = 4 if compact else 8
+	ls.content_margin_bottom = 4 if compact else 8
 	log_panel.add_theme_stylebox_override("panel", ls)
-	log_panel.custom_minimum_size = Vector2(0, 112)
+	log_panel.custom_minimum_size = Vector2(0, 66 if compact else 112)
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(log_panel)
 	_log_box = VBoxContainer.new()
@@ -226,7 +237,7 @@ func _build_log_and_actions(skill: Resource) -> void:
 	for i in ACTIONS.size():
 		var id: String = ACTIONS[i]
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(160, 72)
+		button.custom_minimum_size = Vector2((half_width * 2.0 - 40.0) / 5.0, 62 if compact else 72)
 		UIStyle.style_button(button, id == "attack" or id == "skill", 19)
 		button.text = ""
 		button.pressed.connect(func() -> void: action_pressed.emit(id))
@@ -260,8 +271,8 @@ func _build_toast() -> void:
 	_toast.anchor_bottom = 1.0
 	_toast.offset_left = -400
 	_toast.offset_right = 400
-	_toast.offset_top = -290
-	_toast.offset_bottom = -250
+	_toast.offset_top = -222 if ScreenScale.compact else -290
+	_toast.offset_bottom = -184 if ScreenScale.compact else -250
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.modulate.a = 0.0
 	_root.add_child(_toast)
@@ -319,10 +330,10 @@ func hide_banner() -> void:
 
 
 func add_log(text: String, color: Color = UIStyle.PARCHMENT) -> void:
-	var line := UIStyle.make_label(text, 16, color, 3)
+	var line := UIStyle.make_label(text, 15 if ScreenScale.compact else 16, color, 3)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_box.add_child(line)
-	while _log_box.get_child_count() > LOG_LINES:
+	while _log_box.get_child_count() > (LOG_LINES_COMPACT if ScreenScale.compact else LOG_LINES):
 		var old := _log_box.get_child(0)
 		_log_box.remove_child(old)
 		old.queue_free()
@@ -371,9 +382,6 @@ func _result_panel(title: String, color: Color) -> VBoxContainer:
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(overlay)
 	create_tween().tween_property(overlay, "color:a", 0.55, 0.4)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(center)
 	var panel := PanelContainer.new()
 	var style := UIStyle.panel(Color(0.1, 0.075, 0.06, 0.95), color, 16, 3)
 	style.content_margin_left = 36
@@ -382,20 +390,34 @@ func _result_panel(title: String, color: Color) -> VBoxContainer:
 	style.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", style)
 	panel.custom_minimum_size = Vector2(520, 0)
-	center.add_child(panel)
+	# Anchored at the centre and growing both ways, so a panel taller than a
+	# phone screen stays centred and _pop_in() can shrink it to fit.
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	overlay.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	var heading := UIStyle.make_label(title, 52, color, 8)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(heading)
-	panel.pivot_offset = Vector2(260, 160)
-	panel.scale = Vector2(0.7, 0.7)
 	panel.modulate.a = 0.0
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(panel, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
+	_pop_in(panel)
 	return box
+
+
+## Shows a result panel once its content is laid out, shrunk to fit small screens.
+func _pop_in(panel: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var avail := get_viewport().get_visible_rect().size - Vector2(20, 20)
+	var fit := minf(1.0, minf(avail.x / panel.size.x, avail.y / panel.size.y))
+	panel.pivot_offset = panel.size * 0.5
+	panel.scale = Vector2.ONE * fit * 0.7
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(panel, "scale", Vector2.ONE * fit, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
 
 
 func _centered(box: VBoxContainer, text: String, size: int, color: Color) -> Label:

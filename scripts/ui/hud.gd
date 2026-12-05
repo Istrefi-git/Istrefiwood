@@ -63,8 +63,12 @@ func _build_character_panel(root: Control) -> void:
 	style.content_margin_top = 8
 	style.content_margin_bottom = 9
 	panel.add_theme_stylebox_override("panel", style)
-	panel.position = Vector2(14, 14)
-	panel.custom_minimum_size = Vector2(300, 0)
+	var compact: bool = ScreenScale.compact
+	if compact:
+		style.content_margin_top = 6
+		style.content_margin_bottom = 6
+	panel.position = Vector2(10, 10) if compact else Vector2(14, 14)
+	panel.custom_minimum_size = Vector2(270 if compact else 300, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(panel)
 
@@ -74,7 +78,7 @@ func _build_character_panel(root: Control) -> void:
 
 	# Round portrait in the class colours with the hero's initial.
 	_portrait = Panel.new()
-	_portrait.custom_minimum_size = Vector2(56, 56)
+	_portrait.custom_minimum_size = Vector2(44, 44) if compact else Vector2(56, 56)
 	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_portrait)
@@ -86,7 +90,7 @@ func _build_character_panel(root: Control) -> void:
 
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 2)
+	info.add_theme_constant_override("separation", 0 if compact else 2)
 	row.add_child(info)
 
 	var name_row := HBoxContainer.new()
@@ -102,6 +106,8 @@ func _build_character_panel(root: Control) -> void:
 	_level_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_row.add_child(_level_label)
 	_class_label = UIStyle.make_label("", 13, UIStyle.GOLD, 3)
+	# Phones: the class line is left out to keep the card small.
+	_class_label.visible = not compact
 	info.add_child(_class_label)
 
 	var hp := _make_stat_row("Helse", UIStyle.HP_COLOR)
@@ -247,6 +253,7 @@ func _build_talk_button(root: Control) -> void:
 	_talk_box.offset_right = -24
 	_talk_box.offset_top = -150
 	_talk_box.offset_bottom = -24
+	_talk_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_talk_box.alignment = BoxContainer.ALIGNMENT_END
 	_talk_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_talk_box.visible = false
@@ -316,7 +323,7 @@ func show_toast(text: String) -> void:
 
 
 func _build_controls_hint(root: Control) -> void:
-	var text := "Trykk på bakken for å gå  -  Trykk på en landsbyboer for å snakke" if _is_touch() \
+	var text := "Trykk på bakken for å gå  -  Trykk på noen for å snakke  -  To fingre: zoom" if _is_touch() \
 		else "WASD / piltaster: Gå    Klikk: Gå dit    E / Mellomrom: Snakk    Musehjul: Zoom"
 	var hint := UIStyle.make_label(text, 14, Color(1, 1, 1, 0.85), 4)
 	hint.anchor_top = 1.0

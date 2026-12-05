@@ -26,10 +26,25 @@ separate battle screen.
 | Move | WASD / arrow keys, or click the ground (hold to keep walking) | Tap the ground (hold to keep walking) |
 | Talk | Click the NPC, or press **E** / **Space** near them | Tap the NPC, or the **TALK** button |
 | Next line of dialogue | Click anywhere, or E / Space / Enter | Tap anywhere |
-| Zoom | Mouse wheel | Pinch (trackpad) |
+| Zoom | Mouse wheel | Pinch with two fingers |
 | Menu (save / main menu) | **Meny** button or **Esc** | **Meny** button |
 | Start a battle | Walk into a monster, or **E** / **KJEMP** near it | Tap the monster, or **KJEMP** |
 | Battle actions | Buttons, or keys **1**–**5** | Tap the buttons |
+
+## Phones and tablets
+
+The game is made for **landscape** on phones and tablets (PC works too).
+`scripts/core/screen_scale.gd` (autoload `ScreenScale`) measures the screen in points
+(CSS pixels on the web, dp on phones) and sizes the UI canvas to match:
+
+- PC and tablets keep the 720-unit-high layout; phones get a smaller canvas, so text
+  and buttons are bigger, and screens switch to a **compact layout**
+  (`ScreenScale.compact`): tighter battle screen, character creation, HUD and menus.
+  Small text is never below 14 units on phones.
+- Result screens shrink to fit if they are taller than the screen.
+- Phones held upright show a **"Snu enheten"** hint (with "Fortsett likevel");
+  tablets also work upright (the 3D cameras keep the scene's width).
+- Greenvale: **pinch with two fingers** to zoom; the camera starts a little closer on phones.
 
 ## Play it
 
@@ -133,6 +148,7 @@ scripts/
   core/game_state.gd     Active character, flags, autosave (autoload "GameState")
   core/character_data.gd Character stats, level/XP logic, (de)serialisation
   core/save_system.gd    Saving/loading (localStorage on web, file elsewhere)
+  core/screen_scale.gd   Fits the UI to phones/tablets/PC (autoload "ScreenScale")
   data/character_class.gd, data/class_registry.gd  Class resource + list of classes
   menu/main_menu.gd, menu/character_creation.gd, menu/menu_stage.gd  Menus + 3D backdrop
   core/input_setup.gd    Registers keyboard input actions

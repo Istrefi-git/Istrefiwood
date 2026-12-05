@@ -53,7 +53,7 @@ static func make_bar(fill: Color, height: float = 18.0) -> ProgressBar:
 static func make_label(text: String, size: int, color: Color = PARCHMENT, outline: int = 4) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", ScreenScale.font(size))
 	label.add_theme_color_override("font_color", color)
 	if outline > 0:
 		label.add_theme_constant_override("outline_size", outline)
@@ -65,7 +65,7 @@ static func make_label(text: String, size: int, color: Color = PARCHMENT, outlin
 ## Gold fantasy button (primary) or dark button (secondary).
 static func style_button(button: Button, primary: bool = true, font_size: int = 22) -> void:
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_font_size_override("font_size", ScreenScale.font(font_size))
 	if primary:
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			button.add_theme_color_override(state, TEXT_DARK)

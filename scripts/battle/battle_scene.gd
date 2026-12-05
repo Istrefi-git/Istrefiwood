@@ -171,7 +171,6 @@ func _build_fighters() -> void:
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "BattleCamera"
-	_camera.fov = 40.0
 	add_child(_camera)
 	if monster.is_boss:
 		_camera.position = Vector3(0.5, 4.4, 10.6)
@@ -180,6 +179,14 @@ func _build_camera() -> void:
 		_camera.position = Vector3(0, 3.5, 8.4)
 		_camera.look_at(Vector3(0, 0.75, 0), Vector3.UP)
 	_camera.current = true
+	_fit_camera()
+	ScreenScale.layout_changed.connect(_fit_camera)
+
+
+## Landscape: vertical field of view. Upright screens keep both fighters in
+## view by fixing the horizontal field of view instead.
+func _fit_camera() -> void:
+	ScreenScale.fit_camera(_camera, 40.0, 56.0 if monster.is_boss else 52.0)
 
 
 func _build_turn_ring() -> void:

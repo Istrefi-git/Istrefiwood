@@ -1,6 +1,7 @@
 extends Camera3D
 ## Fixed-angle isometric camera that smoothly follows a target.
-## Supports zoom with the mouse wheel (PC) and pinch / trackpad gestures.
+## Supports zoom with the mouse wheel (PC), two-finger pinch (touch screens)
+## and trackpad gestures.
 
 @export var target: Node3D
 ## Horizontal rotation around the target, in degrees (45 = classic isometric).
@@ -14,17 +15,36 @@ extends Camera3D
 @export var follow_smoothing := 5.0
 @export var zoom_smoothing := 8.0
 @export var focus_height := 1.0
+## Starting distance on phones: a little closer, so the small screen still
+## shows the characters clearly (pinch to zoom out).
+@export var phone_distance := 20.0
+## Field of view in landscape (vertical) and upright screens (horizontal).
+const LANDSCAPE_FOV := 34.0
+const PORTRAIT_FOV := 44.0
+
+## True while two fingers are on the screen (the player ignores taps then).
+var pinching := false
+var _touches: Dictionary = {}
+var _pinch_start_spread := 0.0
+var _pinch_start_distance := 0.0
 
 var _focus := Vector3.ZERO
 var _target_distance := 0.0
 
 
 func _ready() -> void:
-	fov = 34.0
 	near = 0.5
 	far = 260.0
+	if ScreenScale.phone:
+		distance = phone_distance
 	_target_distance = distance
+	_fit_screen()
+	ScreenScale.layout_changed.connect(_fit_screen)
 	snap_to_target()
+
+
+func _fit_screen() -> void:
+	ScreenScale.fit_camera(self, LANDSCAPE_FOV, PORTRAIT_FOV)
 
 
 func snap_to_target() -> void:
@@ -63,6 +83,36 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom_by(1.5)
 	elif event is InputEventMagnifyGesture:
 		zoom_by((1.0 - event.factor) * 12.0)
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		_update_pinch_state()
+	elif event is InputEventScreenDrag:
+		if _touches.has(event.index):
+			_touches[event.index] = event.position
+		if pinching and _touches.size() >= 2:
+			var spread := _spread()
+			if _pinch_start_spread > 10.0 and spread > 10.0:
+				# Fingers apart = zoom in (closer camera).
+				_target_distance = clampf(_pinch_start_distance * _pinch_start_spread / spread,
+					min_distance, max_distance)
+
+
+func _update_pinch_state() -> void:
+	if _touches.size() >= 2:
+		if not pinching:
+			pinching = true
+			_pinch_start_spread = _spread()
+			_pinch_start_distance = _target_distance
+	elif _touches.is_empty():
+		pinching = false
+
+
+func _spread() -> float:
+	var points: Array = _touches.values()
+	return (points[0] as Vector2).distance_to(points[1])
 
 
 ## Ground direction the camera is looking at, flattened (for camera-relative movement).

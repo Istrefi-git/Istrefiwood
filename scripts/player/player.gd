@@ -123,6 +123,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_interact()
 		get_viewport().set_input_as_handled()
 		return
+	if camera and camera.get("pinching"):
+		# Two fingers on the screen: that is a zoom, not a walk command.
+		_pointer_down = false
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_pointer_down = true

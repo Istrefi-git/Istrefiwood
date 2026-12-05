@@ -90,13 +90,14 @@ func _build_ui() -> void:
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_ui)
 
-	var title := UIStyle.make_label("Skap din helt", 40, UIStyle.PARCHMENT, 10)
+	var compact: bool = ScreenScale.compact
+	var title := UIStyle.make_label("Skap din helt", 30 if compact else 40, UIStyle.PARCHMENT, 10)
 	title.add_theme_color_override("font_outline_color", Color("3a2410"))
 	title.anchor_left = 0.5
 	title.anchor_right = 0.5
 	title.offset_left = -300
 	title.offset_right = 300
-	title.offset_top = 16
+	title.offset_top = 8 if compact else 16
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ui.add_child(title)
 	var hint := UIStyle.make_label("Velg en klasse og gi helten din et navn", 16, UIStyle.GOLD, 5)
@@ -106,10 +107,11 @@ func _build_ui() -> void:
 	hint.offset_right = 300
 	hint.offset_top = 66
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.visible = not compact
 	_ui.add_child(hint)
 
 	var back := UIStyle.make_button("Tilbake", false, 17, Vector2(120, 42))
-	back.position = Vector2(20, 20)
+	back.position = Vector2(10, 10) if compact else Vector2(20, 20)
 	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
 	_ui.add_child(back)
 
@@ -120,14 +122,16 @@ func _build_ui() -> void:
 
 func _build_class_cards() -> void:
 	var column := VBoxContainer.new()
-	column.position = Vector2(20, 104)
-	column.custom_minimum_size = Vector2(300, 0)
-	column.add_theme_constant_override("separation", 10)
+	var compact: bool = ScreenScale.compact
+	var card_size := Vector2(270, 84) if compact else Vector2(300, 96)
+	column.position = Vector2(10, 62) if compact else Vector2(20, 104)
+	column.custom_minimum_size = Vector2(card_size.x, 0)
+	column.add_theme_constant_override("separation", 6 if compact else 10)
 	_ui.add_child(column)
 	for i in _classes.size():
 		var cls := _classes[i]
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(300, 96)
+		card.custom_minimum_size = card_size
 		card.focus_mode = Control.FOCUS_NONE
 		card.toggle_mode = false
 		card.pressed.connect(_select_class.bind(i))
@@ -170,15 +174,16 @@ func _build_info_panel() -> void:
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_left = -400
-	panel.offset_right = -20
-	panel.offset_top = 104
-	panel.offset_bottom = -20
+	var compact: bool = ScreenScale.compact
+	panel.offset_left = -360 if compact else -400
+	panel.offset_right = -10 if compact else -20
+	panel.offset_top = 62 if compact else 104
+	panel.offset_bottom = -10 if compact else -20
 	var style := UIStyle.panel(Color(0.1, 0.08, 0.07, 0.88))
-	style.content_margin_left = 20
-	style.content_margin_right = 20
-	style.content_margin_top = 16
-	style.content_margin_bottom = 16
+	style.content_margin_left = 16 if compact else 20
+	style.content_margin_right = 16 if compact else 20
+	style.content_margin_top = 10 if compact else 16
+	style.content_margin_bottom = 10 if compact else 16
 	panel.add_theme_stylebox_override("panel", style)
 	_ui.add_child(panel)
 
@@ -196,7 +201,7 @@ func _build_info_panel() -> void:
 	box.add_child(_info_epithet)
 	_info_description = UIStyle.make_label("", 14, Color(1, 1, 1, 0.88), 2)
 	_info_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_description.custom_minimum_size = Vector2(320, 0)
+	_info_description.custom_minimum_size = Vector2(300 if compact else 320, 0)
 	box.add_child(_info_description)
 
 	box.add_child(_section_heading("Startstatistikk"))
@@ -243,7 +248,7 @@ func _build_info_panel() -> void:
 	box.add_child(_ability_name)
 	_ability_desc = UIStyle.make_label("", 13, Color(1, 1, 1, 0.8), 2)
 	_ability_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ability_desc.custom_minimum_size = Vector2(320, 0)
+	_ability_desc.custom_minimum_size = Vector2(300 if ScreenScale.compact else 320, 0)
 	box.add_child(_ability_desc)
 
 
@@ -263,14 +268,25 @@ func _section_heading(text: String) -> Control:
 
 func _build_name_panel() -> void:
 	var panel := PanelContainer.new()
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
+	var compact: bool = ScreenScale.compact
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_left = -225
-	panel.offset_right = 225
-	panel.offset_top = -170
-	panel.offset_bottom = -20
+	if compact:
+		# Fill the gap between the class list and the info panel.
+		panel.anchor_left = 0.0
+		panel.anchor_right = 1.0
+		panel.offset_left = 290
+		panel.offset_right = -370
+		panel.offset_top = -150
+		panel.offset_bottom = -10
+	else:
+		panel.anchor_left = 0.5
+		panel.anchor_right = 0.5
+		panel.offset_left = -225
+		panel.offset_right = 225
+		panel.offset_top = -170
+		panel.offset_bottom = -20
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var style := UIStyle.panel(Color(0.1, 0.08, 0.07, 0.9))
 	style.content_margin_left = 18
 	style.content_margin_right = 18
@@ -310,7 +326,7 @@ func _build_name_panel() -> void:
 	_name_error = UIStyle.make_label("", 13, Color("ff8a7a"), 2)
 	_name_error.custom_minimum_size = Vector2(0, 16)
 	box.add_child(_name_error)
-	_create_button = UIStyle.make_button("Opprett karakter", true, 22, Vector2(0, 52))
+	_create_button = UIStyle.make_button("Opprett karakter", true, 22, Vector2(0, 46 if compact else 52))
 	_create_button.pressed.connect(_on_create_pressed)
 	box.add_child(_create_button)
 
@@ -375,7 +391,7 @@ func _fill_list(box: VBoxContainer, items: PackedStringArray, prefix: String, co
 	for item in items:
 		var label := UIStyle.make_label(prefix + item, 14, color, 2)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(150, 0)
+		label.custom_minimum_size = Vector2(140 if ScreenScale.compact else 150, 0)
 		box.add_child(label)
 
 

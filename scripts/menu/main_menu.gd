@@ -54,16 +54,17 @@ func _build_ui() -> void:
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_ui)
 
+	var compact: bool = ScreenScale.compact
 	# Title.
 	var title_box := VBoxContainer.new()
 	title_box.anchor_left = 0.5
 	title_box.anchor_right = 0.5
 	title_box.offset_left = -400
 	title_box.offset_right = 400
-	title_box.offset_top = 28
+	title_box.offset_top = 6 if compact else 28
 	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(title_box)
-	var title := UIStyle.make_label("EVERFALL", 78, Color("f6e7c8"), 14)
+	var title := UIStyle.make_label("EVERFALL", 56 if compact else 78, Color("f6e7c8"), 14)
 	title.add_theme_color_override("font_outline_color", Color("3a2410"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(title)
@@ -80,9 +81,10 @@ func _build_ui() -> void:
 	menu.offset_left = -190
 	menu.offset_right = 190
 	menu.offset_top = -230
-	menu.offset_bottom = -30
+	menu.offset_bottom = -14 if compact else -30
+	menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	menu.alignment = BoxContainer.ALIGNMENT_END
-	menu.add_theme_constant_override("separation", 12)
+	menu.add_theme_constant_override("separation", 8 if compact else 12)
 	_ui.add_child(menu)
 
 	if not _summary.is_empty():
@@ -90,14 +92,14 @@ func _build_ui() -> void:
 			18, UIStyle.PARCHMENT, 5)
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		menu.add_child(info)
-		var cont := UIStyle.make_button("Fortsett eventyret", true, 24, Vector2(380, 62))
+		var cont := UIStyle.make_button("Fortsett eventyret", true, 24, Vector2(340, 54) if compact else Vector2(380, 62))
 		cont.pressed.connect(_on_continue)
 		menu.add_child(cont)
-		var new_game := UIStyle.make_button("Nytt spill", false, 20, Vector2(380, 52))
+		var new_game := UIStyle.make_button("Nytt spill", false, 20, Vector2(340, 46) if compact else Vector2(380, 52))
 		new_game.pressed.connect(_on_new_game)
 		menu.add_child(new_game)
 	else:
-		var start := UIStyle.make_button("Nytt spill", true, 26, Vector2(380, 66))
+		var start := UIStyle.make_button("Nytt spill", true, 26, Vector2(340, 56) if compact else Vector2(380, 66))
 		start.pressed.connect(_on_new_game)
 		menu.add_child(start)
 

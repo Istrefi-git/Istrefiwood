@@ -79,6 +79,7 @@ func _update_layout() -> void:
 	_panel.offset_right = width * 0.5
 	_panel.offset_top = -210
 	_panel.offset_bottom = -20
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
 func open(speaker: String, lines: PackedStringArray, source: Node) -> void:
