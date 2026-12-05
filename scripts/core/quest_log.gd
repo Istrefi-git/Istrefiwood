@@ -68,7 +68,7 @@ func objective_progress(quest_id: String, index: int, character: RefCounted) -> 
 
 
 static func objective_needed(objective: Dictionary) -> int:
-	return 1 if objective["type"] == "talk" else maxi(1, int(objective.get("count", 1)))
+	return 1 if objective["type"] in ["talk", "visit"] else maxi(1, int(objective.get("count", 1)))
 
 
 func _objectives_done(quest_id: String, character: RefCounted) -> bool:
@@ -87,6 +87,11 @@ func record_kill(monster_id: String) -> Array:
 ## The hero talked to an NPC. Returns the ids of quests that moved forward.
 func record_talk(npc_id: String) -> Array:
 	return _count("talk", "npc", npc_id)
+
+
+## The hero entered a place (area id). Returns the quests that moved forward.
+func record_visit(area_id: String) -> Array:
+	return _count("visit", "area", area_id)
 
 
 func _count(type: String, key: String, value: String) -> Array:

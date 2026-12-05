@@ -429,6 +429,11 @@ func enter_area(area_id: String) -> void:
 	_changing_location = true
 	flags["unlocked_" + area_id] = true
 	flags["visited_" + area_id] = true
+	if character != null:
+		for quest_id: String in character.quests.record_visit(area_id):
+			var q: Dictionary = QuestRegistry.find(quest_id)
+			Events.notification_requested.emit("Oppdrag: %s - %s" % [str(q.get("title", "")), str(AreaRegistry.find(area_id).display_name)])
+		quests_changed.emit()
 	current_area = area_id
 	spawn_position = null  # the place puts the player at its entrance
 	player_node = null  # do not save the old position with the new place

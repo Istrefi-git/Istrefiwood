@@ -84,7 +84,12 @@ func interact(player: Node3D) -> void:
 	_choice = -1
 	var c: RefCounted = GameState.character
 	if not _has_talked:
-		_say(first_lines, {"type": "first"})
+		# A "talk" objective counts already the first time you meet them.
+		var first := PackedStringArray(first_lines)
+		if c != null:
+			for quest_id: String in GameState.record_talk(npc_id):
+				first.append_array(PackedStringArray(QuestRegistry.find(quest_id).get("talk_lines", {}).get(npc_id, [])))
+		_say(first, {"type": "first"})
 		return
 	if c == null:
 		_say(repeat_lines, {"type": "none"})

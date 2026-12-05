@@ -428,7 +428,7 @@ func _refresh_tracker() -> void:
 			var o: Dictionary = objectives[i]
 			var needed := QuestLog.objective_needed(o)
 			var have: int = c.quests.objective_progress(id, i, c)
-			var text := "  %d / %d %s" % [have, needed, o["text"]] if o["type"] != "talk" else "  " + str(o["text"])
+			var text := "  %d / %d %s" % [have, needed, o["text"]] if not o["type"] in ["talk", "visit"] else "  " + str(o["text"])
 			_tracker.add_child(UIStyle.make_label(text, 12, Color("7dffb2") if have >= needed else Color(1, 1, 1, 0.85), 3))
 	if active.size() > shown:
 		_tracker.add_child(UIStyle.make_label("  + %d til (J)" % (active.size() - shown), 11, Color(1, 1, 1, 0.55), 2))

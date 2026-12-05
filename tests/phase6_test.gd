@@ -54,6 +54,7 @@ func _run() -> void:
 	_test_gear()
 	_test_effects_and_sets()
 	_test_shops()
+	_test_quests()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -785,3 +786,108 @@ func _test_shops() -> void:
 	c.set_health(1)
 	check(ShopCatalog.rest(c, "frostheim_vertshus") == "" and c.health == c.get_max_health(), "Vertshus: et rom gir full helse")
 	check(ShopCatalog.rest(c, "frostheim_vapen") != "", "Bare vertshuset har senger")
+
+
+func _test_quests() -> void:
+	var QuestRegistry := load("res://scripts/data/quest_registry.gd")
+	var QuestCatalog := load("res://scripts/data/quest_catalog.gd")
+	var phase6: Array = ["graapels_jakt", "grimtanns_fall", "veien_nordover", "skygger_i_skogen",
+		"den_savnede_gruvearbeideren", "malm_til_smia", "gruvens_herre", "ulvepels_til_vinteren",
+		"trollet_ved_passet", "isdragens_unge", "solveigs_essens", "runene_i_ruinene", "templets_siste_vokter"]
+	var missing := []
+	for id: String in phase6:
+		if QuestRegistry.find(id).is_empty():
+			missing.append(id)
+	check(missing.is_empty() and phase6.size() >= 10, "Oppdrag: %d nye oppdrag i fase 6 (mangler %s)" % [phase6.size(), str(missing)])
+	# Every person, monster, item and place a quest names exists.
+	var npc_ids := {"maren": true}
+	var main_scene := FileAccess.get_file_as_string("res://scenes/main.tscn")
+	for id: String in ["vakt", "jeger", "smed", "ingrid"]:
+		if main_scene.contains('npc_id = "%s"' % id):
+			npc_ids[id] = true
+	for area: Resource in AreaRegistry.get_all():
+		for n: Dictionary in area.npcs:
+			npc_ids[str(n.get("id", ""))] = true
+	var bad := []
+	var dialogue_ok := true
+	for id: String in QuestRegistry.all_ids():
+		var q: Dictionary = QuestRegistry.find(id)
+		for who: String in [str(q["giver"]), str(q.get("turn_in", q["giver"]))]:
+			if not npc_ids.has(who) or not QuestCatalog.NPC_NAMES.has(who):
+				bad.append("%s: person %s" % [id, who])
+		for o: Dictionary in q["objectives"]:
+			match str(o["type"]):
+				"kill":
+					if MonsterRegistry.find(str(o["monster"])) == null:
+						bad.append("%s: monster %s" % [id, o["monster"]])
+				"collect":
+					if ItemRegistry.find(str(o["item"])) == null:
+						bad.append("%s: item %s" % [id, o["item"]])
+				"talk":
+					if not npc_ids.has(str(o["npc"])):
+						bad.append("%s: talk %s" % [id, o["npc"]])
+				"visit":
+					if AreaRegistry.find(str(o["area"])) == null:
+						bad.append("%s: area %s" % [id, o["area"]])
+				_:
+					bad.append("%s: type %s" % [id, o["type"]])
+		var r: Dictionary = q.get("rewards", {})
+		for pair: Array in r.get("items", []):
+			if ItemRegistry.find(str(pair[0])) == null:
+				bad.append("%s: reward %s" % [id, pair[0]])
+		for cls: String in r.get("class_items", {}):
+			var it = ItemRegistry.find(str(r["class_items"][cls]))
+			if it == null or not (it.classes.is_empty() or cls in it.classes):
+				bad.append("%s: class reward %s" % [id, r["class_items"][cls]])
+		for key: String in ["offer", "accept", "progress", "complete"]:
+			if q.get(key, []).is_empty():
+				dialogue_ok = false
+		for req: String in q.get("requires", []):
+			if QuestRegistry.find(req).is_empty():
+				bad.append("%s: requires %s" % [id, req])
+	check(bad.is_empty(), "Oppdrag: alle personer, monstre, gjenstander og steder finnes (%s)" % str(bad))
+	check(dialogue_ok, "Oppdrag: alle oppdrag har tilbud, svar, fremdrift og avslutning")
+	# The quest chain of Frostheim: locked until level and earlier quests.
+	var c := _new("paladin", 20)
+	check(c.quests.status("veien_nordover", c) == "locked", "Oppdrag: Veien nordover er låst før Skogens vokter")
+	c.quests.states["skogens_vokter"] = {"state": "completed", "progress": [1]}
+	check(c.quests.status("veien_nordover", c) == "available", "Oppdrag: Veien nordover tilbys etter Skogens vokter")
+	check(c.quests.status("templets_siste_vokter", c) == "locked", "Oppdrag: templets oppdrag er låst på nivå 20")
+	# Visit + talk.
+	check(gs.accept_quest("veien_nordover"), "Oppdrag: kan ta imot Veien nordover")
+	check(c.quests.record_visit("ravnedalen").is_empty(), "Oppdrag: feil sted teller ikke")
+	check(c.quests.record_visit("frostheim") == ["veien_nordover"], "Oppdrag: besøk i Frostheim teller")
+	check(c.quests.record_visit("frostheim").is_empty(), "Oppdrag: et besøk teller bare én gang")
+	check(c.quests.status("veien_nordover", c) == "active", "Oppdrag: snakk-målet gjenstår")
+	gs.record_talk("torvik")
+	check(c.quests.status("veien_nordover", c) == "ready", "Oppdrag: klar til innlevering etter samtalen med Torvik")
+	gs.save_game()
+	gs.load_saved_game()
+	c = gs.character
+	check(c.quests.status("veien_nordover", c) == "ready", "Oppdrag: besøk og samtale er lagret")
+	var gold_before: int = c.gold
+	var report: Dictionary = gs.turn_in_quest("veien_nordover")
+	check(not report.is_empty() and c.gold == gold_before + 150, "Oppdrag: belønningen gis ved innlevering")
+	gs.load_saved_game()
+	c = gs.character
+	check(gs.turn_in_quest("veien_nordover").is_empty() and c.gold == gold_before + 150,
+		"Oppdrag: belønningen kan ikke hentes på nytt etter lasting")
+	# Collect quest: items are taken at hand-in.
+	for i in 2:
+		c.add_xp(c.xp_to_next_level)
+	check(gs.accept_quest("malm_til_smia"), "Oppdrag: kan ta imot Malm til smia")
+	c.inventory.add("jernmalm", 8)
+	check(c.quests.status("malm_til_smia", c) == "active", "Oppdrag: sølvmalmen mangler fortsatt")
+	c.inventory.add("solvmalm", 3)
+	check(c.quests.status("malm_til_smia", c) == "ready", "Oppdrag: malmen er samlet")
+	gs.turn_in_quest("malm_til_smia")
+	check(c.inventory.count_of("jernmalm") == 0 and c.inventory.count_of("solvmalm") == 1, "Oppdrag: malmen tas ved innlevering, resten beholdes")
+	# Boss quest gives the class weapon once.
+	c.quests.states["den_savnede_gruvearbeideren"] = {"state": "completed", "progress": [1, 1]}
+	for i in 2:
+		c.add_xp(c.xp_to_next_level)
+	check(gs.accept_quest("gruvens_herre"), "Oppdrag: Håkon gir oppdraget om Gruvens herre")
+	c.quests.record_kill("gruvens_herre")
+	gs.turn_in_quest("gruvens_herre")
+	gs.turn_in_quest("gruvens_herre")
+	check(c.inventory.count_of("frostlysets_klinge") == 1, "Oppdrag: paladinen får Frostlysets klinge én gang")

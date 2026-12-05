@@ -183,7 +183,7 @@ func _build_detail(parent: Control, id: String) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		col.add_child(row)
-		var text := "%d / %d %s" % [have, needed, o["text"]] if o["type"] != "talk" else str(o["text"])
+		var text := "%d / %d %s" % [have, needed, o["text"]] if not o["type"] in ["talk", "visit"] else str(o["text"])
 		var done := have >= needed
 		var label := UIStyle.make_label(text, 15, Color("7dffb2") if done else UIStyle.PARCHMENT, 3)
 		label.custom_minimum_size = Vector2(250, 0)
