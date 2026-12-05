@@ -11,15 +11,19 @@ const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 
 const MAX_LEVEL := 50
+## XP to the next level: BASE_XP + XP_LINEAR * (L-1) + XP_SQUARE * (L-1)^2.
+## (Phase 6: replaces the old x1.5 curve, which made level 40 unreachable.)
 const BASE_XP := 100
-const XP_GROWTH := 1.5
+const XP_LINEAR := 50
+const XP_SQUARE := 12
 const START_POTIONS := 3
 ## Health potions are "helsedrikk" items in the bag (one stack).
 const MAX_POTIONS := 10
 const HEALTH_POTION_ID := "helsedrikk"
 const MANA_POTION_ID := "manadrikk"
-## Version of the saved character layout (2 = inventory, gear, gold, quests).
-const SAVE_VERSION := 2
+## Version of the saved character layout (2 = inventory, gear, gold, quests,
+## 3 = new XP curve: the XP bar is recalculated from the level on loading).
+const SAVE_VERSION := 3
 ## The hero carries at most this many attacks into battle.
 const MAX_EQUIPPED_SKILLS := 4
 
@@ -98,7 +102,8 @@ func get_class_data() -> Resource:
 
 ## XP needed to go from `for_level` to the next level.
 static func xp_required_for_level(for_level: int) -> int:
-	return int(round(BASE_XP * pow(XP_GROWTH, for_level - 1)))
+	var n := maxi(0, for_level - 1)
+	return BASE_XP + XP_LINEAR * n + XP_SQUARE * n * n
 
 
 ## Adds XP and applies any level-ups. Returns the number of levels gained.
@@ -230,8 +235,10 @@ func load_dict(data: Dictionary) -> void:
 	class_id = cls.id
 	setup_new(str(data.get("name", "Helt")), cls)
 	level = clampi(int(data.get("level", 1)), 1, MAX_LEVEL)
-	xp = maxi(0, int(data.get("xp", 0)))
-	xp_to_next_level = maxi(1, int(data.get("xp_to_next_level", xp_required_for_level(level))))
+	# The XP bar always follows the current curve (older saves used another
+	# one): the level is kept, progress inside it is capped.
+	xp_to_next_level = xp_required_for_level(level)
+	xp = clampi(int(data.get("xp", 0)), 0, xp_to_next_level - 1)
 	max_health = maxi(1, int(data.get("max_health", max_health)))
 	max_mana = maxi(0, int(data.get("max_mana", max_mana)))
 	attack = int(data.get("attack", attack))

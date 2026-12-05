@@ -18,6 +18,20 @@ var _reserved: Array = []
 
 
 func build(area_data: Resource) -> void:
+	_begin(area_data)
+	match area.kind:
+		AreaData.Kind.CAVE:
+			_build_cave()
+		AreaData.Kind.GROVE:
+			_build_grove()
+		_:
+			_build_house()
+	_finish()
+
+
+## Shared start: navigation region and the spots kept free of props (exit,
+## start, battle circles, items, villagers, chests and inner entrances).
+func _begin(area_data: Resource) -> void:
 	area = area_data
 	_rng.seed = hash(str(area.id))
 	_half = area.size * 0.5
@@ -30,14 +44,18 @@ func build(area_data: Resource) -> void:
 		_reserved.append([e["position"], 2.8])
 	for pk: Dictionary in area.pickups:
 		_reserved.append([pk["position"], 1.4])
+	for n: Dictionary in area.npcs:
+		_reserved.append([n["position"], 1.5])
+	for c: Dictionary in area.chests:
+		_reserved.append([c["position"], 1.4])
+	for child: Resource in preload("res://scripts/data/area_registry.gd").children_of(str(area.id)):
+		_reserved.append([child.entrance_position, 2.2])
 
-	match area.kind:
-		AreaData.Kind.CAVE:
-			_build_cave()
-		AreaData.Kind.GROVE:
-			_build_grove()
-		_:
-			_build_house()
+
+## Shared end: signposts, invisible walls, mesh merging and the navmesh.
+func _finish() -> void:
+	for sg: Dictionary in area.signs:
+		_place(PropFactory.create_signpost(str(sg["text"])), sg["position"], float(sg.get("rot", 0.0)), 0.7)
 	_build_bounds()
 	PropFactory.merge_static_meshes(_nav_region)
 	_bake_navigation()

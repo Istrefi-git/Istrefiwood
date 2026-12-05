@@ -1,14 +1,32 @@
 extends Node3D
-## Scene for the inside of a house or dungeon (GameState.current_area).
-## Builds the place from its AreaData and connects player, camera and HUD,
-## like main.gd does for Greenvale.
+## Scene for every place behind an entrance circle (GameState.current_area):
+## houses, dungeons, towns and the wilds. Builds the place from its AreaData
+## with the builder for its theme, then adds the exit, the entrances to the
+## places inside it, villagers, battle circles, items, chests and signs, and
+## connects player, camera and HUD like main.gd does for Greenvale.
 
 const AreaRegistry := preload("res://scripts/data/area_registry.gd")
-const AreaBuilder := preload("res://scripts/world/area_builder.gd")
 const AreaEntrance := preload("res://scripts/world/area_entrance.gd")
 const EncounterCircle := preload("res://scripts/world/encounter_circle.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 const WorldPickup := preload("res://scripts/world/world_pickup.gd")
+const PropFactory := preload("res://scripts/world/prop_factory.gd")
+const NpcScene := preload("res://scenes/npc/npc.tscn")
+
+## Theme -> builder script. Places without a theme use area_builder.gd.
+const BUILDERS := {
+	"": "res://scripts/world/area_builder.gd",
+	"frostheim": "res://scripts/world/region_builder.gd",
+	"skyggeskog": "res://scripts/world/region_builder.gd",
+	"frostfjell": "res://scripts/world/region_builder.gd",
+	"ruiner": "res://scripts/world/region_builder.gd",
+	"utmark": "res://scripts/world/region_builder.gd",
+	"frost_interior": "res://scripts/world/interior_builder.gd",
+	"gruve": "res://scripts/world/dungeon_builder.gd",
+	"tempel": "res://scripts/world/dungeon_builder.gd",
+	"isgrotte": "res://scripts/world/dungeon_builder.gd",
+}
+const CHEST_SCRIPT := "res://scripts/world/chest.gd"
 
 @onready var _player: CharacterBody3D = $Player
 @onready var _camera: Camera3D = $IsoCamera
@@ -26,7 +44,7 @@ func _ready() -> void:
 
 	var builder := Node3D.new()
 	builder.name = "Area"
-	builder.set_script(AreaBuilder)
+	builder.set_script(load(BUILDERS.get(str(area.theme), BUILDERS[""])))
 	add_child(builder)
 	move_child(builder, 0)
 	builder.call("build", area)
@@ -35,9 +53,14 @@ func _ready() -> void:
 	exit.set_script(AreaEntrance)
 	exit.name = "Exit"
 	exit.call("setup", area, true)
-	var ep: Vector2 = area.exit_position
-	exit.position = Vector3(ep.x, 0, ep.y)
-	add_child(exit)
+	_put(exit, area.exit_position)
+
+	for child: Resource in AreaRegistry.children_of(str(area.id)):
+		var entrance := Node3D.new()
+		entrance.set_script(AreaEntrance)
+		entrance.name = "Entrance_" + str(child.id)
+		entrance.call("setup", child, false)
+		_put(entrance, child.entrance_position)
 
 	for e: Dictionary in area.encounters:
 		var monster: Resource = MonsterRegistry.find(str(e["monster"]))
@@ -48,18 +71,25 @@ func _ready() -> void:
 		circle.set_script(EncounterCircle)
 		circle.name = "Encounter_" + str(e["id"])
 		circle.call("setup", monster, int(e["level"]), str(e["id"]), str(area.arena))
-		var p: Vector2 = e["position"]
-		circle.position = Vector3(p.x, 0, p.y)
-		add_child(circle)
+		_put(circle, e["position"])
 
 	for pk: Dictionary in area.pickups:
 		var pickup := Node3D.new()
 		pickup.set_script(WorldPickup)
 		pickup.name = "Pickup_" + str(pk.get("id", ""))
 		pickup.call("setup", pk)
-		var pp: Vector2 = pk["position"]
-		pickup.position = Vector3(pp.x, 0, pp.y)
-		add_child(pickup)
+		_put(pickup, pk["position"])
+
+	for n: Dictionary in area.npcs:
+		_add_npc(n)
+
+	if ResourceLoader.exists(CHEST_SCRIPT):
+		for c: Dictionary in area.chests:
+			var chest := Node3D.new()
+			chest.set_script(load(CHEST_SCRIPT))
+			chest.name = "Chest_" + str(c.get("id", ""))
+			chest.call("setup", c)
+			_put(chest, c["position"], float(c.get("rot", 0.0)))
 
 	var spawn: Vector3 = builder.call("get_player_spawn")
 	if GameState.spawn_position is Vector3:
@@ -72,3 +102,24 @@ func _ready() -> void:
 	if GameState.returning_from_battle:
 		GameState.returning_from_battle = false
 		GameState.fade_in(0.5)
+
+
+func _put(node: Node3D, p: Vector2, rot_deg: float = 0.0) -> void:
+	node.position = Vector3(p.x, 0, p.y)
+	node.rotation_degrees.y = rot_deg
+	add_child(node)
+
+
+## A villager from the place's data (quests are found by npc_id).
+func _add_npc(n: Dictionary) -> void:
+	var npc: Node3D = NpcScene.instantiate()
+	npc.name = "NPC_" + str(n.get("id", ""))
+	npc.set("display_name", str(n.get("name", "Reisende")))
+	npc.set("npc_id", str(n.get("id", "")))
+	npc.set("look", str(n.get("look", "bonde")))
+	npc.set("xp_reward", int(n.get("xp", 40)))
+	npc.set("first_lines", PackedStringArray(n.get("first", [])))
+	npc.set("repeat_lines", PackedStringArray(n.get("lines", ["Hei, reisende."])))
+	if n.has("shop"):
+		npc.set("shop_id", str(n["shop"]))
+	_put(npc, n["position"], float(n.get("rot", 0.0)))

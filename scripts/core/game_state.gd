@@ -379,8 +379,9 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 			# Nothing is lost except the fight: wake up in the village, half restored.
 			c.set_health(maxi(1, roundi(c.get_max_health() * 0.5)))
 			c.set_mana(maxi(c.mana, roundi(c.get_max_mana() * 0.5)))
+			# Wake up in the nearest town (Frostheim up north, else Greenvale).
 			spawn_position = null
-			current_area = ""
+			current_area = AreaRegistry.home_town(current_area)
 	report["new_stats"] = _stat_snapshot()
 	monster_grace_until = Time.get_ticks_msec() + BATTLE_GRACE_MSEC
 	save_game()
@@ -407,16 +408,29 @@ func location_scene() -> String:
 	return AREA_SCENE if current_area != "" else WORLD_SCENE
 
 
-## Goes through an entrance circle into a house or dungeon.
+## Why the hero may not enter a place right now ("" = open).
+func area_lock_reason(area_id: String) -> String:
+	return AreaRegistry.lock_reason(AreaRegistry.find(area_id), character, flags)
+
+
+## Goes through an entrance circle into a place (from Greenvale or from the
+## place above it). Closed places only show why.
 var _changing_location := false
 
 func enter_area(area_id: String) -> void:
-	if _changing_location or AreaRegistry.find(area_id) == null:
+	var area := AreaRegistry.find(area_id)
+	if _changing_location or area == null:
+		return
+	var reason := area_lock_reason(area_id)
+	if reason != "":
+		Events.notification_requested.emit("Låst: " + reason)
 		return
 	_changing_location = true
+	flags["unlocked_" + area_id] = true
+	flags["visited_" + area_id] = true
 	current_area = area_id
 	spawn_position = null  # the place puts the player at its entrance
-	player_node = null  # do not save the Greenvale position with the new place
+	player_node = null  # do not save the old position with the new place
 	save_game()
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.4)
 	returning_from_battle = true  # fade in on arrival
@@ -424,7 +438,8 @@ func enter_area(area_id: String) -> void:
 	get_tree().change_scene_to_file(AREA_SCENE)
 
 
-## Leaves the current place through its exit circle, back to Greenvale.
+## Leaves the current place through its exit circle, back to the place it
+## was entered from (Greenvale for the first ring of places).
 func leave_area() -> void:
 	if _changing_location:
 		return
@@ -433,6 +448,7 @@ func leave_area() -> void:
 	current_area = ""
 	spawn_position = null
 	if area:
+		current_area = str(area.parent) if AreaRegistry.find(str(area.parent)) != null else ""
 		var p: Vector2 = area.return_position
 		spawn_position = Vector3(p.x, 0, p.y)
 	player_node = null
@@ -440,7 +456,7 @@ func leave_area() -> void:
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.4)
 	returning_from_battle = true
 	_changing_location = false
-	get_tree().change_scene_to_file(WORLD_SCENE)
+	get_tree().change_scene_to_file(location_scene())
 
 
 ## True if the monster of this spawn is alive (not defeated recently).

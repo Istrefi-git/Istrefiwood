@@ -26,7 +26,7 @@ func _ready() -> void:
 
 	# Monsters live inside houses and dungeons; Greenvale only has the
 	# glowing entrance circles that lead to them.
-	for area: Resource in AreaRegistry.get_all():
+	for area: Resource in AreaRegistry.children_of(""):
 		var entrance := Node3D.new()
 		entrance.set_script(AreaEntrance)
 		entrance.name = "Entrance_" + str(area.id)

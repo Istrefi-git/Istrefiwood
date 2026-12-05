@@ -72,7 +72,7 @@ func _ready() -> void:
 func _reserve_entrance_spots() -> void:
 	for p: Vector2 in NPC_SPOTS:
 		_blockers.append([p, 1.4])
-	for area: Resource in AreaRegistry.get_all():
+	for area: Resource in AreaRegistry.children_of(""):
 		_blockers.append([area.entrance_position, 3.2])
 		_blockers.append([area.return_position, 1.5])
 

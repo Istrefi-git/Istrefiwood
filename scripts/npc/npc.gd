@@ -25,6 +25,8 @@ const COLOR_READY := Color(0.4, 1.0, 0.35, 1)
 ## Look preset of the model (see elder_model.gd PRESETS).
 @export var look := "maren"
 @export var interact_radius := 2.6
+## Shop opened from the conversation (shop_catalog.gd, "" = none).
+@export var shop_id := ""
 ## XP for the very first conversation (only if first_lines are given).
 @export var xp_reward := 25
 ## Said the first time (leave empty for no special first meeting).
