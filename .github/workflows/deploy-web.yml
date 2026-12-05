@@ -23,15 +23,13 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
-      - name: Install export templates
+      - name: Import and export (templates are included in the image)
         run: |
-          mkdir -p ~/.local/share/godot/export_templates
-          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
-      - name: Import and export
-        run: |
-          godot --headless --editor --quit || true
+          godot --headless --path . --import || true
           mkdir -p build/web
-          godot --headless --export-release "Web" build/web/index.html
+          godot --headless --path . --export-release "Web" build/web/index.html
+      - name: Check output
+        run: ls -la build/web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
