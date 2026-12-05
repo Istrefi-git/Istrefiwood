@@ -23,8 +23,8 @@ const COLUMNS := 6
 const FILTERS := [
 	["alle", "Alle", []],
 	["utstyr", "Utstyr", ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor"]],
-	["drikker", "Drikker", ["helsedrikk", "manadrikk"]],
-	["materialer", "Materialer", ["materiale"]],
+	["drikker", "Drikker", ["helsedrikk", "manadrikk", "eliksir"]],
+	["materialer", "Materialer", ["materiale", "oppskrift"]],
 	["oppdrag", "Oppdrag", ["oppdrag"]],
 ]
 
@@ -278,8 +278,15 @@ func _build_stats(parent: Control, c: RefCounted) -> void:
 		var bonus_label := UIStyle.make_label("(+%d utstyr)" % bonus if bonus > 0 else "", 13, Color("7dffb2"), 3)
 		bonus_label.custom_minimum_size = Vector2(96, 0)
 		grid.add_child(bonus_label)
-	var potions := UIStyle.make_label("Helsedrikker: %d   Manadrikker: %d" % [c.potions, c.mana_potions], 13, Color(1, 1, 1, 0.7), 3)
+	var potions := UIStyle.make_label("Helsedrikker: %d   Manadrikker: %d" % [c.count_category("helsedrikk"),
+		c.count_category("manadrikk")], 13, Color(1, 1, 1, 0.7), 3)
 	parent.add_child(potions)
+	var elixirs: Array[String] = c.buff_texts()
+	if not elixirs.is_empty():
+		var el := UIStyle.make_label("Eliksirer: " + ", ".join(elixirs), 13, Color("ffb070"), 3)
+		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		el.custom_minimum_size = Vector2(300, 0)
+		parent.add_child(el)
 	# Gear effects and set bonuses in one short line.
 	var fx: Array[String] = ItemData.effect_texts(c.get_effects())
 	if not fx.is_empty():
@@ -351,7 +358,8 @@ func _show_bag_info(index: int) -> void:
 				_flash("Du tok på deg %s." % item.display_name))
 		buttons.add_child(equip)
 	elif item.is_consumable():
-		var use := UIStyle.make_button("Bruk", true, 18, Vector2(130, 46))
+		var verb := "Les" if item.use_effect == "recipe" else "Bruk"
+		var use := UIStyle.make_button(verb, true, 18, Vector2(130, 46))
 		use.pressed.connect(func() -> void:
 			var result := GameState.use_item(index)
 			_flash(result["text"])

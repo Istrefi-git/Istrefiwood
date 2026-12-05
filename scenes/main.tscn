@@ -42,7 +42,8 @@ npc_id = "smed"
 look = "smed"
 xp_reward = 0
 first_lines = PackedStringArray()
-repeat_lines = PackedStringArray("Godt stål og ærlig arbeid. Det er alt en smed trenger.", "Kom tilbake når du har mer jern til meg, {navn}.")
+repeat_lines = PackedStringArray("Godt stål og ærlig arbeid. Det er alt en smed trenger.", "Kom tilbake når du har mer jern til meg, {navn}.", "Ta med materialer, så smir jeg noe nytt, eller gjør det du har sterkere.")
+shop_id = "greenvale_smed"
 
 [node name="Landsbyboer" parent="." instance=ExtResource("4_npc")]
 transform = Transform3D(-0.913545, 0, -0.406737, 0, 1, 0, 0.406737, 0, -0.913545, -5.00, 0, 11.80)
@@ -52,6 +53,36 @@ look = "bonde"
 xp_reward = 0
 first_lines = PackedStringArray()
 repeat_lines = PackedStringArray("Det er så fint her i Greenvale når sola skinner.", "Har du smakt honningteen på Den gylne kjelen? Den er himmelsk.")
+
+[node name="Vapenhandler" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(0.429506, 0, 0.903064, 0, 1, 0, -0.903064, 0, 0.429506, -8.2, 0, -3.9)
+display_name = "Våpenhandler Torstein"
+npc_id = "torstein"
+look = "kjopmann"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("Et godt våpen er en god venn, {navn}. Ta en titt.", "Bedre klinger finner du nok i nord, men for skogen er dette det beste.")
+shop_id = "greenvale_vapen"
+
+[node name="Rustningshandler" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(0.29319, 0, 0.956054, 0, 1, 0, -0.956054, 0, 0.29319, -15, 0, -4.6)
+display_name = "Rustningsmaker Ragna"
+npc_id = "ragna"
+look = "rustningsmaker"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("En goblinkniv stopper ikke ved en skjorte, {navn}. Kjøp noe solid.", "Hjelmer, brynjer, skjold. Alt sydd og smidd her i dalen.")
+shop_id = "greenvale_rustning"
+
+[node name="Alkymist" parent="." instance=ExtResource("4_npc")]
+transform = Transform3D(0.355011, 0, -0.934862, 0, 1, 0, 0.934862, 0, 0.355011, 7.9, 0, -3)
+display_name = "Urtekone Liv"
+npc_id = "liv"
+look = "alkymist"
+xp_reward = 0
+first_lines = PackedStringArray()
+repeat_lines = PackedStringArray("Drikker for sår og tretthet, og eliksirer for de modige.", "Har du materialer, kan jeg brygge noe sterkere til deg, {navn}.")
+shop_id = "greenvale_alkymist"
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 17)

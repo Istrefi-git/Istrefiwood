@@ -8,6 +8,9 @@ const ClassRegistry := preload("res://scripts/data/class_registry.gd")
 const SaveSystem := preload("res://scripts/core/save_system.gd")
 
 const AUTOSAVE_INTERVAL := 20.0
+## Exploration gold: x the gold of one monster of the place's level.
+const EXPLORE_GOLD := 5.0
+const Crafting := preload("res://scripts/core/crafting.gd")
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const WORLD_SCENE := "res://scenes/main.tscn"
 const AREA_SCENE := "res://scenes/area.tscn"
@@ -147,6 +150,8 @@ func load_saved_game() -> bool:
 	if current_area != "" and AreaRegistry.find(current_area) == null:
 		current_area = ""
 		spawn_position = null
+	# Recipes for quests handed in and bosses beaten before phase 7.
+	character.sync_recipe_unlocks(flags)
 	in_dialogue = false
 	character_changed.emit()
 	stats_changed.emit()
@@ -237,6 +242,8 @@ func turn_in_quest(quest_id: String) -> Dictionary:
 	if report.is_empty():
 		return {}
 	Events.notification_requested.emit("Oppdrag fullført: %s" % QuestRegistry.find(quest_id)["title"])
+	for name: String in character.recipe_names(report.get("recipes", [])):
+		Events.notification_requested.emit("Ny oppskrift: %s" % name)
 	if not report["pending"].is_empty():
 		Events.notification_requested.emit("Inventaret er fullt! Belønningen venter på deg.")
 	_after_xp(int(report["levels_gained"]))
@@ -286,6 +293,26 @@ func unequip_item(slot: String) -> String:
 
 func use_item(index: int) -> Dictionary:
 	var result: Dictionary = character.use_item(index)
+	if result["ok"]:
+		_items_changed(true)
+	return result
+
+
+## Crafts a recipe at a station (phase 7) and saves at once.
+func craft(recipe_id: String, max_level: int = 999) -> Dictionary:
+	if character == null:
+		return {"ok": false, "text": ""}
+	var result: Dictionary = Crafting.craft(character, recipe_id, max_level)
+	if result["ok"]:
+		_items_changed(true)
+	return result
+
+
+## Upgrades a piece at the smith ({"bag": index} or {"slot": id}) and saves.
+func upgrade_item(where: Dictionary) -> Dictionary:
+	if character == null:
+		return {"ok": false, "text": ""}
+	var result: Dictionary = Crafting.upgrade(character, where)
 	if result["ok"]:
 		_items_changed(true)
 	return result
@@ -386,22 +413,31 @@ func start_battle(monster_id: String, level: int, spawn_id: String, return_posit
 ## {"xp", "levels_gained", "old_stats", "new_stats", "potions_found",
 ##  "potions_added", "gold", "loot_added", "loot_pending", "quests_progressed"}.
 ## `mana_potions_left` = -1 keeps the mana potions as they are.
+## `used_items` (phase 7): {item id: count} of the potions drunk in battle,
+## of every strength. When given, it replaces potions_left / mana_potions_left.
 func finish_battle(outcome: String, player_health: int, player_mana: int, potions_left: int,
-		rewards: Dictionary = {}, mana_potions_left: int = -1) -> Dictionary:
+		rewards: Dictionary = {}, mana_potions_left: int = -1, used_items: Variant = null) -> Dictionary:
 	var c: RefCounted = character
 	var report := {"xp": 0, "levels_gained": 0, "potions_found": 0, "potions_added": 0,
 		"gold": 0, "loot_added": [], "loot_pending": [], "quests_progressed": [],
-		"old_stats": _stat_snapshot(), "new_stats": {}}
+		"old_stats": _stat_snapshot(), "new_stats": {}, "recipes": []}
 	c.set_health(player_health)
 	c.set_mana(player_mana)
-	c.potions = clampi(potions_left, 0, c.MAX_POTIONS)
-	if mana_potions_left >= 0:
-		c.mana_potions = mini(mana_potions_left, c.mana_potions)
+	if typeof(used_items) == TYPE_DICTIONARY:
+		for id: Variant in used_items:
+			c.inventory.remove(str(id), mini(int(used_items[id]), c.inventory.count_of(str(id))))
+	else:
+		c.potions = clampi(potions_left, 0, c.MAX_POTIONS)
+		if mana_potions_left >= 0:
+			c.mana_potions = mini(mana_potions_left, c.mana_potions)
+	# Every fight uses up one battle of each active elixir.
+	c.tick_buffs()
 	match outcome:
 		"victory":
 			defeated_spawns[str(pending_battle.get("spawn_id", ""))] = Time.get_ticks_msec()
 			var monster_id := str(pending_battle.get("monster_id", ""))
 			_record_boss(monster_id, str(pending_battle.get("spawn_id", "")))
+			report["recipes"] = c.learn_unlocked_by("boss", monster_id)
 			report["quests_progressed"] = c.quests.record_kill(monster_id)
 			report["xp"] = int(rewards.get("xp", 0))
 			report["potions_found"] = int(rewards.get("potions", 0))
@@ -467,7 +503,10 @@ func enter_area(area_id: String) -> void:
 	_changing_location = true
 	_respawn_place(current_area)
 	flags["unlocked_" + area_id] = true
+	var first_visit: bool = not flags.has("visited_" + area_id)
 	flags["visited_" + area_id] = true
+	if first_visit and character != null:
+		_exploration_reward(area)
 	if character != null:
 		for quest_id: String in character.quests.record_visit(area_id):
 			var q: Dictionary = QuestRegistry.find(quest_id)
@@ -498,6 +537,17 @@ func _respawn_place(place_id: String) -> void:
 	for key: String in flags.keys():
 		if key.begins_with("boss_time_") and str(owned.get(key.trim_prefix("boss_time_"), "")) == place_id:
 			flags.erase(key)
+
+
+## Gold for finding a place with monsters for the first time (phase 7).
+## Saved with the "visited_" flag in the same step, so it is given once.
+func _exploration_reward(area: Resource) -> void:
+	var r := AreaRegistry.level_range(area)
+	if r.y <= 0:
+		return
+	var gold := roundi(preload("res://scripts/data/monster_curve.gd").gold(roundi((r.x + r.y) * 0.5)) * EXPLORE_GOLD)
+	character.add_gold(gold)
+	Events.notification_requested.emit("Utforsket: %s  +%d gull" % [str(area.display_name), gold])
 
 
 ## Leaves the current place through its exit circle, back to the place it

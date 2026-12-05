@@ -47,7 +47,7 @@ static func _entry(item: RefCounted) -> Dictionary:
 	if item.rarity >= ItemData.Rarity.RARE:
 		trim = item.rarity_color().lightened(0.1)
 	return {"id": item.id, "col": col, "trim": trim, "tier": tier, "icon": item.icon,
-		"rarity": item.rarity, "glow": item.rarity >= ItemData.Rarity.EPIC,
+		"rarity": item.rarity, "glow": item.rarity >= ItemData.Rarity.EPIC or int(item.upgrade) >= 7,
 		"frost": item.effects.has("frost")}
 
 

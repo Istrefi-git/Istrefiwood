@@ -20,6 +20,8 @@ const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 const MonsterCurve := preload("res://scripts/data/monster_curve.gd")
+const MaterialDrops := preload("res://scripts/data/material_drops.gd")
+const CraftCatalog := preload("res://scripts/data/craft_catalog.gd")
 
 ## Per kind:
 ##   name, color      shown above the chest
@@ -139,17 +141,46 @@ static func roll(area: Resource, chest: Dictionary, character: RefCounted, open_
 		var rare := _rare_near(level, character, rng)
 		if rare != "":
 			Loot._add(items, rare, 1)
+	# Phase 7: crafting materials and sometimes a recipe scroll.
+	MaterialDrops.roll_into(items, MaterialDrops.CHEST.get(tier, []), level, rng)
+	if rng.randf() < float(MaterialDrops.CHEST_SCROLL.get(tier, 0.0)):
+		var scroll := _scroll_near(level, character, rng)
+		if scroll != "":
+			Loot._add(items, scroll, 1)
 	return {"gold": gold, "items": items}
 
 
+## A scroll for a "chest" recipe of about this level that the hero neither
+## knows nor carries ("" = none left).
+static func _scroll_near(level: int, character: RefCounted, rng: RandomNumberGenerator) -> String:
+	var pool: Array = []
+	for rid: String in CraftCatalog.recipes():
+		var rec: Dictionary = CraftCatalog.recipes()[rid]
+		if str(rec["unlock"].get("type", "")) != "chest" or int(rec["level"]) > level + 5:
+			continue
+		var made: RefCounted = ItemRegistry.find(str(rec["result"]))
+		if made != null and not made.classes.is_empty() and not character.class_id in made.classes:
+			continue
+		var scroll := CraftCatalog.scroll_for(rid)
+		if scroll == "" or not ItemRegistry.exists(scroll) or character.knows_recipe(rid) or _owns(character, scroll):
+			continue
+		pool.append(scroll)
+	if pool.is_empty():
+		return ""
+	return str(pool[rng.randi() % pool.size()])
+
+
+## Owned in any form: in the bag or worn, plain or upgraded ("+N").
 static func _owns(character: RefCounted, item_id: String) -> bool:
-	if character.inventory.count_of(item_id) > 0:
-		return true
+	for e: Dictionary in character.inventory.entries:
+		var bag_item: RefCounted = ItemRegistry.find(str(e["id"]))
+		if bag_item != null and bag_item.plain_id() == item_id:
+			return true
 	var item: RefCounted = ItemRegistry.find(item_id)
 	if item == null:
 		return false
 	var worn: RefCounted = character.equipment.item_in(item.category)
-	return worn != null and worn.id == item_id
+	return worn != null and worn.plain_id() == item_id
 
 
 ## The next boss piece the hero does not have ("" = has them all).

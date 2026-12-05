@@ -222,7 +222,7 @@ func _refresh(animate: bool = true) -> void:
 	_hp_text.text = "%d / %d" % [c.health, max_hp]
 	_mana_text.text = "%d / %d" % [c.mana, max_mp]
 	_xp_text.text = "%d / %d" % [c.xp, c.xp_to_next_level]
-	_potion_label.text = "Drikker: %d helse, %d mana" % [c.potions, c.mana_potions]
+	_potion_label.text = "Drikker: %d helse, %d mana" % [c.count_category("helsedrikk"), c.count_category("manadrikk")]
 	_gold_label.text = "Gull: %d" % c.gold
 	var targets := [[_hp_bar, float(c.health)], [_mana_bar, float(c.mana)], [_xp_bar, float(c.xp)]]
 	for pair: Array in targets:

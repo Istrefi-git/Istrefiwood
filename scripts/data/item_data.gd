@@ -14,7 +14,9 @@ const Category := {
 	ACCESSORY = "tilbehor",
 	HEALTH_POTION = "helsedrikk",
 	MANA_POTION = "manadrikk",
+	ELIXIR = "eliksir",
 	MATERIAL = "materiale",
+	RECIPE = "oppskrift",
 	QUEST = "oppdrag",
 }
 
@@ -30,7 +32,9 @@ const CATEGORY_NAMES := {
 	"tilbehor": "Tilbehør",
 	"helsedrikk": "Helsedrikker",
 	"manadrikk": "Manadrikker",
+	"eliksir": "Eliksirer",
 	"materiale": "Materialer",
+	"oppskrift": "Oppskrifter",
 	"oppdrag": "Oppdragsgjenstander",
 }
 
@@ -95,6 +99,16 @@ var color := Color.WHITE
 var effects: Dictionary = {}
 var set_id := ""
 var no_drop := false
+## Phase 7: elixirs ("buff" = stat key, share and number of battles), recipe
+## scrolls (the recipe id they teach) and upgrades at the smith: an upgraded
+## piece is its own item "<base id>+N" (see upgrade_rules.gd) with
+## `upgrade` = N and `base_id` = the plain item.
+var buff := ""
+var buff_pct := 0.0
+var buff_battles := 0
+var recipe := ""
+var upgrade := 0
+var base_id := ""
 
 ## Effect key -> Norwegian text ("%d" = percent).
 const EFFECT_TEXTS := {
@@ -128,7 +142,17 @@ static func from_dict(item_id: String, d: Dictionary) -> RefCounted:
 	item.effects = (d.get("effects", {}) as Dictionary).duplicate(true)
 	item.set_id = str(d.get("set", ""))
 	item.no_drop = bool(d.get("no_drop", false))
+	item.buff = str(d.get("buff", ""))
+	item.buff_pct = float(d.get("buff_pct", 0.0))
+	item.buff_battles = int(d.get("buff_battles", 0))
+	item.recipe = str(d.get("recipe", ""))
+	item.base_id = item_id
 	return item
+
+
+## The plain item an upgraded piece was made from (itself if not upgraded).
+func plain_id() -> String:
+	return base_id if base_id != "" else id
 
 
 func is_equipment() -> bool:
@@ -195,4 +219,8 @@ func use_text() -> String:
 			return "Gir tilbake %d %% av helsen (minst %d)" % [roundi(use_percent * 100.0), use_min]
 		"mana":
 			return "Gir tilbake %d %% av manaen (minst %d)" % [roundi(use_percent * 100.0), use_min]
+		"buff":
+			return "+%d %% %s i de neste %d kampene" % [roundi(buff_pct * 100.0), str(STAT_NAMES.get(buff, buff)).to_lower(), buff_battles]
+		"recipe":
+			return "Lærer deg en ny oppskrift"
 	return ""

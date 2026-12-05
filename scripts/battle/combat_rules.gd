@@ -294,11 +294,63 @@ static func make_player_combatant(character: RefCounted, skills: Array) -> Comba
 	c.speed = stats["speed"]
 	c.potions = character.potions
 	c.mana_potions = character.mana_potions
+	if character.has_method("count_category"):
+		c.heal_items = potion_stock(character, "helsedrikk")
+		c.mana_items = potion_stock(character, "manadrikk")
+		c.potions = stock_total(c.heal_items)
+		c.mana_potions = stock_total(c.mana_items)
 	c.skills = skills.duplicate()
 	if character.has_method("get_effects"):
 		c.effects = character.get_effects()
 		c.defense = roundi(c.defense * (1.0 + float(c.effects.get("defense_pct", 0.0))))
+	# Elixirs (phase 7) last a few battles.
+	if character.has_method("buff_mult"):
+		c.attack = roundi(c.attack * character.buff_mult("attack"))
+		c.defense = roundi(c.defense * character.buff_mult("defense"))
+		c.speed = roundi(c.speed * character.buff_mult("speed"))
 	return c
+
+
+## The potions of one category in the bag, weakest first.
+static func potion_stock(character: RefCounted, category: String) -> Array:
+	var ItemRegistry: GDScript = load("res://scripts/data/item_registry.gd")
+	var by_id := {}
+	for e: Dictionary in character.inventory.entries:
+		var item: RefCounted = ItemRegistry.find(str(e["id"]))
+		if item == null or item.category != category:
+			continue
+		if not by_id.has(item.id):
+			by_id[item.id] = {"id": item.id, "count": 0, "percent": item.use_percent, "min": item.use_min,
+				"name": item.display_name}
+		by_id[item.id]["count"] += int(e["count"])
+	var out: Array = by_id.values()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min"]) < int(b["min"]))
+	return out
+
+
+static func stock_total(stock: Array) -> int:
+	var n := 0
+	for s: Dictionary in stock:
+		n += int(s["count"])
+	return n
+
+
+static func stock_amount(entry: Dictionary, max_value: int) -> int:
+	return maxi(int(entry["min"]), roundi(max_value * float(entry["percent"])))
+
+
+## Which potion to drink: the weakest one that fills what is missing, or the
+## strongest if none does (so strong potions are kept for real danger).
+## Returns the index in `stock` (-1 = none left).
+static func pick_potion(stock: Array, missing: int, max_value: int) -> int:
+	var best := -1
+	for i in stock.size():
+		if int(stock[i]["count"]) <= 0:
+			continue
+		if stock_amount(stock[i], max_value) >= missing:
+			return i
+		best = i
+	return best
 
 
 ## Rewards for beating a monster: {"xp", "potions", "gold", "items": [[id, n]]}.

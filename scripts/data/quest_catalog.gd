@@ -22,6 +22,9 @@ extends RefCounted
 ## Names of the quest givers (npc_id -> name shown in the quest log).
 const NPC_NAMES := {
 	"maren": "Eldste Maren",
+	"torstein": "Våpenhandler Torstein",
+	"ragna": "Rustningsmaker Ragna",
+	"liv": "Urtekone Liv",
 	"vakt": "Landsbyvakt Bjørn",
 	"jeger": "Jeger Sigrid",
 	"smed": "Smed Halvard",

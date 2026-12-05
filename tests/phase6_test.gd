@@ -754,7 +754,7 @@ func _test_shops() -> void:
 			if item.level_required > 40 or item.no_drop or (item.is_equipment() and item.level_required < 20):
 				bad.append(id)
 	check(bad.is_empty(), "Butikk: Frostheims butikker selger bare nivå 20-40, aldri boss- eller settutstyr (%s)" % str(bad))
-	check(counts["frostheim_vapen"] == 20 and counts["frostheim_rustning"] == 100 and counts["frostheim_smed"] == 25,
+	check(counts["frostheim_vapen"] == 20 and counts["frostheim_rustning"] == 105 and counts["frostheim_smed"] == 30,
 		"Butikk: våpen, rustning og smie har varer for alle klasser (%s)" % str(counts))
 	check(counts["frostheim_alkymist"] >= 2, "Butikk: alkymisten selger drikker")
 	# The shopkeepers are linked to their shops.

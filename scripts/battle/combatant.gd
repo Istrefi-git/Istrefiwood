@@ -16,6 +16,11 @@ var speed := 1
 var potions := 0
 ## Player only: mana potions carried.
 var mana_potions := 0
+## Player only (phase 7): the potions in the bag by strength, weakest first:
+## [{"id", "count", "percent", "min", "name"}], and what was drunk {id: n}.
+var heal_items: Array = []
+var mana_items: Array = []
+var used_items: Dictionary = {}
 ## True after choosing "Forsvar": the next enemy attack is reduced.
 var defending := false
 ## Stunned: loses the next turn.

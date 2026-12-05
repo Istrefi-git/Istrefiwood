@@ -1,6 +1,9 @@
 extends "res://scripts/ui/modal_panel.gd"
 ## A shop window (shop_catalog.gd): buy gear and potions, sell from the bag,
-## and rent a room at the inn. Every trade is saved at once.
+## and rent a room at the inn. Every trade is saved at once. Smiths add the
+## tabs "Smi" (craft_view.gd) and "Oppgrader" (upgrade_view.gd), the
+## alchemist "Brygg" (phase 7). Buying asks first; selling legendary and
+## mythic items asks twice.
 ## Open with setup(shop_id, keeper name) right after adding it to the tree.
 
 const ShopCatalog := preload("res://scripts/data/shop_catalog.gd")
@@ -9,6 +12,9 @@ const ItemText := preload("res://scripts/ui/item_text.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const Equipment := preload("res://scripts/core/equipment.gd")
+const ConfirmDialog := preload("res://scripts/ui/confirm_dialog.gd")
+const CraftView := preload("res://scripts/ui/craft_view.gd")
+const UpgradeView := preload("res://scripts/ui/upgrade_view.gd")
 
 const ROW_ICON := 52.0
 
@@ -48,7 +54,13 @@ func _build() -> void:
 	tabs.add_theme_constant_override("separation", 8)
 	_box.add_child(tabs)
 	_tab_buttons.clear()
-	for t: Array in [["kjop", "Kjøp"], ["selg", "Selg"]]:
+	var tab_list: Array = [["kjop", "Kjøp"], ["selg", "Selg"]]
+	match ShopCatalog.station(_shop_id):
+		"smed":
+			tab_list.append_array([["smi", "Smi"], ["oppgrader", "Oppgrader"]])
+		"alkymist":
+			tab_list.append(["smi", "Brygg"])
+	for t: Array in tab_list:
 		var b := UIStyle.make_button(t[1], t[0] == _tab, 17, Vector2(110, 42))
 		b.pressed.connect(_set_tab.bind(t[0]))
 		tabs.add_child(b)
@@ -60,10 +72,28 @@ func _build() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(spacer)
-	if not shop.get("slots", []).is_empty():
+	_mine_button = null
+	if not shop.get("slots", []).is_empty() and _tab == "kjop":
 		_mine_button = UIStyle.make_button("", false, 15, Vector2(170, 42))
 		_mine_button.pressed.connect(_toggle_mine)
 		tabs.add_child(_mine_button)
+
+	if _tab == "smi" or _tab == "oppgrader":
+		var view: Control
+		if _tab == "smi":
+			view = CraftView.new()
+			_box.add_child(view)
+			view.call("setup", ShopCatalog.station(_shop_id), ShopCatalog.craft_max(_shop_id))
+		else:
+			view = UpgradeView.new()
+			_box.add_child(view)
+			view.call("setup")
+		view.connect("changed", _on_view_changed)
+		_list = null
+		_message = _label(_box, "", 16, Color("ffd27a"))
+		_gold_label.text = "%d gull" % _character().gold
+		_refit()
+		return
 
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(660, 380)
@@ -89,9 +119,16 @@ func _toggle_mine() -> void:
 	_refresh()
 
 
+func _on_view_changed(message: String) -> void:
+	_gold_label.text = "%d gull" % _character().gold
+	_flash(message)
+
+
 func _refresh() -> void:
 	var c := _character()
 	_gold_label.text = "%d gull" % c.gold
+	if _list == null:
+		return
 	if _mine_button:
 		_mine_button.text = "Bare for meg" if _only_mine else "Alle klasser"
 		_mine_button.visible = _tab == "kjop"
@@ -109,8 +146,15 @@ func _fill_buy(c: RefCounted) -> void:
 		if _only_mine and item.is_equipment() and not item.classes.is_empty() and not c.class_id in item.classes:
 			continue
 		var price := ShopCatalog.price(item)
-		var reason := ShopCatalog.buy_block_reason(c, id)
-		_row(item, 1, "%d gull" % price, "Kjøp", reason == "", _buy.bind(id), Color("ffd76a") if c.gold >= price else Color("ff8a7a"))
+		var reason := ShopCatalog.buy_block_reason(c, id, _shop_id)
+		var unlock := ShopCatalog.unlock_level(_shop_id, id)
+		if c.level < unlock:
+			_row(item, 1, "Nivå %d" % unlock, "Låst", false, _buy.bind(id), Color(1, 1, 1, 0.45), true)
+		else:
+			_row(item, 1, "%d gull" % price, "Kjøp", reason == "", _buy.bind(id),
+				Color("ffd76a") if c.gold >= price else Color("ff8a7a"))
+			if reason != "" and c.gold >= price:
+				_label(_list, "     " + reason, 13, Color("ffb08a"))
 		shown += 1
 	if shown == 0:
 		_label(_list, "Ingenting for deg her akkurat nå.", 16, Color(1, 1, 1, 0.6))
@@ -125,6 +169,8 @@ func _fill_sell(c: RefCounted) -> void:
 			continue
 		var count := int(c.inventory.entries[i]["count"])
 		_row(item, count, "%d gull" % gold, "Selg", true, _sell.bind(i), Color("ffd76a"))
+		if item.rarity >= ItemData.Rarity.LEGENDARY:
+			_label(_list, "     %s: du blir spurt to ganger før salg." % item.rarity_name(), 12, item.rarity_color())
 		shown += 1
 	if shown == 0:
 		_label(_list, "Du har ingenting å selge. (Utstyr du har på deg, må tas av først.)", 16, Color(1, 1, 1, 0.6), 600)
@@ -132,10 +178,12 @@ func _fill_sell(c: RefCounted) -> void:
 
 ## One ware: icon, name and details, price and the button.
 func _row(item: RefCounted, count: int, price_text: String, verb: String, enabled: bool, action: Callable,
-		price_color: Color) -> void:
+		price_color: Color, locked: bool = false) -> void:
 	var c := _character()
 	var panel := PanelContainer.new()
-	var style := UIStyle.panel(Color(0.07, 0.055, 0.045, 0.9), Color(item.rarity_color(), 0.55), 10, 1)
+	var style := UIStyle.panel(Color(0.07, 0.055, 0.045, 0.9), Color(item.rarity_color(), 0.25 if locked else 0.55), 10, 1)
+	if locked:
+		panel.modulate = Color(1, 1, 1, 0.6)
 	style.content_margin_left = 8
 	style.content_margin_right = 8
 	style.content_margin_top = 5
@@ -154,6 +202,8 @@ func _row(item: RefCounted, count: int, price_text: String, verb: String, enable
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	_label(text, item.display_name, 17, item.rarity_color().lightened(0.15))
+	if locked:
+		_label(text, "Låses opp på nivå %d" % ShopCatalog.unlock_level(_shop_id, item.id), 13, Color("ffb08a"))
 	var details: Array[String] = []
 	if item.is_equipment():
 		details.append(ItemText.requirement_line(item))
@@ -201,10 +251,28 @@ func _compare_short(item: RefCounted, worn: RefCounted) -> String:
 	return ("Bedre enn %s: " if sum >= 0 else "Svakere enn %s: ") % worn.display_name + ", ".join(parts)
 
 
+## Asks first: "Kjøpe X for N gull?" with the gold before and after.
 func _buy(item_id: String) -> void:
 	var c := _character()
 	var item: RefCounted = ItemRegistry.find(item_id)
-	var reason := ShopCatalog.buy(c, item_id)
+	var reason := ShopCatalog.buy_block_reason(c, item_id, _shop_id)
+	if reason != "":
+		_flash(reason)
+		return
+	var price := ShopCatalog.price(item)
+	var lines: Array = [[item.display_name, item.rarity_color().lightened(0.15)],
+		"Pris: %d gull" % price, ["Du har %d gull, etterpå %d." % [c.gold, c.gold - price], Color(1, 1, 1, 0.7)]]
+	if item.is_equipment():
+		var block := Equipment.block_reason(item, c.class_id, c.level)
+		if block != "":
+			lines.append([block, Color("ff9a8a")])
+	ConfirmDialog.ask(self, "Kjøpe?", lines, "Kjøp", _do_buy.bind(item_id))
+
+
+func _do_buy(item_id: String) -> void:
+	var c := _character()
+	var item: RefCounted = ItemRegistry.find(item_id)
+	var reason := ShopCatalog.buy(c, item_id, _shop_id)
 	if reason != "":
 		_flash(reason)
 		return
@@ -215,9 +283,31 @@ func _buy(item_id: String) -> void:
 	_refresh()
 
 
+## Legendary and mythic items are only sold after two questions.
 func _sell(index: int) -> void:
 	var c := _character()
 	var item: RefCounted = c.inventory.item_at(index)
+	if item == null:
+		return
+	if item.rarity < ItemData.Rarity.LEGENDARY:
+		_do_sell(index, item.id)
+		return
+	var gold := ShopCatalog.sell_price(item)
+	ConfirmDialog.ask(self, "Selge %s?" % item.rarity_name().to_lower(), [[item.display_name, item.rarity_color()],
+		"Du får %d gull." % gold, ["Slike skatter er svært sjeldne.", Color(1, 1, 1, 0.7)]], "Ja, selg",
+		func() -> void:
+			ConfirmDialog.ask(self, "Helt sikker?", [["%s blir borte for alltid." % item.display_name, Color("ff9a8a")]],
+				"Selg for %d gull" % gold, _do_sell.bind(index, item.id), true), true)
+
+
+## `expected_id` guards against the bag having changed while a question was open.
+func _do_sell(index: int, expected_id: String) -> void:
+	var c := _character()
+	var item: RefCounted = c.inventory.item_at(index)
+	if item == null or item.id != expected_id:
+		_flash("Gjenstanden er ikke der lenger.")
+		_refresh()
+		return
 	var gold := ShopCatalog.sell(c, index)
 	if gold <= 0:
 		_flash("Det vil ingen kjøpe.")

@@ -271,6 +271,61 @@ Still turn-based, still the same zoomed-out isometric camera, still data-driven.
   (overwrites the local save). Older saves from phases 1-5 load: level, gear, gold
   and quests are kept.
 
+## Shops, crafting and upgrades (phase 7)
+
+All trading is between the hero and the game's shopkeepers. No online features, no
+player trading, no auction house, no servers.
+
+- **One shop system for every shop** (`scripts/data/shop_catalog.gd`,
+  `scripts/ui/shop_panel.gd`). Greenvale now has four shopkeepers on the market
+  square: *Våpenhandler Torstein* (weapons for all four classes), *Rustningsmaker
+  Ragna* (helmets, armour, trousers, gloves, boots and shields), *Urtekone Liv*
+  (health and mana potions in three strengths, attack/defense/speed elixirs) and *Smed
+  Halvard* (materials, a recipe, crafting and upgrades). Greenvale sells nothing above
+  level 15; Frostheim sells levels 20-40. Better wares are listed early, greyed out
+  with "Låses opp på nivå X". Every ware shows icon, rarity, level, classes, stats and
+  price; buying asks first, a full bag never takes your gold, and legendary and mythic
+  items are only sold after two questions. Worn gear never shows up for sale.
+- **Economy:** `character_data.gd` has the one place gold is spent
+  (`spend_gold`, never below zero) and the one place it is earned (`add_gold`). Gold
+  comes from monsters, quests, bosses, chests, selling and exploring a new place for
+  the first time. Every trade, craft and upgrade is saved at once, so nothing can be
+  duplicated by reloading.
+- **Materials** (`item_catalog.gd`, drops in `scripts/data/material_drops.gd`): common
+  *Jernmalm, Treverk, Lær, Goblinøre, Ulvepels, Ulvetann*; rare *Magisk krystall,
+  Forsterket stål, Gammelt runestøv, Mystisk skinn*; epic/legendary *Bossrelikvie,
+  Eldgammel krystall, Magisk essens, Legendariske metallfragmenter*. Each has its own
+  icon. Goblins drop ore and wood, wolves pelts and teeth, the mine iron ore, magic
+  monsters crystals, bosses relics and rare materials; chests give materials by kind.
+  All chances are data.
+- **Crafting** (`scripts/data/craft_catalog.gd`, `scripts/core/crafting.gd`,
+  `scripts/ui/craft_view.gd`): 80 recipes at the smith (*Smi*: weapons, armour, helmets,
+  trousers, gloves, boots, shields, accessories, smelting) and the alchemist (*Brygg*:
+  health and mana potions, elixirs, essences). Every class has its own weapons and
+  armour, e.g. *Greenvales stålsverd* (Kriger, 10), *Skogvokterens bue* (Jeger, 15),
+  *Lærlingens krystallstav* (Magiker, 10), *Greenvales hellige klinge* (Paladin, 15),
+  Halvard's and Brage's armour lines and legendary weapons from the last boss. The
+  window shows known and locked recipes, the result with stats compared to what you
+  wear, materials (have / need), gold, and a craft button that stays off until
+  everything is there. Recipes are learned by level, quests, beating a boss, scrolls in
+  chests and scrolls bought in shops; learned recipes are saved for good (older saves
+  get the recipes of quests and bosses they already finished).
+- **Upgrades** (`scripts/data/upgrade_rules.gd`, `scripts/ui/upgrade_view.gd`): every
+  piece of gear goes from +0 to +10 at the smith. +1-3 small steps, +4-6 bigger, +7-9
+  strong, +10 the biggest. Weapons gain attack, armour defense (and the other stats a
+  little). Each step costs gold and materials: iron/leather/wood first, then reinforced
+  steel, then crystals and rune dust, and legendary fragments, essence and an ancient
+  crystal for +10. An upgrade always succeeds: nothing breaks or goes down. An
+  upgraded piece is the item `"<id>+N"`, so it keeps its level in the bag, when worn,
+  in the save and in the sell price; the icon shows "+N" and the name ends in "+N".
+  The window shows the stats now and after the step side by side.
+- **Potions and elixirs in battle:** the potion buttons count every strength and drink
+  the weakest potion that fills what is missing (or the strongest if none does).
+  Elixirs raise attack, defense or speed for the next 3 (strong: 5) battles; they
+  are saved and shown in the inventory and the battle log.
+- **Tests:** `godot --headless --path . --script res://tests/phase7_test.gd`
+  (overwrites the local save).
+
 ## Project structure
 
 ```
@@ -341,8 +396,11 @@ data/areas/              forlatt_hus.tres, ulvehiet.tres, skogvokterens_lund.tre
   world/region_builder.gd, world/wilds_builder.gd, world/interior_builder.gd,
   world/dungeon_builder.gd, world/nordic_props.gd  Builders for Frostheim and the north
   world/chest.gd, world/secret_wall.gd  Chests and cracked walls
-  ui/shop_panel.gd             Shop window
-tests/                   Headless tests (battle rules, phase 5, phase 6)
+  ui/shop_panel.gd             Shop window (buy, sell, and the smith/alchemist tabs)
+  data/craft_catalog.gd, data/upgrade_rules.gd, data/material_drops.gd  Recipes, upgrades, materials
+  core/crafting.gd             Crafting and upgrading (checks and trades)
+  ui/craft_view.gd, ui/upgrade_view.gd, ui/confirm_dialog.gd  Smi/Brygg, Oppgrader, "Er du sikker?"
+tests/                   Headless tests (battle rules, phase 5, phase 6, phase 7)
 assets/shaders/          Grass ground and water shaders
 ```
 

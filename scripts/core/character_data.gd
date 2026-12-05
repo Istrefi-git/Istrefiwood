@@ -9,6 +9,7 @@ const Equipment := preload("res://scripts/core/equipment.gd")
 const QuestLog := preload("res://scripts/core/quest_log.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
+const CraftCatalog := preload("res://scripts/data/craft_catalog.gd")
 
 const MAX_LEVEL := 50
 ## XP to the next level: BASE_XP + XP_LINEAR * (L-1) + XP_SQUARE * (L-1)^2.
@@ -67,6 +68,11 @@ var learned_skills: Array[String] = []
 var pending_skills: Array[String] = []
 ## Attacks learned (and equipped right away) by the latest add_xp() call.
 var recently_learned: Array[String] = []
+## Phase 7: recipes (and recipe books) learned from quests, bosses, chests
+## and shops. Recipes unlocked by level are known without being listed.
+var learned_recipes: Array[String] = []
+## Active elixirs: stat key -> {"pct": share, "battles": battles left}.
+var buffs: Dictionary = {}
 
 
 ## Initialises a brand new level 1 character of the given class.
@@ -94,6 +100,8 @@ func setup_new(new_name: String, class_data: Resource) -> void:
 	equipped_skills = learned_skills.duplicate()
 	pending_skills = []
 	recently_learned = []
+	learned_recipes = []
+	buffs = {}
 
 
 func get_class_data() -> Resource:
@@ -224,6 +232,8 @@ func to_dict() -> Dictionary:
 		"equipment": equipment.to_dict(),
 		"quests": quests.to_dict(),
 		"pending_rewards": pending_rewards.duplicate(true),
+		"learned_recipes": learned_recipes.duplicate(),
+		"buffs": buffs.duplicate(true),
 	}
 
 
@@ -248,6 +258,25 @@ func load_dict(data: Dictionary) -> void:
 	health = clampi(int(data.get("health", get_max_health())), 0, get_max_health())
 	mana = clampi(int(data.get("mana", get_max_mana())), 0, get_max_mana())
 	_load_skills(data)
+	_load_crafting(data)
+
+
+## Learned recipes and active elixirs (both missing in older saves).
+func _load_crafting(data: Dictionary) -> void:
+	learned_recipes = []
+	var saved: Variant = data.get("learned_recipes", [])
+	if typeof(saved) == TYPE_ARRAY:
+		for v: Variant in saved:
+			var key := str(v)
+			if not key in learned_recipes and (CraftCatalog.exists(key) or CraftCatalog.BOOKS.has(key)):
+				learned_recipes.append(key)
+	buffs = {}
+	var b: Variant = data.get("buffs", {})
+	if typeof(b) == TYPE_DICTIONARY:
+		for key: Variant in b:
+			var e: Variant = b[key]
+			if str(key) in ItemData.STAT_KEYS and typeof(e) == TYPE_DICTIONARY and int(e.get("battles", 0)) > 0:
+				buffs[str(key)] = {"pct": clampf(float(e.get("pct", 0.0)), 0.0, 0.5), "battles": mini(int(e["battles"]), 10)}
 
 
 ## Reads gold, bag, gear, quests and waiting rewards. Saves from before the
@@ -441,11 +470,146 @@ func use_item(index: int) -> Dictionary:
 			set_mana(mana + maxi(item.use_min, roundi(get_max_mana() * item.use_percent)))
 			inventory.remove_at(index, 1)
 			return {"ok": true, "text": "+%d mana" % (mana - before)}
+		"buff":
+			var now: Dictionary = buffs.get(item.buff, {})
+			if float(now.get("pct", 0.0)) > item.buff_pct:
+				return {"ok": false, "text": "Du har allerede en sterkere eliksir for %s." % str(ItemData.STAT_NAMES[item.buff]).to_lower()}
+			buffs[item.buff] = {"pct": item.buff_pct, "battles": item.buff_battles}
+			inventory.remove_at(index, 1)
+			return {"ok": true, "text": "%s: %s" % [item.display_name, item.use_text()]}
+		"recipe":
+			var learned := learn_recipes(item.recipe)
+			if learned.is_empty():
+				return {"ok": false, "text": "Du kan allerede denne oppskriften."}
+			inventory.remove_at(index, 1)
+			return {"ok": true, "text": "Ny oppskrift: %s" % ", ".join(recipe_names(learned))}
 	return {"ok": false, "text": "Denne gjenstanden kan ikke brukes."}
 
 
+## Income (loot, quests, selling). Gold never goes below zero.
 func add_gold(amount: int) -> void:
 	gold = maxi(0, gold + amount)
+
+
+## The ONE way gold is spent (shops, crafting, upgrades, inn): takes it only
+## if there is enough. Returns false and changes nothing otherwise.
+func spend_gold(amount: int) -> bool:
+	if amount < 0 or amount > gold:
+		return false
+	gold -= amount
+	return true
+
+
+# -----------------------------------------------------------------------------
+# Elixirs
+# -----------------------------------------------------------------------------
+
+## Multiplier for a stat from active elixirs (1.0 = none).
+func buff_mult(stat: String) -> float:
+	var e: Dictionary = buffs.get(stat, {})
+	return 1.0 + float(e.get("pct", 0.0)) if int(e.get("battles", 0)) > 0 else 1.0
+
+
+## One battle has been fought: every elixir has one battle less left.
+func tick_buffs() -> void:
+	for key: String in buffs.keys():
+		buffs[key]["battles"] = int(buffs[key]["battles"]) - 1
+		if int(buffs[key]["battles"]) <= 0:
+			buffs.erase(key)
+
+
+## "+12 % angrep (3 kamper)" per active elixir.
+func buff_texts() -> Array[String]:
+	var out: Array[String] = []
+	for key: String in ItemData.STAT_KEYS:
+		if buffs.has(key):
+			var e: Dictionary = buffs[key]
+			out.append("+%d %% %s (%d %s)" % [roundi(float(e["pct"]) * 100.0), str(ItemData.STAT_NAMES[key]).to_lower(),
+				int(e["battles"]), "kamp" if int(e["battles"]) == 1 else "kamper"])
+	return out
+
+
+## All health (or mana) potions in the bag, of every strength.
+func count_category(category: String) -> int:
+	var n := 0
+	for e: Dictionary in inventory.entries:
+		var item := ItemRegistry.find(str(e["id"]))
+		if item != null and item.category == category:
+			n += int(e["count"])
+	return n
+
+
+# -----------------------------------------------------------------------------
+# Recipes
+# -----------------------------------------------------------------------------
+
+func knows_recipe(recipe_id: String) -> bool:
+	var rec := CraftCatalog.find(recipe_id)
+	if rec.is_empty():
+		return false
+	var u: Dictionary = rec["unlock"]
+	if str(u.get("type", "level")) == "level":
+		return true
+	return recipe_id in learned_recipes or (u.has("book") and str(u["book"]) in learned_recipes)
+
+
+## True if every recipe a scroll (recipe or book id) teaches is known.
+func knows_all_taught(key: String) -> bool:
+	for rid: String in CraftCatalog.taught_by(key):
+		if not knows_recipe(rid):
+			return false
+	return true
+
+
+## Learns a recipe or a whole book (a scroll's `recipe`). Returns the recipe
+## ids that were new.
+func learn_recipes(key: String) -> Array[String]:
+	var new_ones: Array[String] = []
+	for rid: String in CraftCatalog.taught_by(key):
+		if not knows_recipe(rid):
+			new_ones.append(rid)
+	if new_ones.is_empty():
+		return new_ones
+	if CraftCatalog.BOOKS.has(key):
+		learned_recipes.append(key)
+	else:
+		for rid: String in new_ones:
+			learned_recipes.append(rid)
+	return new_ones
+
+
+## Learns the recipes a quest or a boss unlocks (`kind` "quest" / "boss").
+func learn_unlocked_by(kind: String, id: String) -> Array[String]:
+	var out: Array[String] = []
+	for rid: String in CraftCatalog.recipes():
+		var u: Dictionary = CraftCatalog.recipes()[rid]["unlock"]
+		if str(u.get("type", "")) == kind and str(u.get("quest" if kind == "quest" else "monster", "")) == id:
+			out.append_array(learn_recipes(rid))
+	return out
+
+
+## Brings recipes in line with what the hero has already done (quests handed
+## in and bosses beaten before phase 7), so no unlock is ever missed.
+func sync_recipe_unlocks(flags: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for rid: String in CraftCatalog.recipes():
+		var u: Dictionary = CraftCatalog.recipes()[rid]["unlock"]
+		match str(u.get("type", "")):
+			"quest":
+				if quests.is_completed(str(u["quest"])):
+					out.append_array(learn_recipes(rid))
+			"boss":
+				if flags.get("boss_" + str(u["monster"]), false):
+					out.append_array(learn_recipes(rid))
+	return out
+
+
+static func recipe_names(ids: Array) -> Array[String]:
+	var out: Array[String] = []
+	for rid: String in ids:
+		var item := ItemRegistry.find(str(CraftCatalog.find(rid).get("result", "")))
+		out.append(item.display_name if item != null else rid)
+	return out
 
 
 ## Puts won items in the bag. What does not fit is kept in pending_rewards
@@ -517,4 +681,5 @@ func turn_in_quest(quest_id: String) -> Dictionary:
 	var got := receive_items(rewards["items"])
 	var levels := add_xp(int(rewards["xp"]))
 	return {"quest": quest_id, "xp": rewards["xp"], "gold": rewards["gold"], "items": rewards["items"],
-		"added": got["added"], "pending": got["pending"], "levels_gained": levels}
+		"added": got["added"], "pending": got["pending"], "levels_gained": levels,
+		"recipes": learn_unlocked_by("quest", quest_id)}

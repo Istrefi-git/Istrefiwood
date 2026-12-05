@@ -4,6 +4,7 @@ extends RefCounted
 const LootTables := preload("res://scripts/data/loot_tables.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const MonsterCurve := preload("res://scripts/data/monster_curve.gd")
+const MaterialDrops := preload("res://scripts/data/material_drops.gd")
 
 ## Gear the hero's class can wear is this many times as likely in a pool.
 const CLASS_BIAS := 3.0
@@ -48,6 +49,9 @@ static func roll(monster: Resource, level: int, rng: RandomNumberGenerator, char
 		var found := pick_level_gear(level, gear.get("rarity", [1]), rng, character)
 		if found != "":
 			_add(result["items"], found, 1)
+	# Crafting materials (phase 7), rolled after everything else.
+	MaterialDrops.roll_into(result["items"],
+		MaterialDrops.for_monster(str(monster.id), str(monster.get("family")), bool(monster.get("is_boss"))), level, rng)
 	return result
 
 

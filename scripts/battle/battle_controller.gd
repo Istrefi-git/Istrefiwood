@@ -161,16 +161,34 @@ func player_act(action: String) -> Array:
 			events.append({"type": "defend", "actor": "player",
 				"text": "%s inntar forsvarsstilling. Neste angrep gjør mindre skade." % player.display_name})
 		ACTION_POTION:
+			var amount := CombatRules.potion_heal_amount(player)
+			var drink_name := "helsedrikk"
+			var pick := CombatRules.pick_potion(player.heal_items, player.max_health - player.health, player.max_health)
+			if pick >= 0:
+				var entry: Dictionary = player.heal_items[pick]
+				amount = CombatRules.stock_amount(entry, player.max_health)
+				drink_name = str(entry["name"]).to_lower()
+				entry["count"] = int(entry["count"]) - 1
+				player.used_items[entry["id"]] = int(player.used_items.get(entry["id"], 0)) + 1
 			player.potions -= 1
-			var healed := player.heal(CombatRules.potion_heal_amount(player))
+			var healed := player.heal(amount)
 			events.append({"type": "action", "actor": "player", "id": ACTION_POTION, "name": "Helsedrikk", "effect": "potion",
-				"text": "%s drikker en helsedrikk. (%d igjen)" % [player.display_name, player.potions]})
+				"text": "%s drikker en %s. (%d igjen)" % [player.display_name, drink_name, player.potions]})
 			events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
 		ACTION_MANA_POTION:
+			var amount := CombatRules.mana_potion_amount(player)
+			var drink_name := "manadrikk"
+			var pick := CombatRules.pick_potion(player.mana_items, player.max_mana - player.mana, player.max_mana)
+			if pick >= 0:
+				var entry: Dictionary = player.mana_items[pick]
+				amount = CombatRules.stock_amount(entry, player.max_mana)
+				drink_name = str(entry["name"]).to_lower()
+				entry["count"] = int(entry["count"]) - 1
+				player.used_items[entry["id"]] = int(player.used_items.get(entry["id"], 0)) + 1
 			player.mana_potions -= 1
-			var restored := player.restore_mana(CombatRules.mana_potion_amount(player))
+			var restored := player.restore_mana(amount)
 			events.append({"type": "action", "actor": "player", "id": ACTION_MANA_POTION, "name": "Manadrikk", "effect": "mana_potion",
-				"text": "%s drikker en manadrikk. (%d igjen)" % [player.display_name, player.mana_potions]})
+				"text": "%s drikker en %s. (%d igjen)" % [player.display_name, drink_name, player.mana_potions]})
 			events.append({"type": "mana", "target": "player", "amount": restored, "remaining": player.mana})
 		ACTION_FLEE:
 			state = State.FLED

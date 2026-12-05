@@ -181,6 +181,10 @@ func _ready() -> void:
 	_ui.set_actions_enabled(false)
 
 	GameState.fade_in(0.5)
+	var hero: RefCounted = GameState.character
+	if hero != null and hero.has_method("buff_texts"):
+		for t: String in hero.buff_texts():
+			_ui.add_log("Eliksir: " + t, Color("ffb070"))
 	await get_tree().create_timer(0.7).timeout
 	_play(controller.start())
 
@@ -954,10 +958,12 @@ func _play_victory() -> void:
 	_vfx.sparkles(_player_root.position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.4), 30)
 	await _wait(0.6)
 	var p := controller.player
-	var report := GameState.finish_battle("victory", p.health, p.mana, p.potions, controller.rewards, p.mana_potions)
+	var report := GameState.finish_battle("victory", p.health, p.mana, p.potions, controller.rewards, p.mana_potions, p.used_items)
 	_ui.add_log("Du fikk %d XP." % report["xp"], Color("ffd84a"))
 	var c: RefCounted = GameState.character
-	_ui.set_player_stats(c.health, c.get_max_health(), c.mana, c.get_max_mana(), c.potions)
+	for recipe_name: String in c.recipe_names(report.get("recipes", [])):
+		_ui.add_log("Ny oppskrift: %s!" % recipe_name, Color("7dffb2"))
+	_ui.set_player_stats(c.health, c.get_max_health(), c.mana, c.get_max_mana(), c.count_category("helsedrikk"))
 	_ui.set_player_level(c.level)
 	if int(report["levels_gained"]) > 0:
 		_vfx.pillar(Vector3(_player_root.position.x, 0, _player_root.position.z), Color(0.5, 1.0, 0.7), 7.0)
@@ -976,7 +982,7 @@ func _play_defeat() -> void:
 	tw.tween_property(_player_root, "position:y", 0.12, 0.7)
 	await _wait(1.0)
 	var p := controller.player
-	GameState.finish_battle("defeat", 0, p.mana, p.potions, {}, p.mana_potions)
+	GameState.finish_battle("defeat", 0, p.mana, p.potions, {}, p.mana_potions, p.used_items)
 	_ui.show_defeat()
 
 
@@ -990,5 +996,5 @@ func _play_flee() -> void:
 	tw.tween_property(_player_root, "position", PLAYER_HOME + Vector3(-6, 0, 0), 0.8)
 	await tw.finished
 	var p := controller.player
-	GameState.finish_battle("fled", p.health, p.mana, p.potions, {}, p.mana_potions)
+	GameState.finish_battle("fled", p.health, p.mana, p.potions, {}, p.mana_potions, p.used_items)
 	GameState.return_to_world()
