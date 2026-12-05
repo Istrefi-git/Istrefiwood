@@ -24,6 +24,13 @@ extends Resource
 @export var charge_message := "%s samler kraft ..."
 ## Heals the monster by this fraction of its max health.
 @export_range(0.0, 1.0) var heal_self_percent := 0.0
+## Magic attack: faces less of the hero's defense (combat_rules.gd).
+@export var magic := false
+## Element for the battle log and effects ("frost", "gift", "natur", "arkan").
+@export var element := ""
+## Area attack: cannot be softened by "Forsvar" as much (bosses).
+@export var aoe := false
 ## Visual style: "slash", "heavy_slash", "bite", "claws", "heavy_bite",
-## "branch", "roots", "wrath".
+## "branch", "roots", "wrath", and for phase 6 monsters "slam", "spell",
+## "shadow", "frost", "arrow", "rock", "breath", "smite".
 @export var style := "slash"

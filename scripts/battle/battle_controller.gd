@@ -207,7 +207,8 @@ func enemy_act() -> Array:
 		"effect": action.style, "text": action.message % enemy.display_name})
 	var was_defending := player.defending
 	for i in maxi(1, int(action.hits)):
-		_resolve_hit(events, enemy, player, action.power, false, action.accuracy, action.crit_bonus, 0.0)
+		_resolve_hit(events, enemy, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus, 0.0,
+			bool(action.aoe))
 		if not player.is_alive():
 			break
 	if was_defending:
@@ -266,9 +267,9 @@ func _use_skill(events: Array, skill: Resource, action: String) -> void:
 
 ## Rolls one hit. Returns true if it landed.
 func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power: float, magic: bool,
-		accuracy: float, crit_bonus: float, defense_ignore: float) -> bool:
+		accuracy: float, crit_bonus: float, defense_ignore: float, aoe: bool = false) -> bool:
 	var target := "enemy" if defender == enemy else "player"
-	var result := CombatRules.roll_damage(attacker, defender, power, rng, magic, accuracy, crit_bonus, defense_ignore)
+	var result := CombatRules.roll_damage(attacker, defender, power, rng, magic, accuracy, crit_bonus, defense_ignore, aoe)
 	if not result["hit"]:
 		events.append({"type": "miss", "target": target, "text": "%s bommer!" % attacker.display_name})
 		return false

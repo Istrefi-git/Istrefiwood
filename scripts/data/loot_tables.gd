@@ -11,6 +11,14 @@ extends RefCounted
 ##                   gives at most one piece of gear from its pool. Gear the
 ##                   hero's class can use is three times as likely.
 ## Health potions still come from monster_data.gd (potion_drop_chance).
+##
+## Phase 6 monsters keep their loot in monster_catalog.gd ("loot"):
+##   gold: x the standard gold of the level (monster_curve.gd)
+##   drops: as above
+##   gear: {chance, rarity: [weights Vanlig .. Mytisk]} - one piece of gear
+##         near the monster's level (loot.gd picks it from all items).
+
+const MonsterCatalog := preload("res://scripts/data/monster_catalog.gd")
 
 const TABLES := {
 	"goblin": {
@@ -78,4 +86,11 @@ const TABLES := {
 
 
 static func find(monster_id: String) -> Dictionary:
-	return TABLES.get(monster_id, {})
+	if TABLES.has(monster_id):
+		return TABLES[monster_id]
+	var m := MonsterCatalog.find(monster_id)
+	if m.is_empty():
+		return {}
+	var loot: Dictionary = m.get("loot", {})
+	return {"gold_mult": float(loot.get("gold", 1.0)), "drops": loot.get("drops", []),
+		"gear": loot.get("gear", {})}

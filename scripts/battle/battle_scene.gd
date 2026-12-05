@@ -12,10 +12,10 @@ const BattleController := preload("res://scripts/battle/battle_controller.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const BattleUI := preload("res://scripts/battle/battle_ui.gd")
 const BattleVFX := preload("res://scripts/battle/battle_vfx.gd")
-const BattleArena := preload("res://scripts/battle/battle_arena.gd")
+const BattleArena := preload("res://scripts/battle/arena_north.gd")
 const SkillChoicePanel := preload("res://scripts/ui/skill_choice_panel.gd")
 const CharacterModel := preload("res://scripts/characters/character_model.gd")
-const MonsterModel := preload("res://scripts/monsters/monster_model.gd")
+const MonsterModel := preload("res://scripts/monsters/creature_model.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 const CharacterClass := preload("res://scripts/data/character_class.gd")
 
@@ -38,6 +38,27 @@ const COLOR_LOG_INFO := Color("b9d8ff")
 var controller: BattleController
 var monster: Resource
 var cls: Resource
+## Monster attack styles of phase 6 (monster_action.gd `style`):
+##   kind "ranged" (projectile from the monster), "slam" (ground shock),
+##   "sky" (struck from above), "breath" (a stream of shards).
+const MONSTER_FX := {
+	"spell": {"kind": "ranged", "projectile": "bolt", "color": Color(0.55, 1.0, 0.6)},
+	"shadow": {"kind": "ranged", "projectile": "fireball", "color": Color(0.62, 0.38, 1.0)},
+	"frost": {"kind": "ranged", "projectile": "bolt", "color": Color(0.6, 0.9, 1.0)},
+	"arrow": {"kind": "ranged", "projectile": "arrow", "color": Color(0.65, 1.0, 0.7)},
+	"rock": {"kind": "ranged", "projectile": "fireball", "color": Color(0.62, 0.55, 0.48)},
+	"breath": {"kind": "breath", "projectile": "bolt", "color": Color(0.75, 0.95, 1.0)},
+	"smite": {"kind": "sky", "color": Color(1.0, 0.85, 0.45)},
+	"slam": {"kind": "slam", "color": Color(0.85, 0.72, 0.55)},
+}
+## Element colours for the spell styles (monster_action.gd `element`).
+const ELEMENT_COLORS := {
+	"frost": Color(0.6, 0.9, 1.0),
+	"gift": Color(0.55, 1.0, 0.35),
+	"natur": Color(0.55, 1.0, 0.5),
+	"arkan": Color(0.5, 0.75, 1.0),
+}
+
 ## Look of each attack effect (skill_data.gd `effect`), see _fx().
 const SKILL_FX := {
 	# Kriger
@@ -202,9 +223,14 @@ func _build_fighters() -> void:
 	_enemy_model = Node3D.new()
 	_enemy_model.set_script(MonsterModel)
 	_enemy_root.add_child(_enemy_model)
-	_enemy_model.call("build", monster.model)
+	_enemy_model.call("build_monster", monster)
 	if not monster.is_boss:
 		_enemy_model.scale = Vector3.ONE * MONSTER_MODEL_SCALE
+	# Big monsters (trolls, golems, giants) are shrunk to fit the screen.
+	var limit := 4.3 if monster.is_boss else 2.9
+	var tall := float(_enemy_model.call("get_height")) * _enemy_model.scale.y
+	if tall > limit:
+		_enemy_model.scale *= limit / tall
 
 
 func _build_camera() -> void:
@@ -452,6 +478,17 @@ func _enemy_windup(ev: Dictionary) -> void:
 			tw2.tween_property(_enemy_model, "attack_pose", 1.0, 0.45).set_trans(Tween.TRANS_BACK)
 			await tw2.finished
 			return
+	if MONSTER_FX.has(style):
+		var mfx: Dictionary = MONSTER_FX[style]
+		if mfx["kind"] != "slam" or monster.is_boss:
+			# Spells, arrows, breath and smites are cast from where the monster stands.
+			if mfx["kind"] in ["breath", "sky"] or monster.is_boss:
+				_ui.show_toast(ev["name"] + "!")
+			_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") * 0.7, 0), _monster_color(style), 14)
+			var tw3 := create_tween()
+			tw3.tween_property(_enemy_model, "attack_pose", 1.0, 0.3).set_trans(Tween.TRANS_BACK)
+			await tw3.finished
+			return
 	if style in ["heavy_slash", "heavy_bite"]:
 		_ui.show_toast(ev["name"] + "!")
 		_vfx.sparkles(_enemy_root.position + Vector3(0, 0.9, 0), Color(1.0, 0.4, 0.3), 16)
@@ -536,6 +573,8 @@ func _deliver(target: String) -> void:
 			"meteor":
 				_release_player()
 				await _vfx.projectile(target_pos + Vector3(-3.0, 9.0, 0), target_pos, "fireball", 0.6, color)
+	elif MONSTER_FX.has(_current_effect):
+		await _deliver_monster_fx(target_pos, target_root)
 	else:
 		match _current_effect:
 			"roots":
@@ -551,6 +590,54 @@ func _deliver(target: String) -> void:
 				await _wait(0.3)
 			_:
 				await _strike(_enemy_model)
+
+
+## The phase 6 monster styles (MONSTER_FX): spells, arrows, breath, smites
+## and ground slams.
+func _deliver_monster_fx(target_pos: Vector3, target_root: Node3D) -> void:
+	var mfx: Dictionary = MONSTER_FX[_current_effect]
+	var color := _monster_color(_current_effect)
+	var from := _enemy_root.position + Vector3(-0.4, _height("enemy") * 0.62, 0.1)
+	var ground := Vector3(target_root.position.x, 0, target_root.position.z)
+	match str(mfx["kind"]):
+		"ranged":
+			var kind: String = mfx.get("projectile", "bolt")
+			await _vfx.projectile(from, target_pos, kind, 0.22 if kind == "arrow" else 0.34, color)
+			create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.2)
+		"breath":
+			for k in 4:
+				_vfx.projectile(from, target_pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0), "bolt", 0.3, color)
+				await _wait(0.06)
+			await _wait(0.24)
+			create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.25)
+		"sky":
+			_vfx.pillar(ground, color)
+			await _wait(0.2)
+			create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.25)
+		"slam":
+			var tw := create_tween()
+			tw.tween_property(_enemy_model, "attack_pose", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await tw.finished
+			var centre := Vector3(_enemy_root.position.x, 0, _enemy_root.position.z)
+			_vfx.ring(centre, color, 7.0 if monster.is_boss else 4.5, 0.5)
+			_vfx.burst(centre + Vector3(0, 0.3, 0), color.darkened(0.2), 20, 3.0)
+			_vfx.shake(1.0 if monster.is_boss else 0.6)
+			await _wait(0.22)
+
+
+## Colour of a monster attack: its element, else its style.
+func _monster_color(style: String) -> Color:
+	var element := ""
+	var action: Resource = null
+	for a: Resource in monster.actions:
+		if a.style == style and a.display_name != "":
+			action = a
+			break
+	if action != null:
+		element = str(action.get("element"))
+	if ELEMENT_COLORS.has(element):
+		return ELEMENT_COLORS[element]
+	return MONSTER_FX.get(style, {}).get("color", Color(1, 1, 1))
 
 
 func _release_player() -> void:
@@ -600,6 +687,11 @@ func _play_hit(ev: Dictionary) -> void:
 			"wrath", "roots":
 				_vfx.burst(mid, Color(0.6, 0.9, 0.4), 18, 3.0)
 				heavy = heavy or _current_effect == "wrath"
+			"spell", "shadow", "frost", "arrow", "rock", "breath", "smite", "slam":
+				var c := _monster_color(_current_effect)
+				_vfx.burst(mid, c, 20, 3.2)
+				_vfx.sparkles(mid, c, 12)
+				heavy = heavy or _current_effect in ["breath", "smite", "slam"]
 			_:
 				_vfx.slash(mid, Color(1, 1, 1), 1, 1.2, -35.0)
 	_vfx.burst(mid, Color(1.0, 0.9, 0.7), 10 if not crit else 22, 2.5)

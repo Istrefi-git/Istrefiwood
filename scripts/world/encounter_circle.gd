@@ -4,7 +4,7 @@ extends "res://scripts/world/circle_node.gd"
 ## Step into the circle, tap it or press the action button to fight. A beaten
 ## circle turns grey until the monster comes back.
 
-const MonsterModel := preload("res://scripts/monsters/monster_model.gd")
+const MonsterModel := preload("res://scripts/monsters/creature_model.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 
 var monster: Resource
@@ -38,7 +38,7 @@ func _ready() -> void:
 	_model = Node3D.new()
 	_model.set_script(MonsterModel)
 	add_child(_model)
-	_model.call("build", monster.model)
+	_model.call("build_monster", monster)
 	if not monster.is_boss:
 		_model.scale = Vector3.ONE * 1.2
 	_model.rotation.y = deg_to_rad(45)  # faces the camera side

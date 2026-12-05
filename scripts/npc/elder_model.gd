@@ -47,7 +47,13 @@ const PRESETS := {
 
 
 func apply_preset(preset: String) -> void:
-	var p: Dictionary = PRESETS.get(preset, PRESETS["maren"])
+	apply_look(PRESETS.get(preset, PRESETS["maren"]))
+	scale = Vector3.ONE * 1.2 # same world scale as the player
+
+
+## Builds the model from a preset-style dictionary (also used for the
+## human monsters of phase 6, see creature_model.gd).
+func apply_look(p: Dictionary, combat: bool = false) -> void:
 	var look: Resource = CharacterClassScript.new()
 	look.armor = int(p["armor"])
 	look.headgear = int(p["headgear"])
@@ -61,5 +67,4 @@ func apply_preset(preset: String) -> void:
 	look.skin_color = Color(p["skin"])
 	look.hair_color = Color(p["hair"])
 	look.aura_color = Color(p["aura"])
-	apply_class(look)
-	scale = Vector3.ONE * 1.2 # same world scale as the player
+	apply_class(look, combat)

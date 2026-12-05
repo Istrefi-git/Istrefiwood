@@ -68,7 +68,18 @@ func _check_test_battle() -> void:
 	if monster == null:
 		push_warning("Ukjent monster i kamp-test: %s" % monster_id)
 		return
+	# Level and backdrop: where the monster lives (its first battle circle).
+	var arena := "forest"
+	var home_level := int(monster.base_level)
+	for a in preload("res://scripts/data/area_registry.gd").get_all():
+		for e: Dictionary in a.encounters:
+			if str(e["monster"]) == monster_id:
+				home_level = int(e["level"])
+				arena = str(a.arena)
+				break
+		if home_level != int(monster.base_level):
+			break
 	if level <= 0:
-		level = monster.base_level
+		level = home_level
 	await get_tree().create_timer(0.6).timeout
-	GameState.start_battle(monster_id, clampi(level, 1, 30), "test", _player.global_position)
+	GameState.start_battle(monster_id, clampi(level, 1, 50), "test", _player.global_position, arena)

@@ -3,9 +3,13 @@ extends RefCounted
 
 const LootTables := preload("res://scripts/data/loot_tables.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
+const MonsterCurve := preload("res://scripts/data/monster_curve.gd")
 
 ## Gear the hero's class can wear is this many times as likely in a pool.
 const CLASS_BIAS := 3.0
+## Level-based gear drops ("gear" in catalogue loot) pick items whose level
+## is at most this many levels below the monster (and never above it).
+const GEAR_LEVEL_WINDOW := 6
 
 
 ## Returns {"gold": int, "items": [[item id, count], ...]}.
@@ -15,9 +19,12 @@ static func roll(monster: Resource, level: int, rng: RandomNumberGenerator, char
 	var result := {"gold": 0, "items": []}
 	if table.is_empty():
 		return result
-	var gold_range: Array = table.get("gold", [0, 0])
-	var extra := float(table.get("gold_per_level", 0.0)) * maxi(0, level - int(monster.base_level))
-	result["gold"] = rng.randi_range(int(gold_range[0]), int(gold_range[1])) + roundi(extra)
+	if table.has("gold_mult"):
+		result["gold"] = maxi(1, roundi(MonsterCurve.gold(level) * float(table["gold_mult"]) * rng.randf_range(0.8, 1.25)))
+	else:
+		var gold_range: Array = table.get("gold", [0, 0])
+		var extra := float(table.get("gold_per_level", 0.0)) * maxi(0, level - int(monster.base_level))
+		result["gold"] = rng.randi_range(int(gold_range[0]), int(gold_range[1])) + roundi(extra)
 
 	for drop: Dictionary in table.get("drops", []):
 		var item_id := str(drop["item"])
@@ -36,7 +43,44 @@ static func roll(monster: Resource, level: int, rng: RandomNumberGenerator, char
 		var picked := _pick(gear_roll.get("pool", []), rng, character)
 		if picked != "":
 			_add(result["items"], picked, 1)
+	var gear: Dictionary = table.get("gear", {})
+	if not gear.is_empty() and rng.randf() < float(gear.get("chance", 0.0)):
+		var found := pick_level_gear(level, gear.get("rarity", [1]), rng, character)
+		if found != "":
+			_add(result["items"], found, 1)
 	return result
+
+
+## One piece of gear for a monster of `level`: rarity by `rarity_weights`
+## (index = rarity), then an item of that rarity from the level window,
+## with the hero's class three times as likely. Items marked "no_drop"
+## (shop wares and quest rewards) never drop. Falls back to lower rarities.
+static func pick_level_gear(level: int, rarity_weights: Array, rng: RandomNumberGenerator,
+		character: RefCounted = null) -> String:
+	var total := 0.0
+	for w in rarity_weights:
+		total += float(w)
+	if total <= 0.0:
+		return ""
+	var r := rng.randf() * total
+	var rarity := 0
+	for i in rarity_weights.size():
+		r -= float(rarity_weights[i])
+		if r < 0.0:
+			rarity = i
+			break
+	while rarity >= 0:
+		var pool: Array = []
+		for item: RefCounted in ItemRegistry.get_all():
+			if not item.is_equipment() or item.rarity != rarity or item.get("no_drop"):
+				continue
+			if item.level_required > level or item.level_required < level - GEAR_LEVEL_WINDOW:
+				continue
+			pool.append([item.id, 1.0])
+		if not pool.is_empty():
+			return _pick(pool, rng, character)
+		rarity -= 1
+	return ""
 
 
 static func _pick(pool: Array, rng: RandomNumberGenerator, character: RefCounted) -> String:

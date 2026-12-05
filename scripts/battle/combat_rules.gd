@@ -5,11 +5,24 @@ extends RefCounted
 
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const Loot := preload("res://scripts/core/loot.gd")
+const MonsterCurve := preload("res://scripts/data/monster_curve.gd")
 
 ## Higher = defense matters less. Damage is multiplied by K / (K + defense).
 const DEFENSE_CONSTANT := 30.0
 ## Magic attacks only face this fraction of the target's defense.
 const MAGIC_DEFENSE_FACTOR := 0.5
+## Monster spells face this share of the hero's defense (heroes have much
+## more defense than monsters, so half would make every spell deadly).
+const MONSTER_MAGIC_DEFENSE_FACTOR := 0.75
+## Level gap (phase 6 monsters): for every level a monster is ABOVE the hero
+## it deals this much more damage and takes LEVEL_GAP_TAKEN less; below the
+## hero the other way round. This is what makes orange and red circles
+## dangerous. The monster's level itself still comes from the area.
+const LEVEL_GAP_DEALT := 0.08
+const LEVEL_GAP_TAKEN := 0.05
+const LEVEL_GAP_MAX := 6
+## "Forsvar" against an area attack (boss slams) only softens it this much.
+const DEFEND_FACTOR_AOE := 0.7
 ## Random spread of every hit (+/- 10 %).
 const DAMAGE_VARIANCE := 0.1
 const BASE_CRIT_CHANCE := 0.05
@@ -51,6 +64,11 @@ const START_POTIONS := 3
 
 ## Monster XP grows by this fraction per level above the monster's base level.
 const XP_GROWTH_PER_LEVEL := 0.15
+## Monsters far below the hero give little XP: from this many levels below,
+## every further level takes XP_PENALTY_PER_LEVEL away (never below the floor).
+const XP_PENALTY_FROM := 3
+const XP_PENALTY_PER_LEVEL := 0.18
+const XP_PENALTY_FLOOR := 0.1
 ## After a defeat the player returns with this share of health and mana.
 const DEFEAT_RECOVERY := 0.5
 
@@ -89,7 +107,7 @@ static func hit_chance(attacker: Combatant, defender: Combatant, accuracy: float
 ## a share of the defense; a defending target takes reduced damage.
 static func roll_damage(attacker: Combatant, defender: Combatant, power: float, rng: RandomNumberGenerator,
 		magic: bool = false, accuracy: float = BASIC_ATTACK_ACCURACY, crit_bonus: float = 0.0,
-		defense_ignore: float = 0.0) -> Dictionary:
+		defense_ignore: float = 0.0, aoe: bool = false) -> Dictionary:
 	if rng.randf() > hit_chance(attacker, defender, accuracy):
 		return {"hit": false, "damage": 0, "crit": false}
 	var crit := rng.randf() < crit_chance(attacker, crit_bonus)
@@ -98,7 +116,7 @@ static func roll_damage(attacker: Combatant, defender: Combatant, power: float, 
 	if crit:
 		amount *= CRIT_MULTIPLIER
 	if defender.defending:
-		amount *= DEFEND_FACTOR
+		amount *= DEFEND_FACTOR_AOE if aoe else DEFEND_FACTOR
 	return {"hit": true, "damage": maxi(1, roundi(amount)), "crit": crit}
 
 
@@ -108,8 +126,20 @@ static func expected_damage(attacker: Combatant, defender: Combatant, power: flo
 	var atk := spell_power(attacker) if magic else float(attacker.attack)
 	var def := defender.defense * (1.0 - defense_ignore)
 	if magic:
-		def *= MAGIC_DEFENSE_FACTOR
-	return maxf(1.0, atk * power * DEFENSE_CONSTANT / (DEFENSE_CONSTANT + maxf(0.0, def)))
+		def *= MAGIC_DEFENSE_FACTOR if attacker.is_player else MONSTER_MAGIC_DEFENSE_FACTOR
+	return maxf(1.0, atk * power * DEFENSE_CONSTANT / (DEFENSE_CONSTANT + maxf(0.0, def)) * level_gap_factor(attacker, defender))
+
+
+## Damage factor from the level gap between hero and a phase 6 monster
+## (1.0 for the phase 1-5 monsters, which are balanced by hand).
+static func level_gap_factor(attacker: Combatant, defender: Combatant) -> float:
+	var monster := defender if attacker.is_player else attacker
+	if monster.source == null or not monster.source.get("use_curve"):
+		return 1.0
+	var gap := clampi(monster.level - (attacker.level if attacker.is_player else defender.level), -LEVEL_GAP_MAX, LEVEL_GAP_MAX)
+	if attacker.is_player:
+		return 1.0 - LEVEL_GAP_TAKEN * gap
+	return 1.0 + LEVEL_GAP_DEALT * gap
 
 
 ## Who acts first: the faster fighter; ties go to the player.
@@ -176,6 +206,10 @@ static func stun_chance_against(skill: Resource, target: Combatant) -> float:
 ## Stats of a monster type at a given level (linear growth from its base level).
 static func monster_stats_for_level(monster: Resource, level: int) -> Dictionary:
 	level = maxi(1, level)
+	if monster.get("use_curve"):
+		var cs := MonsterCurve.stats(level, monster.curve_mult)
+		return {"level": level, "max_health": cs["max_health"], "attack": cs["attack"],
+			"defense": cs["defense"], "speed": cs["speed"], "xp_reward": cs["xp"]}
 	var d := float(level - int(monster.base_level))
 	return {
 		"level": level,
@@ -187,9 +221,29 @@ static func monster_stats_for_level(monster: Resource, level: int) -> Dictionary
 	}
 
 
-static func monster_xp_reward(monster: Resource, level: int) -> int:
-	var d := float(level - int(monster.base_level))
-	return maxi(1, roundi(monster.xp_reward * (1.0 + XP_GROWTH_PER_LEVEL * d)))
+## XP for beating `monster` at `level`. With `player_level` the XP shrinks
+## for monsters far below the hero (see xp_penalty).
+static func monster_xp_reward(monster: Resource, level: int, player_level: int = 0) -> int:
+	var xp := 0.0
+	if monster.get("use_curve"):
+		xp = float(MonsterCurve.stats(level, monster.curve_mult)["xp"])
+	else:
+		var d := float(level - int(monster.base_level))
+		xp = monster.xp_reward * (1.0 + XP_GROWTH_PER_LEVEL * d)
+	return maxi(1, roundi(xp * xp_penalty(level, player_level)))
+
+
+## Share of the XP kept when the hero is far above the monster's level.
+static func xp_penalty(monster_level: int, player_level: int) -> float:
+	var below := player_level - monster_level
+	if player_level <= 0 or below < XP_PENALTY_FROM:
+		return 1.0
+	return maxf(XP_PENALTY_FLOOR, 1.0 - XP_PENALTY_PER_LEVEL * float(below - XP_PENALTY_FROM + 1))
+
+
+## Standard gold of a catalogue monster at `level` (before its gold_mult).
+static func standard_gold(level: int) -> float:
+	return MonsterCurve.gold(level)
 
 
 static func make_monster_combatant(monster: Resource, level: int) -> Combatant:
@@ -237,7 +291,8 @@ static func roll_rewards(monster: Resource, level: int, rng: RandomNumberGenerat
 	if rng.randf() < float(monster.potion_drop_chance):
 		potions = int(monster.potion_drop_count)
 	var loot := Loot.roll(monster, level, rng, character)
-	return {"xp": monster_xp_reward(monster, level), "potions": potions,
+	var player_level: int = character.level if character != null else 0
+	return {"xp": monster_xp_reward(monster, level, player_level), "potions": potions,
 		"gold": loot["gold"], "items": loot["items"]}
 
 

@@ -3,7 +3,8 @@ extends "res://scripts/characters/model_builder.gd"
 ## Faces local +Z. Call `build(model)` once, then `animate()` every frame.
 ## `attack_pose` (0..1) is driven by the battle scene for attack gestures.
 
-enum Model { GOBLIN, WOLF, TREANT }
+## Keep in step with monster_data.gd (creature_model.gd builds the rest).
+enum Model { GOBLIN, WOLF, TREANT, HUMANOID, SPIRIT, GOLEM, TROLL, SPIDER, DRAKE, MINE_LORD, FALLEN_GUARDIAN }
 
 var model_type: int = Model.GOBLIN
 ## 0 = rest, 1 = full attack gesture (set by tweens in the battle scene).
@@ -22,6 +23,13 @@ var _elbow_r: Node3D
 var _crown: Node3D
 var _phase := 0.0
 var _time := 0.0
+## Colours and extra parts of this monster (monster_data.gd `look`).
+var _look: Dictionary = {}
+
+
+## Colour from the look, or the default.
+func _c(key: String, default: String) -> Color:
+	return Color(str(_look.get(key, default)))
 
 
 func build(model: int) -> void:
@@ -61,11 +69,11 @@ func get_height() -> float:
 # -----------------------------------------------------------------------------
 
 func _build_goblin() -> void:
-	var skin := Color("78a83e")
-	var skin_dark := Color("557a2a")
-	var cloth := Color("6b4a2e")
-	var cloth_dark := Color("4a321e")
-	var eye := Color("ffd23c")
+	var skin := _c("skin", "78a83e")
+	var skin_dark := _c("skin_dark", skin.darkened(0.3).to_html(false))
+	var cloth := _c("cloth", "6b4a2e")
+	var cloth_dark := _c("cloth_dark", cloth.darkened(0.3).to_html(false))
+	var eye := _c("eye", "ffd23c")
 
 	var hip_y := 0.44
 	for sx: float in [-1.0, 1.0]:
@@ -107,9 +115,11 @@ func _build_goblin() -> void:
 	_box(_head, Vector3(0.14, 0.02, 0.02), Color("3a1e14"), Vector3(0, -0.02, 0.165))
 	for sx: float in [-1.0, 1.0]:
 		_prism(_head, Vector3(0.025, 0.04, 0.015), Color("f2ead2"), Vector3(sx * 0.045, -0.002, 0.172), Vector3(180, 0, 0))
-	# Scraggly hair tufts.
-	for k in 3:
-		_cyl(_head, 0.0, 0.025, 0.12, Color("2c2418"), Vector3((k - 1) * 0.05, 0.26, -0.04), Vector3(-20, 0, (k - 1) * 25.0), false, 5)
+	# Scraggly hair tufts (or headgear).
+	if not (_look.has("helmet") or _look.has("crown") or _look.has("hood")):
+		for k in 3:
+			_cyl(_head, 0.0, 0.025, 0.12, Color("2c2418"), Vector3((k - 1) * 0.05, 0.26, -0.04), Vector3(-20, 0, (k - 1) * 25.0), false, 5)
+	_goblin_extras(skin, cloth, eye)
 
 	# Long arms; rusty dagger in the right hand.
 	for side in 2:
@@ -122,6 +132,8 @@ func _build_goblin() -> void:
 		if side == 1:
 			_arm_r = shoulder
 			_elbow_r = elbow
+			if _goblin_weapon(elbow):
+				continue
 			var dagger := _pivot(Vector3(0, -0.23, 0.03), elbow, Vector3(75, 0, 0))
 			_cyl(dagger, 0.018, 0.018, 0.1, Color("3a2a1c"), Vector3(0, 0.0, 0), Vector3.ZERO, false, 6)
 			_box(dagger, Vector3(0.09, 0.02, 0.03), Color("6b5a44"), Vector3(0, -0.06, 0), Vector3.ZERO, true)
@@ -131,6 +143,65 @@ func _build_goblin() -> void:
 		else:
 			_arm_l = shoulder
 			_elbow_l = elbow
+			if _look.get("staff", false):
+				var staff := _pivot(Vector3(0, -0.23, 0.03), elbow, Vector3(80, 0, 0))
+				_cyl(staff, 0.02, 0.025, 0.95, Color("8a6a4a"), Vector3(0, -0.1, 0), Vector3.ZERO, false, 6)
+				_sph(staff, 0.06, Color("efe6d0"), Vector3(0, 0.4, 0), Vector3(1, 1.2, 1), false, 8)
+				_glow(staff, 0.045, eye, Vector3(0, 0.47, 0.03), Vector3.ONE, 2.2, 8, 4)
+
+
+## Extra goblin parts from the look: armour, helmet, crown, hood, mask, lamp.
+func _goblin_extras(skin: Color, cloth: Color, eye: Color) -> void:
+	var metal := Color("8a8f96")
+	if _look.get("armor", false):
+		_cyl(_body, 0.19, 0.17, 0.2, metal, Vector3(0, 0.2, 0.01), Vector3.ZERO, true, 10)
+		for sx: float in [-1.0, 1.0]:
+			_sph(_body, 0.09, metal.darkened(0.15), Vector3(sx * 0.18, 0.31, 0.02), Vector3(1.2, 0.7, 1.1), true, 8)
+		_box(_body, Vector3(0.05, 0.05, 0.02), Color("c9a24a"), Vector3(0, 0.22, 0.19), Vector3.ZERO, true)
+	if _look.get("helmet", false):
+		_sph(_head, 0.19, metal, Vector3(0, 0.17, -0.01), Vector3(1.05, 0.7, 1.05), true, 12)
+		_box(_head, Vector3(0.03, 0.1, 0.05), metal.darkened(0.2), Vector3(0, 0.1, 0.17), Vector3.ZERO, true)
+		if _look.get("lamp", false):
+			_cyl(_head, 0.04, 0.05, 0.05, Color("4a3a2a"), Vector3(0, 0.29, 0.1), Vector3(70, 0, 0), true, 8)
+			_glow(_head, 0.035, Color("ffd27a"), Vector3(0, 0.3, 0.14), Vector3.ONE, 3.0, 8, 4)
+	if _look.get("crown", false):
+		_cyl(_head, 0.15, 0.15, 0.06, Color("c9a24a"), Vector3(0, 0.25, -0.02), Vector3.ZERO, true, 10)
+		for k in 6:
+			var a := float(k) / 6.0 * TAU
+			_prism(_head, Vector3(0.04, 0.09, 0.02), Color("f2ead2"), Vector3(cos(a) * 0.15, 0.32, -0.02 + sin(a) * 0.15),
+				Vector3(0, -rad_to_deg(a) + 90.0, 0))
+	if _look.get("hood", false):
+		_sph(_head, 0.2, cloth, Vector3(0, 0.13, -0.03), Vector3(1.1, 1.0, 1.05), false, 12)
+		_cyl(_head, 0.0, 0.08, 0.16, cloth, Vector3(0, 0.3, -0.1), Vector3(-35, 0, 0), false, 6)
+	if _look.get("mask", false):
+		_box(_head, Vector3(0.2, 0.14, 0.03), Color("e8dcc0"), Vector3(0, 0.12, 0.17))
+		for sx: float in [-1.0, 1.0]:
+			_glow(_head, 0.025, eye, Vector3(sx * 0.05, 0.13, 0.19), Vector3.ONE, 2.4, 6, 3)
+		for k in 5:
+			_cyl(_head, 0.0, 0.025, 0.22, [Color("c04a3a"), Color("3a8ac0"), Color("e0b04a")][k % 3],
+				Vector3((k - 2) * 0.05, 0.3, -0.06), Vector3(-25, 0, (k - 2) * 18.0), false, 5)
+
+
+## The goblin's right-hand weapon from the look. Returns false for the dagger.
+func _goblin_weapon(elbow: Node3D) -> bool:
+	var kind := str(_look.get("weapon", "dagger"))
+	if kind == "dagger":
+		return false
+	var w := _pivot(Vector3(0, -0.23, 0.03), elbow, Vector3(75, 0, 0))
+	var wood := Color("5a3a24")
+	var steel := Color("9aa0a8")
+	match kind:
+		"axe":
+			_cyl(w, 0.025, 0.025, 0.7, wood, Vector3(0, -0.25, 0), Vector3.ZERO, false, 6)
+			_box(w, Vector3(0.28, 0.24, 0.04), steel, Vector3(0.11, -0.52, 0), Vector3(0, 90, 0), true)
+		"cleaver":
+			_cyl(w, 0.025, 0.025, 0.25, wood, Vector3(0, -0.05, 0), Vector3.ZERO, false, 6)
+			_box(w, Vector3(0.05, 0.62, 0.26), steel.darkened(0.15), Vector3(0, -0.48, 0.06), Vector3.ZERO, true)
+			_box(w, Vector3(0.06, 0.62, 0.04), Color("d8dde4"), Vector3(0, -0.48, 0.2), Vector3.ZERO, true)
+		"pick":
+			_cyl(w, 0.018, 0.02, 0.6, wood, Vector3(0, -0.2, 0), Vector3.ZERO, false, 6)
+			_cyl(w, 0.0, 0.03, 0.42, steel, Vector3(0, -0.5, 0), Vector3(0, 0, 90), true, 6)
+	return true
 
 
 # -----------------------------------------------------------------------------
@@ -138,10 +209,10 @@ func _build_goblin() -> void:
 # -----------------------------------------------------------------------------
 
 func _build_wolf() -> void:
-	var fur := Color("858891")
-	var fur_dark := Color("50535c")
-	var belly := Color("d3cdc2")
-	var eye := Color("ffb02e")
+	var fur := _c("fur", "858891")
+	var fur_dark := _c("fur_dark", "50535c")
+	var belly := _c("belly", "d3cdc2")
+	var eye := _c("eye", "ffb02e")
 
 	_body = _pivot(Vector3(0, 0.72, 0), self)
 	_sph(_body, 0.3, fur, Vector3(0, 0, -0.05), Vector3(0.85, 0.85, 1.75), false, 16)
@@ -184,6 +255,43 @@ func _build_wolf() -> void:
 	_sph(_tail, 0.08, fur, Vector3(0, 0.0, -0.1), Vector3(1, 1, 1.6), false, 10)
 	_sph(_tail, 0.09, fur, Vector3(0, -0.06, -0.26), Vector3(1, 1, 1.7), false, 10)
 	_sph(_tail, 0.07, belly, Vector3(0, -0.11, -0.42), Vector3(1, 1, 1.4), false, 10)
+	if _look.get("frost", false):
+		# Ice spikes along the back.
+		for k in 6:
+			_prism(_body, Vector3(0.07, 0.16 - abs(k - 2.5) * 0.02, 0.07), Color("cfeeff"), Vector3(0, 0.28, 0.35 - k * 0.14), Vector3(0, 45, 0))
+	if _look.get("scars", false):
+		for k in 3:
+			_box(_body, Vector3(0.02, 0.18, 0.02), Color("6a3a3a"), Vector3(0.24, 0.05, 0.1 - k * 0.07), Vector3(0, 0, 20))
+	if _look.get("shadow", false):
+		_smoke(Color(str(_look.get("eye", "c070ff"))).darkened(0.3), 0.6)
+
+
+## Drifting smoke or motes around a monster (shadow and spirit creatures).
+func _smoke(color: Color, height: float, amount: int = 16, radius: float = 0.5) -> void:
+	var motes := CPUParticles3D.new()
+	motes.amount = amount
+	motes.lifetime = 2.2
+	motes.position = Vector3(0, height, 0)
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	motes.emission_sphere_radius = radius
+	motes.gravity = Vector3(0, 0.3, 0)
+	motes.initial_velocity_min = 0.05
+	motes.initial_velocity_max = 0.15
+	motes.scale_amount_min = 0.6
+	motes.scale_amount_max = 1.4
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.06
+	mesh.height = 0.12
+	mesh.radial_segments = 6
+	mesh.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color, 0.55)
+	mesh.material = mat
+	motes.mesh = mesh
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(motes)
 
 
 # -----------------------------------------------------------------------------
