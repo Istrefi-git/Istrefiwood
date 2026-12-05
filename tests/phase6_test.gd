@@ -36,6 +36,7 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	_test_xp_curve()
 	_test_areas()
+	_test_wilds()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -116,3 +117,21 @@ func _test_areas() -> void:
 	gs.save_game()
 	gs.load_saved_game()
 	check(gs.get_flag("unlocked_frostheim"), "Område: opplåste steder lagres")
+
+
+func _test_wilds() -> void:
+	var expect := {"ravnedalen": Vector2i(10, 19), "skyggeskog": Vector2i(20, 30), "frostfjell": Vector2i(25, 40), "ruiner": Vector2i(30, 40)}
+	for id: String in expect:
+		var a := AreaRegistry.find(id)
+		var r := AreaRegistry.level_range(a)
+		var want: Vector2i = expect[id]
+		check(a != null and r.x >= want.x and r.y <= want.y and r.y - r.x >= 6,
+			"Villmark: %s har nivå %d-%d (ønsket %d-%d)" % [id, r.x, r.y, want.x, want.y])
+	check(str(AreaRegistry.find("ravnedalen").parent) == "", "Villmark: Ravnedalen nås fra Greenvale")
+	for id2: String in ["skyggeskog", "frostfjell", "ruiner"]:
+		check(str(AreaRegistry.find(id2).parent) == "frostheim", "Villmark: %s nås fra Frostheim" % id2)
+	var c := _new("kriger", 24)
+	check(gs.area_lock_reason("skyggeskog") == "" and gs.area_lock_reason("frostfjell") != "" and gs.area_lock_reason("ruiner") != "",
+		"Villmark: nivå 24 slipper inn i skogen, men ikke fjellet eller ruinene")
+	c = _new("kriger", 30)
+	check(gs.area_lock_reason("frostfjell") == "", "Villmark: nivå 30 slipper inn i fjellet")

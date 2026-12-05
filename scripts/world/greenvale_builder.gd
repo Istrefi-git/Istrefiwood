@@ -340,6 +340,34 @@ func _build_area_entrances() -> void:
 	_blockers.append([Vector2(4.0, -22.2), 1.2])
 
 
+	# Phase 6: the trail into Ravnedalen (north-east): a timber gate with a
+	# carved sign, torches and a worn path towards the village.
+	var rd: Resource = AreaRegistry.find("ravnedalen")
+	if rd != null:
+		var at: Vector2 = rd.entrance_position
+		var trail := Node3D.new()
+		trail.name = "RavnedalGate"
+		for sx: float in [-1.0, 1.0]:
+			PropFactory.add_cylinder(trail, 0.16, 0.2, 3.2, PropFactory.WOOD_DARK, Vector3(sx * 1.9, 1.6, 0), 7)
+			PropFactory.add_cylinder(trail, 0.0, 0.18, 0.4, PropFactory.WOOD_DARK, Vector3(sx * 1.9, 3.4, 0), 7)
+			PropFactory.add_box_collider(trail, Vector3(0.5, 3.0, 0.5), Vector3(sx * 1.9, 1.5, 0))
+			PropFactory.add_sphere(trail, 0.15, Color("ff9a3c"), Vector3(sx * 1.9, 2.8, 0.25), Vector3(1, 1.5, 1), 8, 2.0)
+		PropFactory.add_box(trail, Vector3(4.4, 0.3, 0.3), PropFactory.WOOD, Vector3(0, 3.0, 0))
+		var sign := Label3D.new()
+		sign.text = "RAVNEDALEN"
+		sign.font_size = 44
+		sign.pixel_size = 0.008
+		sign.outline_size = 8
+		sign.modulate = Color("3a2414")
+		sign.outline_modulate = Color("e9cf9a")
+		PropFactory.add_box(trail, Vector3(2.6, 0.6, 0.1), PropFactory.WOOD_LIGHT, Vector3(0, 2.45, 0.1))
+		sign.position = Vector3(0, 2.45, 0.17)
+		trail.add_child(sign)
+		# Facing the village centre.
+		_place(trail, at + (at.normalized() * 1.2), rad_to_deg(atan2(-at.x, -at.y)), 0.0)
+		_add_path(rd.return_position, rd.return_position.lerp(Vector2(4.5, -9.0), 0.55), 1.6)
+
+
 func _build_boundary() -> void:
 	# Invisible walls keep the player inside the village.
 	var e := PLAY_HALF_EXTENT
