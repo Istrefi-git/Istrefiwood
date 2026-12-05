@@ -284,6 +284,12 @@ const AREAS := {
 			{"id": "rd_sjaman_2", "monster": "goblinsjaman", "level": 18, "position": Vector2(4.5, -14.5)},
 			{"id": "rd_grimtann", "monster": "grimtann", "level": 19, "position": Vector2(0, -20)},
 		],
+		"chests": [
+			{"id": "rd_kiste_hus", "tier": "vanlig", "position": Vector2(-16.5, 9.5), "rot": 200.0},
+			{"id": "rd_kiste_taarn", "tier": "sjelden", "position": Vector2(17.5, 14.5), "rot": 160.0},
+			{"id": "rd_kiste_leir", "tier": "magisk", "position": Vector2(4.5, -21.0), "rot": 200.0},
+			{"id": "rd_kiste_hi", "tier": "skjult", "position": Vector2(-25.5, -21.0), "rot": 150.0},
+		],
 	},
 
 	# =====================================================================
@@ -333,6 +339,12 @@ const AREAS := {
 			{"id": "sk_jeger_1", "monster": "forbannet_jeger", "level": 27, "position": Vector2(-25, 8)},
 			{"id": "sk_jeger_2", "monster": "forbannet_jeger", "level": 28, "position": Vector2(20, -11)},
 			{"id": "sk_kriger_3", "monster": "skyggekriger", "level": 29, "position": Vector2(-21, -16)},
+		],
+		"chests": [
+			{"id": "sk_kiste_hus", "tier": "vanlig", "position": Vector2(-17.5, 16.5), "rot": 200.0},
+			{"id": "sk_kiste_ruin", "tier": "sjelden", "position": Vector2(19.5, -17.5), "rot": 220.0},
+			{"id": "sk_kiste_helligdom", "tier": "magisk", "position": Vector2(20.0, 20.5), "rot": 200.0},
+			{"id": "sk_kiste_lund", "tier": "skjult", "position": Vector2(-23.0, -18.0), "rot": 120.0},
 		],
 	},
 
@@ -384,6 +396,12 @@ const AREAS := {
 			{"id": "ff_troll_2", "monster": "frosttroll", "level": 36, "position": Vector2(8, -22)},
 			{"id": "ff_drake", "monster": "isdrageunge", "level": 38, "position": Vector2(23, -18)},
 		],
+		"chests": [
+			{"id": "ff_kiste_leir", "tier": "vanlig", "position": Vector2(-9.0, 22.0), "rot": 160.0},
+			{"id": "ff_kiste_sjo", "tier": "sjelden", "position": Vector2(19.5, 20.0), "rot": 200.0},
+			{"id": "ff_kiste_reir", "tier": "magisk", "position": Vector2(27.0, -21.5), "rot": 200.0},
+			{"id": "ff_kiste_hule", "tier": "skjult", "position": Vector2(-24.5, -21.5), "rot": 150.0},
+		],
 	},
 
 	# =====================================================================
@@ -432,6 +450,12 @@ const AREAS := {
 			{"id": "ru_and_2", "monster": "gravand", "level": 37, "position": Vector2(10, 18)},
 			{"id": "ru_eld_1", "monster": "eldgammel_vokter", "level": 38, "position": Vector2(-12, -22)},
 			{"id": "ru_eld_2", "monster": "eldgammel_vokter", "level": 40, "position": Vector2(12, -21)},
+		],
+		"chests": [
+			{"id": "ru_kiste_obelisk", "tier": "vanlig", "position": Vector2(12.5, -7.5), "rot": 200.0},
+			{"id": "ru_kiste_runer", "tier": "sjelden", "position": Vector2(22.5, -18.5), "rot": 200.0},
+			{"id": "ru_kiste_tempel", "tier": "magisk", "position": Vector2(-19.0, -20.0), "rot": 200.0},
+			{"id": "ru_kiste_murer", "tier": "skjult", "position": Vector2(22.0, 17.5), "rot": 270.0},
 		],
 	},
 	# =====================================================================

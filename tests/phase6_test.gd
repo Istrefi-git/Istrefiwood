@@ -55,6 +55,7 @@ func _run() -> void:
 	_test_effects_and_sets()
 	_test_shops()
 	_test_quests()
+	_test_chests()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -891,3 +892,95 @@ func _test_quests() -> void:
 	gs.turn_in_quest("gruvens_herre")
 	gs.turn_in_quest("gruvens_herre")
 	check(c.inventory.count_of("frostlysets_klinge") == 1, "Oppdrag: paladinen får Frostlysets klinge én gang")
+
+
+func _test_chests() -> void:
+	var ChestCatalog := load("res://scripts/data/chest_catalog.gd")
+	var tiers := {}
+	var bad := []
+	var count := 0
+	for area: Resource in AreaRegistry.get_all():
+		for chest: Dictionary in area.chests:
+			count += 1
+			var tier := str(chest.get("tier", ""))
+			tiers[tier] = true
+			if not ChestCatalog.TIERS.has(tier):
+				bad.append("%s: %s" % [chest["id"], tier])
+			if tier == "boss" and ChestCatalog.boss_monster(area, chest) == "":
+				bad.append("%s: ingen boss" % chest["id"])
+	check(bad.is_empty(), "Kister: alle kister har en gyldig type (%s)" % str(bad))
+	check(tiers.size() == 6, "Kister: alle seks typene finnes i verden (%s)" % str(tiers.keys()))
+	check(count >= 25, "Kister: %d kister i villmarken og dungeonene" % count)
+
+	# Opening a plain chest: gold and items, then never again (also after loading).
+	var c := _new("magiker", 26)
+	gs.current_area = "skyggeskog"
+	var gold0: int = c.gold
+	var report: Dictionary = gs.open_chest("skyggeskog", "sk_kiste_hus")
+	check(not report.is_empty() and c.gold > gold0, "Kister: en vanlig kiste gir gull (%s)" % str(report.get("gold", 0)))
+	check(gs.open_chest("skyggeskog", "sk_kiste_hus").is_empty(), "Kister: en åpnet kiste kan ikke åpnes igjen")
+	var gold1: int = c.gold
+	gs.load_saved_game()
+	c = gs.character
+	check(c.gold == gold1 and gs.open_chest("skyggeskog", "sk_kiste_hus").is_empty(),
+		"Kister: åpningen er lagret, innholdet kan ikke tas på nytt ved å laste spillet")
+
+	# The same chest gives the same contents to the same hero (no re-rolling).
+	var area: Resource = AreaRegistry.find("ruiner")
+	var chest: Dictionary = area.chests[2]
+	var a: Dictionary = ChestCatalog.roll(area, chest, c, 0)
+	var b: Dictionary = ChestCatalog.roll(area, chest, c, 0)
+	check(a == b, "Kister: innholdet er bestemt på forhånd (ingen ny trekning)")
+
+	# Contents fit the place: gear never far above the monsters there.
+	var too_high := []
+	for ar: Resource in AreaRegistry.get_all():
+		for ch: Dictionary in ar.chests:
+			var lvl: int = ChestCatalog.chest_level(ar)
+			for i in 6:
+				for pair: Array in ChestCatalog.roll(ar, ch, c, i)["items"]:
+					var it = ItemRegistry.find(str(pair[0]))
+					if it.is_equipment() and it.level_required > maxi(lvl + 3, 40 if ch.get("tier") == "boss" else 0):
+						too_high.append("%s: %s (%d)" % [ch["id"], it.id, it.level_required])
+	check(too_high.is_empty(), "Kister: utstyret passer områdets level (%s)" % str(too_high.slice(0, 4)))
+
+	# Boss chests: hidden before the boss falls, one opening per victory,
+	# each time a boss piece the hero does not have yet.
+	c = _new("kriger", 30)
+	gs.current_area = "gruvedypet"
+	var ga: Resource = AreaRegistry.find("gruvedypet")
+	var boss_chest: Dictionary = {}
+	for ch: Dictionary in ga.chests:
+		if ch.has("boss"):
+			boss_chest = ch
+	check(not ChestCatalog.is_available(ga, boss_chest, gs.flags) and gs.open_chest("gruvedypet", "gd_kiste_boss").is_empty(),
+		"Kister: bosskisten er stengt før Gruvens herre er beseiret")
+	gs._record_boss("gruvens_herre", "gd_boss")
+	var r1: Dictionary = gs.open_chest("gruvedypet", "gd_kiste_boss")
+	var got1 := []
+	for pair: Array in r1.get("items", []):
+		if str(pair[0]).begins_with("gruveherrens_"):
+			got1.append(pair[0])
+	check(got1.size() == 1, "Kister: bosskisten gir en del av Gruveherrens arv (%s)" % str(got1))
+	check(gs.open_chest("gruvedypet", "gd_kiste_boss").is_empty(), "Kister: bosskisten er tom til bossen er beseiret igjen")
+	gs.load_saved_game()
+	check(gs.open_chest("gruvedypet", "gd_kiste_boss").is_empty(), "Kister: bosskisten kan ikke åpnes igjen etter lasting")
+	gs._record_boss("gruvens_herre", "gd_boss")
+	var r2: Dictionary = gs.open_chest("gruvedypet", "gd_kiste_boss")
+	var got2 := []
+	for pair: Array in r2.get("items", []):
+		if str(pair[0]).begins_with("gruveherrens_"):
+			got2.append(pair[0])
+	check(got2.size() == 1 and got2 != got1, "Kister: ny seier gir en ny del (%s, så %s)" % [str(got1), str(got2)])
+
+	# The temple boss chest gives the hero's own set.
+	c = _new("jeger", 40)
+	gs.current_area = "helligdom"
+	gs._record_boss("den_falne_vokteren", "hd_boss")
+	var r3: Dictionary = gs.open_chest("helligdom", "hd_kiste_boss")
+	var set_piece := false
+	for pair: Array in r3.get("items", []):
+		var it = ItemRegistry.find(str(pair[0]))
+		if it.set_id == "isjeger":
+			set_piece = true
+	check(set_piece, "Kister: Den falne vokterens kiste gir en del av jegerens sett")

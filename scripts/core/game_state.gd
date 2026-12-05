@@ -315,6 +315,44 @@ func pick_up_item(item_id: String, count: int, pickup_id: String) -> bool:
 	return true
 
 
+## Opens a chest of a place (chest_catalog.gd). Gives gold and items (what
+## does not fit waits in pending_rewards, so nothing is lost), marks the
+## chest opened and saves in the same step: the contents can never be taken
+## twice. Returns {"gold", "items", "added", "pending"} or {} if it is shut.
+func open_chest(area_id: String, chest_id: String) -> Dictionary:
+	var ChestCatalog := preload("res://scripts/data/chest_catalog.gd")
+	var area := AreaRegistry.find(area_id)
+	if character == null or area == null:
+		return {}
+	var chest: Dictionary = {}
+	for c: Dictionary in area.chests:
+		if str(c.get("id", "")) == chest_id:
+			chest = c
+	if chest.is_empty() or not ChestCatalog.is_available(area, chest, flags):
+		return {}
+	var flag := ChestCatalog.flag_of(chest_id)
+	var is_boss := chest.has("boss")
+	var opened: Variant = flags.get(flag)
+	var times := 0 if opened == null else (1 if typeof(opened) == TYPE_BOOL else int(opened))
+	var loot: Dictionary = ChestCatalog.roll(area, chest, character, times)
+	flags[flag] = times + 1 if is_boss else true
+	character.add_gold(int(loot["gold"]))
+	var got: Dictionary = character.receive_items(loot["items"])
+	save_game()
+	var tier_name := str(ChestCatalog.info(str(chest.get("tier", ""))).get("name", "Kiste"))
+	# Short lines (they must fit a phone screen): the gold, then each item.
+	Events.notification_requested.emit("%s åpnet: %d gull" % [tier_name, int(loot["gold"])])
+	for pair: Array in loot["items"]:
+		var item: RefCounted = ItemRegistry.find(str(pair[0]))
+		Events.notification_requested.emit("Funnet: " + item.display_name + (" x%d" % int(pair[1]) if int(pair[1]) > 1 else ""))
+	if not got["pending"].is_empty():
+		Events.notification_requested.emit("Inventaret er fullt! Resten venter på deg.")
+	inventory_changed.emit()
+	stats_changed.emit()
+	quests_changed.emit()
+	return {"gold": int(loot["gold"]), "items": loot["items"], "added": got["added"], "pending": got["pending"]}
+
+
 ## Moves rewards that waited for room into the bag. Returns what was collected.
 func collect_pending_rewards() -> Array:
 	var got: Array = character.collect_pending_rewards()
