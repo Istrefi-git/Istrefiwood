@@ -28,7 +28,8 @@ separate battle screen.
 | Next line of dialogue | Click anywhere, or E / Space / Enter | Tap anywhere |
 | Zoom | Mouse wheel | Pinch with two fingers |
 | Menu (save / main menu) | **Meny** button or **Esc** | **Meny** button |
-| Start a battle | Walk into a monster, or **E** / **KJEMP** near it | Tap the monster, or **KJEMP** |
+| Enter / leave a house or dungeon | Walk into the gold circle, or **E** / **GÅ INN** / **GÅ UT** | Tap the gold circle, or the button |
+| Start a battle | Walk into a red circle, or **E** / **KJEMP** near it | Tap the red circle, or **KJEMP** |
 | Battle actions | Buttons, or keys **1**–**5** | Tap the buttons |
 
 ## Phones and tablets
@@ -111,9 +112,18 @@ headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it
   swings wildly, the Wolf bites, claws twice and sometimes bites hard, and Skogvokter
   hits with branches, drains with roots, and **announces** its *Skogens vrede* one turn
   early, so you can defend against it. Below 40 % health monsters favour their strongest moves.
-- **Monster levels** are fixed per spawn point (`data/areas/greenvale_monsters.tres`):
-  goblins (level 1–3) west and south, wolves (level 3 and 5) east, Skogvokter (level 10)
-  by the forest road in the north. The level colour compares it with yours: green = lower,
+- **Where the monsters are:** Greenvale itself is peaceful. Glowing **gold rune circles**
+  at the edge of the village lead into three places (`data/areas/*.tres`), each showing its
+  name and monster levels:
+  - *Det forlatte huset* (west road): goblins, level 1–2.
+  - *Ulvehiet* (east road, a cave): wolves and a goblin, level 3–5.
+  - *Skogvokterens lund* (north forest road): wolves level 4–5 and the boss Skogvokter (10).
+
+  Inside, every monster waits in a **red battle circle**; step in (or tap it / press E) to
+  fight. The battle backdrop matches the place (house, cave or forest). After a battle you
+  are back inside, next to the circle; a beaten circle turns grey ("Beseiret") until the
+  monster returns. A gold circle inside leads back to Greenvale. The game saves which
+  place you are in. The level colour compares a monster with you: green = lower,
   yellow = same or +1, orange = +2–3, red = +4 or more.
 - **Damage** (all numbers in `scripts/battle/combat_rules.gd`):
   attack × power × 30 / (30 + defense), ±10 % variance, crits (×1.6), small evade
@@ -167,9 +177,14 @@ scripts/
   battle/battle_ui.gd, battle/battle_vfx.gd, battle/battle_arena.gd  UI, effects, backdrop
   characters/model_builder.gd  Shared helpers + mesh merging for procedural models
   monsters/monster_model.gd    Goblin, Wolf and Skogvokter models + animation
-  monsters/world_monster.gd    Monster in Greenvale: labels, health bar, wander, chase
-  world/monster_spawner.gd     Spawns monsters from the area's spawn table
-  data/skill_data.gd, data/monster_data.gd, data/monster_action.gd, data/spawn_table.gd
+  area_scene.gd                Scene script for the inside of a house or dungeon
+  world/area_builder.gd        Builds house / cave / grove interiors + nav bake
+  world/rune_circle.gd         Glowing rune circle visual (gold or red)
+  world/circle_node.gd         Base for circles: step in, tap or press E
+  world/area_entrance.gd       Gold circle: enter a place / back to Greenvale
+  world/encounter_circle.gd    Red circle with a waiting monster: starts a battle
+  data/area_data.gd, data/area_registry.gd  Place resource (entrance, size, encounters)
+  data/skill_data.gd, data/monster_data.gd, data/monster_action.gd
   world/greenvale_builder.gd  Village layout data + building + nav bake
   world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging
   world/heartstone.gd    Animated magic crystal shrine
@@ -177,7 +192,7 @@ scripts/
 data/classes/            kriger.tres, magiker.tres, jeger.tres, paladin.tres
 data/skills/             One skill per class
 data/monsters/           goblin.tres, ulv.tres, skogvokter.tres
-data/areas/              Monster spawn points per area
+data/areas/              forlatt_hus.tres, ulvehiet.tres, skogvokterens_lund.tres
 tests/                   Headless rules test
 assets/shaders/          Grass ground and water shaders
 ```
@@ -191,4 +206,4 @@ assets/shaders/          Grass ground and water shaders
 - Touches arrive as mouse events (`emulate_mouse_from_touch`), so the same input code
   serves PC and mobile.
 - Layout (houses, lamps, etc.) is data in `greenvale_builder.gd`, so it is easy to tweak.
-- Physics layers: 1 = world, 2 = player, 3 = NPCs and monsters.
+- Physics layers: 1 = world, 2 = player, 3 = NPCs and circles (tap targets).

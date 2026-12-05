@@ -176,6 +176,7 @@ func _pick_interactable(screen_pos: Vector2) -> Node3D:
 		return null
 	var origin := camera.project_ray_origin(screen_pos)
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + camera.project_ray_normal(screen_pos) * 200.0, NPC_LAYER_MASK)
+	query.collide_with_areas = true  # rune circles are walkable areas
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return null

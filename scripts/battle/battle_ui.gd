@@ -433,7 +433,12 @@ func _continue_button(box: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 6)
 	box.add_child(spacer)
-	var button := UIStyle.make_button("Tilbake til Greenvale", true, 22, Vector2(320, 58))
+	# Back to where the fight started (after a defeat that is always Greenvale).
+	var place := "Greenvale"
+	var area: Resource = preload("res://scripts/data/area_registry.gd").find(GameState.current_area)
+	if area != null:
+		place = str(area.display_name).to_lower() if str(area.display_name).begins_with("Det ") else str(area.display_name)
+	var button := UIStyle.make_button("Tilbake til %s" % place, true, 22, Vector2(340, 58))
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(func() -> void:
 		button.disabled = true

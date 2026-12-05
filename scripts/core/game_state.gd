@@ -10,6 +10,8 @@ const SaveSystem := preload("res://scripts/core/save_system.gd")
 const AUTOSAVE_INTERVAL := 20.0
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const WORLD_SCENE := "res://scenes/main.tscn"
+const AREA_SCENE := "res://scenes/area.tscn"
+const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 ## Health and mana slowly return while exploring (share of max per second).
 const REGEN_PER_SECOND := 0.01
 ## Monsters leave the player alone this long after a battle (milliseconds).
@@ -25,6 +27,10 @@ var character: RefCounted = null
 var flags: Dictionary = {}
 ## Where the player should appear when Greenvale loads (null = default spawn).
 var spawn_position: Variant = null
+## The house or dungeon the player is in ("" = Greenvale).
+var current_area := ""
+## Location whose name banner the HUD showed last ("-" = none yet).
+var last_banner_location := "-"
 ## Registered by the player so its position can be saved.
 var player_node: Node3D = null
 ## True while a dialogue window is open. Movement is locked during dialogue.
@@ -96,12 +102,14 @@ func get_class_data() -> Resource:
 ## Creates a new level 1 character and saves it, replacing the previous save
 ## (which is kept as a backup copy).
 func start_new_character(character_name: String, class_id: String) -> void:
+	last_banner_location = "-"
 	var cls := ClassRegistry.find_or_default(class_id)
 	var data := CharacterData.new()
 	data.setup_new(character_name, cls)
 	character = data
 	flags = {}
 	spawn_position = null
+	current_area = ""
 	in_dialogue = false
 	SaveSystem.backup_current_save()
 	save_game()
@@ -111,6 +119,7 @@ func start_new_character(character_name: String, class_id: String) -> void:
 
 ## Loads the saved character. Returns false if there is no valid save.
 func load_saved_game() -> bool:
+	last_banner_location = "-"
 	var data := SaveSystem.load_game()
 	if data.is_empty():
 		return false
@@ -122,6 +131,10 @@ func load_saved_game() -> bool:
 	var pos: Variant = data.get("position")
 	if typeof(pos) == TYPE_ARRAY and pos.size() == 3:
 		spawn_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	current_area = str(data.get("area", ""))
+	if current_area != "" and AreaRegistry.find(current_area) == null:
+		current_area = ""
+		spawn_position = null
 	in_dialogue = false
 	character_changed.emit()
 	stats_changed.emit()
@@ -149,6 +162,7 @@ func save_game() -> bool:
 	var data := {
 		"character": character.to_dict(),
 		"flags": flags,
+		"area": current_area,
 	}
 	if is_instance_valid(player_node) and player_node.is_inside_tree():
 		var p := player_node.global_position
@@ -182,13 +196,14 @@ func add_xp(amount: int) -> void:
 
 ## Leaves the world for the battle scene. `return_position` is where the
 ## player reappears afterwards (unless defeated).
-func start_battle(monster_id: String, level: int, spawn_id: String, return_position: Vector3) -> void:
+func start_battle(monster_id: String, level: int, spawn_id: String, return_position: Vector3,
+		arena: String = "forest") -> void:
 	if in_battle or character == null:
 		return
 	in_battle = true
 	in_dialogue = false
 	pending_battle = {"monster_id": monster_id, "level": level, "spawn_id": spawn_id,
-		"return_position": return_position}
+		"return_position": return_position, "arena": arena}
 	spawn_position = return_position
 	save_game()
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.45)
@@ -218,6 +233,7 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 			c.set_health(maxi(1, roundi(c.max_health * 0.5)))
 			c.set_mana(maxi(c.mana, roundi(c.max_mana * 0.5)))
 			spawn_position = null
+			current_area = ""
 	report["new_stats"] = _stat_snapshot()
 	monster_grace_until = Time.get_ticks_msec() + BATTLE_GRACE_MSEC
 	save_game()
@@ -234,6 +250,47 @@ func return_to_world() -> void:
 	in_battle = false
 	pending_battle = {}
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.35)
+	get_tree().change_scene_to_file(location_scene())
+
+
+## The scene for where the player is: Greenvale or the current place.
+func location_scene() -> String:
+	return AREA_SCENE if current_area != "" else WORLD_SCENE
+
+
+## Goes through an entrance circle into a house or dungeon.
+var _changing_location := false
+
+func enter_area(area_id: String) -> void:
+	if _changing_location or AreaRegistry.find(area_id) == null:
+		return
+	_changing_location = true
+	current_area = area_id
+	spawn_position = null  # the place puts the player at its entrance
+	player_node = null  # do not save the Greenvale position with the new place
+	save_game()
+	await _fade_out(Color(0.02, 0.02, 0.03), 0.4)
+	returning_from_battle = true  # fade in on arrival
+	_changing_location = false
+	get_tree().change_scene_to_file(AREA_SCENE)
+
+
+## Leaves the current place through its exit circle, back to Greenvale.
+func leave_area() -> void:
+	if _changing_location:
+		return
+	var area := AreaRegistry.find(current_area)
+	_changing_location = true
+	current_area = ""
+	spawn_position = null
+	if area:
+		var p: Vector2 = area.return_position
+		spawn_position = Vector3(p.x, 0, p.y)
+	player_node = null
+	save_game()
+	await _fade_out(Color(0.02, 0.02, 0.03), 0.4)
+	returning_from_battle = true
+	_changing_location = false
 	get_tree().change_scene_to_file(WORLD_SCENE)
 
 

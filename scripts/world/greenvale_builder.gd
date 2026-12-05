@@ -8,6 +8,7 @@ extends Node3D
 
 const PropFactory := preload("res://scripts/world/prop_factory.gd")
 const Heartstone := preload("res://scripts/world/heartstone.gd")
+const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const GrassShader := preload("res://assets/shaders/grass_ground.gdshader")
 const WaterShader := preload("res://assets/shaders/water.gdshader")
 
@@ -48,11 +49,12 @@ func _ready() -> void:
 	_water_material = ShaderMaterial.new()
 	_water_material.shader = WaterShader
 
-	_reserve_monster_spots()
+	_reserve_entrance_spots()
 	_build_ground()
 	_build_paths_and_plaza()
 	_build_houses()
 	_build_landmarks()
+	_build_area_entrances()
 	_build_decorations()
 	_build_trees()
 	_build_boundary()
@@ -63,13 +65,11 @@ func _ready() -> void:
 	_bake_navigation()
 
 
-## Keeps trees and rocks away from where monsters roam.
-func _reserve_monster_spots() -> void:
-	var table: Resource = load("res://data/areas/greenvale_monsters.tres")
-	if table == null:
-		return
-	for entry: Dictionary in table.spawns:
-		_blockers.append([entry["position"], 2.8])
+## Keeps trees and rocks away from the entrance circles of houses and dungeons.
+func _reserve_entrance_spots() -> void:
+	for area: Resource in AreaRegistry.get_all():
+		_blockers.append([area.entrance_position, 3.2])
+		_blockers.append([area.return_position, 1.5])
 
 
 ## World position of the player's spawn point.
@@ -110,7 +110,7 @@ func _add_path(from: Vector2, to: Vector2, width: float) -> void:
 
 func _build_paths_and_plaza() -> void:
 	_add_path(Vector2(0, -26), Vector2(0, 26), 2.6)
-	_add_path(Vector2(-21, 0), Vector2(21, 0), 2.4)
+	_add_path(Vector2(-18.2, 0), Vector2(19.0, 0), 2.4)
 	for house: Dictionary in HOUSES:
 		var pos: Vector2 = house["pos"]
 		var size: Vector3 = house["size"]
@@ -194,7 +194,7 @@ func _build_decorations() -> void:
 		_place(PropFactory.create_flower_planter(_rng), Vector2(cos(a), sin(a)) * 4.4, 0.0, 0.0)
 	_place(PropFactory.create_bench(), Vector2(5.2, 5.0), -135.0, 1.0)
 	_place(PropFactory.create_bench(), Vector2(-4.0, -6.9), 0.0, 1.0)
-	_place(PropFactory.create_signpost("Everfall-skogen"), Vector2(-2.2, -19.0), 0.0, 0.6)
+	_place(PropFactory.create_signpost("Everfall-skogen"), Vector2(-2.4, -15.8), 0.0, 0.6)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(12.2, -6.0), 15.0, 1.2)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(-12.4, -5.6), -10.0, 1.2)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(11.8, 6.4), 190.0, 1.2)
@@ -260,6 +260,64 @@ func _build_trees() -> void:
 		var tree := PropFactory.create_pine_tree(_rng)
 		tree.scale = Vector3.ONE * _rng.randf_range(1.1, 1.6)
 		_place(tree, p, _rng.randf() * 360.0)
+
+
+## Landmarks behind the entrance circles: the abandoned house (west), the
+## wolves' cave (east) and the gate into the guardian's grove (north).
+func _build_area_entrances() -> void:
+	# Abandoned house: grey and worn, door facing the village (+X).
+	var house := PropFactory.create_house(5.0, 4.2, 2.7, Color("a99f8b"), Color("5b4a3d"), {"shutter": Color("3b2f26"), "trim": Color("33261c")})
+	_place(house, Vector2(-20.4, 0), 90.0, 3.4)
+	_place(PropFactory.create_fence(Vector3(0, 0, 0), Vector3(0, 0, 2.2)), Vector2(-17.4, 2.6), 0.0)
+	_place(PropFactory.create_storage_pile(_rng), Vector2(-18.0, -3.2), 30.0, 0.9)
+	for k in 6:
+		var p := Vector2(-17.6 + _rng.randf_range(-0.6, 0.6), _rng.randf_range(-2.8, 2.8))
+		if absf(p.y) > 1.3:
+			PropFactory.add_box(_nav_region, Vector3(0.7, 0.05, 0.12), Color("5c3d26"), Vector3(p.x, 0.04, p.y), Vector3(0, _rng.randf() * 180.0, 0))
+
+	# Cave mouth: boulders piled into a dark arch facing west.
+	var cave := Node3D.new()
+	cave.name = "CaveMouth"
+	PropFactory.add_sphere(cave, 1.0, Color("0b0907"), Vector3(-0.2, 0.9, 0), Vector3(0.6, 1.5, 1.6), 12)
+	var rock_spots := [
+		[Vector3(0.6, 0.0, -2.0), 2.4], [Vector3(0.6, 0.0, 2.0), 2.4], [Vector3(0.9, 1.6, -1.2), 1.9],
+		[Vector3(0.9, 1.6, 1.2), 1.9], [Vector3(0.8, 2.4, 0.0), 2.2], [Vector3(1.6, 0.0, 0.0), 3.0],
+		[Vector3(0.2, 0.0, -3.4), 1.6], [Vector3(0.2, 0.0, 3.4), 1.6], [Vector3(1.8, 1.2, -2.6), 2.2], [Vector3(1.8, 1.2, 2.6), 2.2],
+	]
+	for spot: Array in rock_spots:
+		var rock := PropFactory.create_rock(_rng, spot[1], false)
+		rock.position = spot[0]
+		rock.rotation_degrees.y = _rng.randf() * 360.0
+		cave.add_child(rock)
+	for k in 2:  # torches and skulls flanking the mouth
+		var z := -2.3 if k == 0 else 2.3
+		PropFactory.add_cylinder(cave, 0.06, 0.08, 1.5, Color("4a2f1f"), Vector3(-1.2, 0.75, z), 6)
+		PropFactory.add_sphere(cave, 0.16, Color("ff9a3c"), Vector3(-1.2, 1.6, z), Vector3(1, 1.5, 1), 8, 2.0)
+		PropFactory.add_sphere(cave, 0.16, Color("e8e0cc"), Vector3(-1.0, 0.12, z * 0.75), Vector3(1, 0.85, 1), 8)
+	PropFactory.add_box_collider(cave, Vector3(3.0, 4, 8.0), Vector3(1.3, 2, 0))
+	_place(cave, Vector2(21.3, 0), 0.0, 4.0)
+
+	# Grove gate: two weathered stone pillars with a rune lintel between old pines.
+	var gate := Node3D.new()
+	gate.name = "GroveGate"
+	for sx: float in [-1.0, 1.0]:
+		PropFactory.add_box(gate, Vector3(0.9, 0.4, 0.9), PropFactory.STONE_DARK, Vector3(sx * 2.0, 0.2, 0))
+		PropFactory.add_box(gate, Vector3(0.65, 3.4, 0.65), Color("8f9a8c"), Vector3(sx * 2.0, 1.9, 0), Vector3(0, 0, sx * 2.0))
+		PropFactory.add_box(gate, Vector3(0.7, 0.3, 0.7), Color("4f7a3e"), Vector3(sx * 2.0, 2.6, 0))
+		PropFactory.add_box(gate, Vector3(0.08, 0.9, 0.02), Color("7dffb0"), Vector3(sx * 2.0, 1.7, 0.34), Vector3.ZERO, 1.4)
+		PropFactory.add_box_collider(gate, Vector3(0.9, 3.6, 0.9), Vector3(sx * 2.0, 1.8, 0))
+		var tree := PropFactory.create_pine_tree(_rng)
+		tree.scale = Vector3.ONE * 1.9
+		tree.position = Vector3(sx * 4.0, 0, -0.6)
+		gate.add_child(tree)
+	PropFactory.add_box(gate, Vector3(5.0, 0.5, 0.75), Color("7e887b"), Vector3(0, 3.75, 0), Vector3(0, 0, 2.5))
+	for k in 5:
+		PropFactory.add_box(gate, Vector3(0.22, 0.22, 0.02), Color("7dffb0"), Vector3(-1.2 + k * 0.6, 3.75, 0.39), Vector3(0, 0, 45), 1.4)
+	_place(gate, Vector2(0, -21.6), 0.0, 0.0)
+	_blockers.append([Vector2(-2.0, -21.6), 1.0])
+	_blockers.append([Vector2(2.0, -21.6), 1.0])
+	_blockers.append([Vector2(-4.0, -22.2), 1.2])
+	_blockers.append([Vector2(4.0, -22.2), 1.2])
 
 
 func _build_boundary() -> void:

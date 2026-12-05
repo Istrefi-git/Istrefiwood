@@ -34,9 +34,5 @@ enum Model { GOBLIN, WOLF, TREANT }
 @export var actions: Array[Resource] = []
 
 @export_group("I verden")
-## Seconds before a defeated monster reappears in the world.
+## Seconds before a beaten battle circle gets its monster back.
 @export var respawn_seconds := 60.0
-## Distance at which the monster notices and charges the player (0 = never).
-@export var aggro_radius := 3.0
-@export var wander_radius := 3.0
-@export var move_speed := 2.0

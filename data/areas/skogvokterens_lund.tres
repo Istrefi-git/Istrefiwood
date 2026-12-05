@@ -1,0 +1,33 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/area_data.gd" id="1_area"]
+
+[resource]
+script = ExtResource("1_area")
+id = "skogvokterens_lund"
+display_name = "Skogvokterens lund"
+subtitle = "~ der den eldgamle vokteren våker over skogen ~"
+kind = 2
+entrance_position = Vector2(0, -19.2)
+return_position = Vector2(0, -17)
+size = Vector2(24, 22)
+camera_distance = 22.0
+exit_position = Vector2(8, 8)
+start_position = Vector2(6.8, 6.5)
+arena = "forest"
+encounters = [{
+"id": "lund_ulv_1",
+"level": 4,
+"monster": "ulv",
+"position": Vector2(-4, 5)
+}, {
+"id": "lund_ulv_2",
+"level": 5,
+"monster": "ulv",
+"position": Vector2(6, -1.5)
+}, {
+"id": "lund_skogvokter",
+"level": 10,
+"monster": "skogvokter",
+"position": Vector2(-3.5, -5.5)
+}]

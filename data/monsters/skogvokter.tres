@@ -60,7 +60,4 @@ speed_per_level = 0.2
 potion_drop_chance = 1.0
 potion_drop_count = 2
 respawn_seconds = 240.0
-aggro_radius = 0.0
-wander_radius = 0.6
-move_speed = 0.8
 actions = Array[Resource]([SubResource("a0"), SubResource("a1"), SubResource("a2")])

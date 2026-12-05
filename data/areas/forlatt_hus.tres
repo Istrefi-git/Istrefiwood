@@ -1,0 +1,28 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/area_data.gd" id="1_area"]
+
+[resource]
+script = ExtResource("1_area")
+id = "forlatt_hus"
+display_name = "Det forlatte huset"
+subtitle = "~ goblinene har tatt over det gamle huset ~"
+kind = 0
+entrance_position = Vector2(-16.4, 0)
+return_position = Vector2(-14.6, 0)
+size = Vector2(14, 12)
+camera_distance = 17.0
+exit_position = Vector2(3.5, 4)
+start_position = Vector2(3.5, 2.4)
+arena = "house"
+encounters = [{
+"id": "hus_goblin_1",
+"level": 1,
+"monster": "goblin",
+"position": Vector2(-3.5, 1.5)
+}, {
+"id": "hus_goblin_2",
+"level": 2,
+"monster": "goblin",
+"position": Vector2(1.5, -3)
+}]

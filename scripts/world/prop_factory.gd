@@ -81,10 +81,10 @@ static func add_sphere(parent: Node3D, radius: float, color: Color, pos: Vector3
 
 
 static func add_prism(parent: Node3D, size: Vector3, color: Color, pos: Vector3,
-		rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+		rot_deg: Vector3 = Vector3.ZERO, emission: float = 0.0) -> MeshInstance3D:
 	var mesh := PrismMesh.new()
 	mesh.size = size
-	return add_mesh(parent, mesh, color, pos, rot_deg)
+	return add_mesh(parent, mesh, color, pos, rot_deg, Vector3.ONE, emission)
 
 
 static func add_box_collider(parent: Node3D, size: Vector3, center: Vector3, rot_y_deg: float = 0.0) -> StaticBody3D:

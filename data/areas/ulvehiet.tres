@@ -1,0 +1,33 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/area_data.gd" id="1_area"]
+
+[resource]
+script = ExtResource("1_area")
+id = "ulvehiet"
+display_name = "Ulvehiet"
+subtitle = "~ en mørk hule der ulvene holder til ~"
+kind = 1
+entrance_position = Vector2(17.4, 0)
+return_position = Vector2(15.4, 0)
+size = Vector2(22, 18)
+camera_distance = 20.0
+exit_position = Vector2(7.5, 5.5)
+start_position = Vector2(6, 4.2)
+arena = "cave"
+encounters = [{
+"id": "hule_ulv_1",
+"level": 3,
+"monster": "ulv",
+"position": Vector2(-3, 3.5)
+}, {
+"id": "hule_goblin",
+"level": 3,
+"monster": "goblin",
+"position": Vector2(4, -3.5)
+}, {
+"id": "hule_ulv_2",
+"level": 5,
+"monster": "ulv",
+"position": Vector2(-6.5, -4)
+}]

@@ -2,7 +2,8 @@ extends Node3D
 ## Entry scene: sets up lighting and connects the player, camera and world.
 
 const EnvironmentBuilder := preload("res://scripts/world/environment_builder.gd")
-const MonsterSpawner := preload("res://scripts/world/monster_spawner.gd")
+const AreaRegistry := preload("res://scripts/data/area_registry.gd")
+const AreaEntrance := preload("res://scripts/world/area_entrance.gd")
 
 @onready var _world: Node3D = $Greenvale
 @onready var _player: CharacterBody3D = $Player
@@ -23,10 +24,16 @@ func _ready() -> void:
 	_camera.target = _player
 	_camera.call("snap_to_target")
 
-	var spawner := Node3D.new()
-	spawner.name = "Monsters"
-	spawner.set_script(MonsterSpawner)
-	add_child(spawner)
+	# Monsters live inside houses and dungeons; Greenvale only has the
+	# glowing entrance circles that lead to them.
+	for area: Resource in AreaRegistry.get_all():
+		var entrance := Node3D.new()
+		entrance.set_script(AreaEntrance)
+		entrance.name = "Entrance_" + str(area.id)
+		entrance.call("setup", area, false)
+		var p: Vector2 = area.entrance_position
+		entrance.position = Vector3(p.x, 0, p.y)
+		add_child(entrance)
 
 	if GameState.returning_from_battle:
 		GameState.returning_from_battle = false

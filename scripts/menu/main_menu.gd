@@ -121,7 +121,8 @@ func _on_continue() -> void:
 		_summary = {}
 		get_tree().reload_current_scene()
 		return
-	_go_to(GAME_SCENE, "Laster Greenvale ...")
+	var area: Resource = preload("res://scripts/data/area_registry.gd").find(GameState.current_area)
+	_go_to(GameState.location_scene(), "Laster %s ..." % (str(area.display_name) if area else "Greenvale"))
 
 
 func _on_new_game() -> void:

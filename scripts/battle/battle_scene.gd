@@ -97,7 +97,7 @@ func _ready() -> void:
 	arena.name = "Arena"
 	arena.set_script(BattleArena)
 	add_child(arena)
-	arena.call("build", monster.is_boss)
+	arena.call("build", monster.is_boss, str(GameState.pending_battle.get("arena", "forest")))
 
 	_build_fighters()
 	_build_camera()

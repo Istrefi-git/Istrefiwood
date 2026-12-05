@@ -43,6 +43,14 @@ func _ready() -> void:
 	snap_to_target()
 
 
+## Sets the starting zoom (used by smaller indoor places).
+func set_base_distance(base: float) -> void:
+	min_distance = minf(min_distance, base * 0.65)
+	distance = base * (phone_distance / 25.0) if ScreenScale.phone else base
+	_target_distance = distance
+	snap_to_target()
+
+
 func _fit_screen() -> void:
 	ScreenScale.fit_camera(self, LANDSCAPE_FOV, PORTRAIT_FOV)
 

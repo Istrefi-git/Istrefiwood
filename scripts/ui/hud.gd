@@ -336,6 +336,17 @@ func _build_controls_hint(root: Control) -> void:
 
 
 func _build_location_banner(root: Control) -> void:
+	var location: String = GameState.current_area
+	# Coming back from a battle to the same place does not show it again.
+	if location == GameState.last_banner_location:
+		return
+	GameState.last_banner_location = location
+	var name_text := "GREENVALE"
+	var subtitle_text := "~ en fredelig landsby under Hjertesteinen ~"
+	var area: Resource = preload("res://scripts/data/area_registry.gd").find(location)
+	if area != null:
+		name_text = str(area.display_name).to_upper()
+		subtitle_text = str(area.subtitle)
 	_banner = VBoxContainer.new()
 	_banner.anchor_left = 0.5
 	_banner.anchor_right = 0.5
@@ -345,10 +356,10 @@ func _build_location_banner(root: Control) -> void:
 	_banner.offset_bottom = 140
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_banner)
-	var title := UIStyle.make_label("GREENVALE", 46, UIStyle.PARCHMENT, 8)
+	var title := UIStyle.make_label(name_text, 46, UIStyle.PARCHMENT, 8)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(title)
-	var subtitle := UIStyle.make_label("~ en fredelig landsby under Hjertesteinen ~", 18, UIStyle.GOLD, 5)
+	var subtitle := UIStyle.make_label(subtitle_text, 18, UIStyle.GOLD, 5)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(subtitle)
 	_banner.modulate.a = 0.0
