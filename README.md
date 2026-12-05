@@ -30,7 +30,8 @@ separate battle screen.
 | Menu (save / main menu) | **Meny** button or **Esc** | **Meny** button |
 | Enter / leave a house or dungeon | Walk into the gold circle, or **E** / **GÅ INN** / **GÅ UT** | Tap the gold circle, or the button |
 | Start a battle | Walk into a red circle, or **E** / **KJEMP** near it | Tap the red circle, or **KJEMP** |
-| Battle actions | Buttons, or keys **1**–**5** | Tap the buttons |
+| Battle actions | Buttons, or keys **1**–**4** (attacks), **5** Forsvar, **6** Helsedrikk, **7** Flykt | Tap the buttons |
+| Change attacks | **Meny** > **Mine angrep** | Same |
 
 ## Phones and tablets
 
@@ -99,14 +100,40 @@ headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it
 ## Combat (phase 3)
 
 - **Turns:** the faster fighter (Hastighet) acts first; ties go to the player. One action
-  per turn: **Angrep** (free), the class skill (costs mana), **Forsvar** (the next enemy
-  attack does about 45 % of its damage), **Helsedrikk** (heals 35 %, at most 5 carried,
-  3 at the start) or **Flykt** (leave the battle). Buttons only work on your turn; an
-  action you cannot afford is dimmed and explains why.
-- **Class skills** (`data/skills/*.tres`): Kriger *Kraftslag* (12 mana, heavy physical
-  hit), Magiker *Ildkule* (30 mana, strong magic damage), Jeger *Presisjonsskudd*
-  (14 mana, never misses, high crit, ignores some armour), Paladin *Hellig lys*
-  (22 mana, magic damage and heals 10 %).
+  per turn: one of your **four attacks**, **Forsvar** (the next enemy attack does about
+  45 % of its damage), **Helsedrikk** (heals 35 %, at most 5 carried, 3 at the start) or
+  **Flykt** (leave the battle). Buttons only work on your turn; an attack you cannot
+  afford is dimmed and explains why.
+- **Attacks** (`data/skills/*.tres`, listed per class in `data/classes/*.tres`): every
+  class has 8 attacks. You start with *Angrep* and the class attack, and learn a new one
+  at level **2, 3, 4, 6, 8 and 10**. You carry at most **4**: while a slot is free the
+  new attack is added; after that a panel shows the new attack next to your four and you
+  choose which one it replaces (or keep your four). Attacks you leave out stay learned
+  and can be swapped in later under **Meny > Mine angrep**. You must always keep at least
+  one attack that costs no mana, so a fight never ends with nothing to attack with.
+  Attacks can hit several times, ignore defense, never miss, crit often, heal you,
+  **stun** the enemy (it loses its next turn and any attack it was charging; bosses
+  resist half the time; never two turns in a row) or **guard** (attack and defend in one).
+
+  | Level | Kriger | Magiker | Jeger | Paladin |
+  |---|---|---|---|---|
+  | 1 | Angrep (0), Kraftslag (12) | Angrep (0), Ildkule (22) | Angrep (0), Presisjonsskudd (20) | Angrep (0), Hellig lys (22) |
+  | 2 | Dobbelthugg (0) | Gnist (0) | Hurtigskudd (0) | Skjoldslag (0) |
+  | 3 | Rustningsknuser (8) | Frostpil (12) | Fellepil (6) | Rettferdig slag (8) |
+  | 4 | Lammende slag (6) | Lynnedslag (18) | Gjennomboring (14) | Vokterens slag (10) |
+  | 6 | Virvelvind (16) | Livssug (14) | Pileregn (20) | Lysets dom (24) |
+  | 8 | Jernvern (12) | Isstorm (30) | Dekkskudd (12) | Helbredende lys (16) |
+  | 10 | Jordskjelv (28) | Meteor (46) | Dragepil (46) | Guddommelig vrede (44) |
+
+- **Mana cost is calculated, not typed in** (`CombatRules.skill_value` / `skill_mana_cost`).
+  Each attack gets a *value* compared with a plain Angrep (= 1.0):
+  `power x hits x hit chance x crits x defense ignored x magic` plus its extras
+  (healing 10 % = 0.3, stun chance 30 % = 0.3, guard = 0.35). Attacks worth at most 1.12
+  are free; otherwise the cost is **15 mana per point of value above 1.0**, rounded to an
+  even number. So an attack twice as good as Angrep costs 15 mana, three times as good
+  costs 30. Classes with little mana (Kriger 40) get fewer uses of the same strength
+  than the Magiker (150), which is what makes them different. The headless test prints
+  the full table and checks that every attack is affordable at the level it unlocks.
 - **Monsters** (`data/monsters/*.tres`): name, base level, stats, growth per level, XP,
   loot chance and a weighted list of actions (`monster_action.gd`). The Goblin sometimes
   swings wildly, the Wolf bites, claws twice and sometimes bites hard, and Skogvokter
@@ -184,13 +211,15 @@ scripts/
   world/area_entrance.gd       Gold circle: enter a place / back to Greenvale
   world/encounter_circle.gd    Red circle with a waiting monster: starts a battle
   data/area_data.gd, data/area_registry.gd  Place resource (entrance, size, encounters)
+  ui/skill_choice_panel.gd     Choose which attack a new one replaces / "Mine angrep"
+  ui/skill_text.gd             Norwegian texts for an attack (cost, strength, tags)
   data/skill_data.gd, data/monster_data.gd, data/monster_action.gd
   world/greenvale_builder.gd  Village layout data + building + nav bake
   world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging
   world/heartstone.gd    Animated magic crystal shrine
   world/environment_builder.gd  Sky, sun, fog, glow
 data/classes/            kriger.tres, magiker.tres, jeger.tres, paladin.tres
-data/skills/             One skill per class
+data/skills/             All attacks (8 per class, "angrep" is shared)
 data/monsters/           goblin.tres, ulv.tres, skogvokter.tres
 data/areas/              forlatt_hus.tres, ulvehiet.tres, skogvokterens_lund.tres
 tests/                   Headless rules test
@@ -202,7 +231,10 @@ assets/shaders/          Grass ground and water shaders
   draw calls low on phones, all static parts are merged into **one vertex-coloured mesh**,
   and grass, flowers and cobblestones use **MultiMesh**.
 - The navigation mesh is **baked at start-up** from the colliders, so tap-to-move walks
-  around houses, trees and fences.
+  around houses, trees and fences. The player asks the navigation server for a path and
+  follows it on the ground plane (the navmesh lies a little above the ground; measuring
+  in 3D made the hero overshoot corners and turn back, which looked like stuttering).
+  Walking through a rune circle on the way somewhere else does not trigger it.
 - Touches arrive as mouse events (`emulate_mouse_from_touch`), so the same input code
   serves PC and mobile.
 - Layout (houses, lamps, etc.) is data in `greenvale_builder.gd`, so it is easy to tweak.

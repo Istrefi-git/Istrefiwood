@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "helbredende_lys"
+display_name = "Helbredende lys"
+description = "Et mildt lys som skader fienden litt og helbreder paladinen mye."
+unlock_level = 8
+power = 1.0
+hits = 1
+damage_type = 1
+accuracy = 0.95
+crit_bonus = 0.0
+defense_ignore = 0.0
+heal_percent = 0.3
+stun_chance = 0.0
+guard = false
+effect = "healing_light"

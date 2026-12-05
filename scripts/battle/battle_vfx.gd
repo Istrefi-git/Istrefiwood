@@ -317,8 +317,9 @@ func roots(pos: Vector3) -> void:
 
 
 ## A projectile flying from `from` to `to`. Await it to wait for impact.
-## kind: "fireball", "arrow", "bolt", "holy".
-func projectile(from: Vector3, to: Vector3, kind: String, duration: float = 0.35) -> void:
+## kind: "fireball", "arrow", "bolt", "holy". `tint` (if not transparent)
+## recolours the glow and the trail.
+func projectile(from: Vector3, to: Vector3, kind: String, duration: float = 0.35, tint: Color = Color(0, 0, 0, 0)) -> void:
 	var node := Node3D.new()
 	node.position = from
 	add_child(node)
@@ -332,8 +333,8 @@ func projectile(from: Vector3, to: Vector3, kind: String, duration: float = 0.35
 			outer.radius = 0.36
 			outer.height = 0.72
 			_attach(node, _mesh(core, Color(1.0, 0.95, 0.6, 1.0), Vector3.ZERO))
-			_attach(node, _mesh(outer, Color(1.0, 0.45, 0.1, 0.6), Vector3.ZERO))
-			trail_color = Color("ff7a1a")
+			_attach(node, _mesh(outer, Color(tint, 0.6) if tint.a > 0.0 else Color(1.0, 0.45, 0.1, 0.6), Vector3.ZERO))
+			trail_color = tint if tint.a > 0.0 else Color("ff7a1a")
 		"arrow":
 			var shaft := BoxMesh.new()
 			shaft.size = Vector3(0.025, 0.025, 0.7)
@@ -343,22 +344,22 @@ func projectile(from: Vector3, to: Vector3, kind: String, duration: float = 0.35
 			m.albedo_color = Color("6b4428")
 			mi.material_override = m
 			node.add_child(mi)
-			var tip := _mesh(SphereMesh.new(), Color(0.7, 1.0, 0.8, 0.9), Vector3(0, 0, 0.35))
+			var tip := _mesh(SphereMesh.new(), Color(tint, 0.9) if tint.a > 0.0 else Color(0.7, 1.0, 0.8, 0.9), Vector3(0, 0, 0.35))
 			tip.scale = Vector3.ONE * 0.12
 			_attach(node, tip)
-			trail_color = Color("b8ffcc")
+			trail_color = tint if tint.a > 0.0 else Color("b8ffcc")
 		"holy":
 			var s := SphereMesh.new()
 			s.radius = 0.2
 			s.height = 0.4
-			_attach(node, _mesh(s, Color(1.0, 0.95, 0.7, 1.0), Vector3.ZERO))
-			trail_color = Color("fff2b0")
+			_attach(node, _mesh(s, Color(tint, 1.0) if tint.a > 0.0 else Color(1.0, 0.95, 0.7, 1.0), Vector3.ZERO))
+			trail_color = tint if tint.a > 0.0 else Color("fff2b0")
 		_:
 			var s2 := SphereMesh.new()
 			s2.radius = 0.16
 			s2.height = 0.32
-			_attach(node, _mesh(s2, Color(0.6, 0.85, 1.0, 1.0), Vector3.ZERO))
-			trail_color = Color("8fd0ff")
+			_attach(node, _mesh(s2, Color(tint, 1.0) if tint.a > 0.0 else Color(0.6, 0.85, 1.0, 1.0), Vector3.ZERO))
+			trail_color = tint if tint.a > 0.0 else Color("8fd0ff")
 	var trail := _particles(Vector3.ZERO, trail_color, 36, 0.16, 0.3, 0.35, Vector3.ZERO, 180.0, false)
 	trail.local_coords = false
 	remove_child(trail)

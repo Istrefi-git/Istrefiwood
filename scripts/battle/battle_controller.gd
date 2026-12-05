@@ -7,9 +7,13 @@ extends RefCounted
 ##        player_act(action) (only in PLAYER_TURN) -> ENEMY_TURN | VICTORY | FLED
 ##        enemy_act()        (only in ENEMY_TURN)  -> PLAYER_TURN | DEFEAT
 ##
+## Player actions: "skill_0".."skill_3" (the equipped attacks), "defend",
+## "potion", "flee". ("attack" = the plain attack, kept for tests.)
+##
 ## Event types:
 ##   message {text}                     turn {who: "player"/"enemy"}
-##   action {actor, id, name, effect, text}
+##   action {actor, id, name, effect, text, hits}
+##   stun {target, text}                stunned {target, text}  (turn lost)
 ##   hit {target, amount, crit, remaining}    miss {target}
 ##   heal {target, amount, remaining}   mana {target, amount, remaining}
 ##   defend {actor}                     charge {actor, name, text}
@@ -18,11 +22,13 @@ extends RefCounted
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const EnemyAI := preload("res://scripts/battle/enemy_ai.gd")
+## The plain attack (also used for the "attack" action in tests).
+const BASIC_ATTACK := preload("res://data/skills/angrep.tres")
 
 enum State { NOT_STARTED, PLAYER_TURN, ENEMY_TURN, VICTORY, DEFEAT, FLED }
 
 const ACTION_ATTACK := "attack"
-const ACTION_SKILL := "skill"
+const ACTION_SKILL_PREFIX := "skill_"
 const ACTION_DEFEND := "defend"
 const ACTION_POTION := "potion"
 const ACTION_FLEE := "flee"
@@ -31,7 +37,6 @@ var state: State = State.NOT_STARTED
 var player: Combatant
 var enemy: Combatant
 var monster: Resource
-var skill: Resource
 var rng := RandomNumberGenerator.new()
 ## Counts full rounds (one player action + one enemy action).
 var round_number := 1
@@ -46,7 +51,6 @@ func setup(p: Combatant, e: Combatant, seed_value: int = -1) -> void:
 	player = p
 	enemy = e
 	monster = e.source
-	skill = p.source
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
@@ -75,14 +79,32 @@ func start() -> Array:
 	return events
 
 
+## The attack behind an action ("skill_2" -> third equipped attack), or null.
+func skill_for(action: String) -> Resource:
+	if action == ACTION_ATTACK:
+		return BASIC_ATTACK
+	if action.begins_with(ACTION_SKILL_PREFIX):
+		var index := int(action.substr(ACTION_SKILL_PREFIX.length()))
+		if index >= 0 and index < player.skills.size():
+			return player.skills[index]
+	return null
+
+
+static func skill_action(index: int) -> String:
+	return ACTION_SKILL_PREFIX + str(index)
+
+
 ## Why an action cannot be used right now ("" = allowed).
 func block_reason(action: String) -> String:
+	if action == ACTION_ATTACK or action.begins_with(ACTION_SKILL_PREFIX):
+		var skill := skill_for(action)
+		if skill == null:
+			return "Du har ikke noe angrep her."
+		var cost := CombatRules.skill_mana_cost(skill)
+		if player.mana < cost:
+			return "Ikke nok mana til %s! (%d trengs)" % [skill.display_name, cost]
+		return ""
 	match action:
-		ACTION_SKILL:
-			if skill == null:
-				return "Du har ingen ferdighet."
-			if player.mana < int(skill.mana_cost):
-				return "Ikke nok mana til %s! (%d trengs)" % [skill.display_name, skill.mana_cost]
 		ACTION_POTION:
 			if player.potions <= 0:
 				return "Du har ingen helsedrikker igjen!"
@@ -99,23 +121,16 @@ func player_act(action: String) -> Array:
 		return [{"type": "blocked", "text": reason}]
 	var events: Array = []
 	player.defending = false
+	var skill := skill_for(action)
+	if skill != null:
+		_use_skill(events, skill, action)
+		if not enemy.is_alive():
+			_win(events)
+		else:
+			state = State.ENEMY_TURN
+			events.append(_turn_event())
+		return events
 	match action:
-		ACTION_ATTACK:
-			events.append({"type": "action", "actor": "player", "id": ACTION_ATTACK, "name": "Angrep", "effect": "attack",
-				"text": "%s angriper!" % player.display_name})
-			_resolve_hit(events, player, enemy, CombatRules.BASIC_ATTACK_POWER, false,
-				CombatRules.BASIC_ATTACK_ACCURACY, 0.0, 0.0)
-		ACTION_SKILL:
-			player.mana -= int(skill.mana_cost)
-			events.append({"type": "action", "actor": "player", "id": ACTION_SKILL, "name": skill.display_name,
-				"effect": skill.effect, "text": "%s bruker %s!" % [player.display_name, skill.display_name]})
-			events.append({"type": "mana", "target": "player", "amount": -int(skill.mana_cost), "remaining": player.mana})
-			var magic: bool = skill.damage_type == 1
-			_resolve_hit(events, player, enemy, skill.power, magic, skill.accuracy, skill.crit_bonus, skill.defense_ignore)
-			if skill.heal_percent > 0.0 and player.health < player.max_health:
-				var healed := player.heal(CombatRules.skill_heal_amount(player, skill.heal_percent))
-				if healed > 0:
-					events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
 		ACTION_DEFEND:
 			player.defending = true
 			events.append({"type": "defend", "actor": "player",
@@ -146,6 +161,19 @@ func enemy_act() -> Array:
 	if state != State.ENEMY_TURN:
 		return []
 	var events: Array = []
+	enemy.stun_immune = false
+	if enemy.stunned:
+		# Stunned: the turn is lost, and so is an attack that was charging.
+		enemy.stunned = false
+		enemy.stun_immune = true
+		var text := "%s er lammet og mister turen!" % enemy.display_name
+		if _charging != null:
+			text = "%s er lammet! %s ble avbrutt." % [enemy.display_name, _charging.display_name]
+			_charging = null
+		events.append({"type": "stunned", "target": "enemy", "text": text})
+		player.defending = false
+		_end_enemy_turn(events)
+		return events
 	var action: Resource = _charging
 	if action != null:
 		_charging = null
@@ -187,15 +215,52 @@ func enemy_act() -> Array:
 
 # -----------------------------------------------------------------------------
 
+## The player's attack: pay mana, roll every hit, then heal / stun / guard.
+func _use_skill(events: Array, skill: Resource, action: String) -> void:
+	var cost := CombatRules.skill_mana_cost(skill)
+	var hits := maxi(1, int(skill.hits))
+	var text := "%s angriper!" % player.display_name
+	if skill != BASIC_ATTACK and skill.id != BASIC_ATTACK.id:
+		text = "%s bruker %s!" % [player.display_name, skill.display_name]
+	events.append({"type": "action", "actor": "player", "id": action, "name": skill.display_name,
+		"effect": skill.effect, "text": text, "hits": hits})
+	if cost > 0:
+		player.mana -= cost
+		events.append({"type": "mana", "target": "player", "amount": -cost, "remaining": player.mana})
+	var landed := 0
+	for i in hits:
+		if _resolve_hit(events, player, enemy, skill.power, skill.is_magic(), skill.accuracy,
+				skill.crit_bonus, skill.defense_ignore):
+			landed += 1
+		if not enemy.is_alive():
+			break
+	if float(skill.heal_percent) > 0.0 and player.health < player.max_health:
+		var healed := player.heal(CombatRules.skill_heal_amount(player, skill.heal_percent))
+		if healed > 0:
+			events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
+	if landed > 0 and enemy.is_alive() and float(skill.stun_chance) > 0.0:
+		if enemy.stun_immune:
+			pass  # was just stunned: cannot be stunned two turns in a row
+		elif rng.randf() < CombatRules.stun_chance_against(skill, enemy):
+			enemy.stunned = true
+			events.append({"type": "stun", "target": "enemy", "text": "%s er lammet!" % enemy.display_name})
+	if skill.guard and enemy.is_alive():
+		player.defending = true
+		events.append({"type": "defend", "actor": "player",
+			"text": "%s går i forsvarsstilling." % player.display_name})
+
+
+## Rolls one hit. Returns true if it landed.
 func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power: float, magic: bool,
-		accuracy: float, crit_bonus: float, defense_ignore: float) -> void:
+		accuracy: float, crit_bonus: float, defense_ignore: float) -> bool:
 	var target := "enemy" if defender == enemy else "player"
 	var result := CombatRules.roll_damage(attacker, defender, power, rng, magic, accuracy, crit_bonus, defense_ignore)
 	if not result["hit"]:
 		events.append({"type": "miss", "target": target, "text": "%s bommer!" % attacker.display_name})
-		return
+		return false
 	var taken := defender.take_damage(result["damage"])
 	events.append({"type": "hit", "target": target, "amount": taken, "crit": result["crit"], "remaining": defender.health})
+	return true
 
 
 func _win(events: Array) -> void:

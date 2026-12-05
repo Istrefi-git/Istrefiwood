@@ -67,6 +67,9 @@ func _process(_delta: float) -> void:
 		_armed = d > trigger_radius + 0.4
 		return
 	if _enabled and d < trigger_radius and not GameState.in_dialogue and not GameState.in_battle:
+		# Walking through a circle on the way to somewhere else does not count.
+		if player.has_method("is_walking_past") and player.call("is_walking_past", global_position, trigger_radius + 0.6):
+			return
 		_fire()
 
 

@@ -13,6 +13,7 @@ const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const BattleUI := preload("res://scripts/battle/battle_ui.gd")
 const BattleVFX := preload("res://scripts/battle/battle_vfx.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
+const SkillChoicePanel := preload("res://scripts/ui/skill_choice_panel.gd")
 const CharacterModel := preload("res://scripts/characters/character_model.gd")
 const MonsterModel := preload("res://scripts/monsters/monster_model.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
@@ -37,7 +38,44 @@ const COLOR_LOG_INFO := Color("b9d8ff")
 var controller: BattleController
 var monster: Resource
 var cls: Resource
-var skill: Resource
+## Look of each attack effect (skill_data.gd `effect`), see _fx().
+const SKILL_FX := {
+	# Kriger
+	"power_strike": {"kind": "melee", "color": Color(1.0, 0.65, 0.35), "impact": "heavy_slash"},
+	"double_strike": {"kind": "melee", "color": Color(1.0, 1.0, 1.0), "impact": "slash"},
+	"armor_break": {"kind": "melee", "color": Color(0.7, 0.85, 1.0), "impact": "shatter"},
+	"stun_strike": {"kind": "melee", "color": Color(1.0, 0.9, 0.4), "impact": "heavy_slash"},
+	"whirlwind": {"kind": "melee", "color": Color(0.85, 0.95, 1.0), "impact": "whirl"},
+	"guard_strike": {"kind": "melee", "color": Color(0.5, 0.8, 1.0), "impact": "slash"},
+	"earthquake": {"kind": "ground", "color": Color(0.95, 0.65, 0.3), "impact": "quake"},
+	# Magiker
+	"fireball": {"kind": "projectile", "projectile": "fireball", "color": Color(1.0, 0.5, 0.15), "impact": "explosion"},
+	"spark": {"kind": "projectile", "projectile": "bolt", "color": Color(1.0, 0.95, 0.5), "impact": "burst"},
+	"frost": {"kind": "projectile", "projectile": "bolt", "color": Color(0.6, 0.9, 1.0), "impact": "ice"},
+	"lightning": {"kind": "sky", "color": Color(0.75, 0.75, 1.0), "impact": "big"},
+	"drain": {"kind": "projectile", "projectile": "holy", "color": Color(0.75, 0.4, 1.0), "impact": "drain"},
+	"ice_storm": {"kind": "projectile", "projectile": "bolt", "color": Color(0.7, 0.95, 1.0), "impact": "ice", "from_sky": true},
+	"meteor": {"kind": "meteor", "color": Color(1.0, 0.45, 0.1), "impact": "explosion"},
+	# Jeger
+	"precise_shot": {"kind": "projectile", "projectile": "arrow", "color": Color(0.7, 1.0, 0.75), "impact": "ring"},
+	"quick_shot": {"kind": "projectile", "projectile": "arrow", "color": Color(0.85, 1.0, 0.85), "impact": "burst"},
+	"snare_shot": {"kind": "projectile", "projectile": "arrow", "color": Color(1.0, 0.9, 0.4), "impact": "quake"},
+	"pierce_shot": {"kind": "projectile", "projectile": "arrow", "color": Color(0.75, 0.85, 1.0), "impact": "shatter"},
+	"volley": {"kind": "projectile", "projectile": "arrow", "color": Color(0.8, 1.0, 0.7), "impact": "burst", "from_sky": true},
+	"cover_shot": {"kind": "projectile", "projectile": "arrow", "color": Color(0.5, 0.8, 1.0), "impact": "burst"},
+	"dragon_arrow": {"kind": "projectile", "projectile": "fireball", "color": Color(1.0, 0.3, 0.1), "impact": "explosion"},
+	# Paladin
+	"holy_light": {"kind": "sky", "color": Color(1.0, 0.9, 0.5), "impact": "burst"},
+	"shield_bash": {"kind": "melee", "color": Color(1.0, 0.9, 0.4), "impact": "ring"},
+	"smite": {"kind": "melee", "color": Color(1.0, 0.85, 0.45), "impact": "heavy_slash"},
+	"guard_smite": {"kind": "melee", "color": Color(0.6, 0.85, 1.0), "impact": "slash"},
+	"judgement": {"kind": "sky", "color": Color(1.0, 1.0, 0.9), "impact": "big"},
+	"healing_light": {"kind": "sky", "color": Color(0.55, 1.0, 0.6), "impact": "burst"},
+	"divine_wrath": {"kind": "sky", "color": Color(1.0, 0.8, 0.3), "impact": "big"},
+}
+
+## The hero's equipped attacks (skill_data.gd).
+var skills: Array = []
 
 var _ui: BattleUI
 var _vfx: BattleVFX
@@ -83,9 +121,9 @@ func _ready() -> void:
 		monster = MonsterRegistry.find("goblin")
 	var level := int(info.get("level", monster.base_level))
 	cls = GameState.get_class_data()
-	skill = cls.skill
+	skills = GameState.character.get_equipped_skills()
 
-	var player := CombatRules.make_player_combatant(GameState.character, skill)
+	var player := CombatRules.make_player_combatant(GameState.character, skills)
 	var enemy := CombatRules.make_monster_combatant(monster, level)
 	controller = BattleController.new()
 	controller.setup(player, enemy)
@@ -110,7 +148,7 @@ func _ready() -> void:
 	_ui = BattleUI.new()
 	_ui.name = "BattleUI"
 	add_child(_ui)
-	_ui.build(player, cls, skill, enemy, monster)
+	_ui.build(player, cls, skills, enemy, monster)
 	_ui.action_pressed.connect(_on_action_pressed)
 	_ui.continue_pressed.connect(_on_continue_pressed)
 	_ui.set_actions_enabled(false)
@@ -131,10 +169,10 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var keys := {KEY_1: "attack", KEY_2: "skill", KEY_3: "defend", KEY_4: "potion", KEY_5: "flee"}
-		var key: int = (event as InputEventKey).keycode
-		if keys.has(key):
-			_on_action_pressed(keys[key])
+		# Keys 1-4: the attacks, 5 Forsvar, 6 Helsedrikk, 7 Flykt.
+		var index: int = (event as InputEventKey).keycode - KEY_1
+		if _ui and index >= 0 and index < _ui.actions.size():
+			_on_action_pressed(_ui.actions[index])
 			get_viewport().set_input_as_handled()
 
 
@@ -234,6 +272,13 @@ func _on_action_pressed(action: String) -> void:
 
 
 func _on_continue_pressed() -> void:
+	# New attacks with all four slots full: choose before leaving.
+	if GameState.character and not GameState.character.pending_skills.is_empty():
+		var panel := CanvasLayer.new()
+		panel.set_script(SkillChoicePanel)
+		add_child(panel)
+		panel.call("open_pending", GameState.character)
+		await panel.closed
 	GameState.return_to_world()
 
 
@@ -276,6 +321,17 @@ func _play(events: Array) -> void:
 				await _wait(0.5)
 			"charge":
 				await _play_charge(ev)
+			"stun":
+				_play_stun(ev)
+				await _wait(0.45)
+			"stunned":
+				_ui.add_log(ev["text"], Color("ffe27a"))
+				_ui.show_toast(ev["text"])
+				_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") + 0.2, 0), Color(1.0, 0.9, 0.4), 18)
+				if _charge_aura:
+					_vfx.clear_node(_charge_aura)
+					_charge_aura = null
+				await _wait(0.8)
 			"turn":
 				next_turn = ev["who"]
 				if next_turn == "enemy":
@@ -307,9 +363,9 @@ func _begin_player_turn() -> void:
 	_ui.set_turn(true, monster.display_name)
 	_place_turn_ring(true)
 	var availability := {}
-	for id: String in BattleUI.ACTIONS:
+	for id: String in _ui.actions:
 		availability[id] = controller.block_reason(id)
-	_ui.set_actions_enabled(true, availability, skill, controller.player.potions)
+	_ui.set_actions_enabled(true, availability, controller.player.potions)
 
 
 func _begin_enemy_turn() -> void:
@@ -344,35 +400,39 @@ func _play_action(ev: Dictionary) -> void:
 
 func _player_windup(ev: Dictionary) -> void:
 	var effect: String = ev["effect"]
-	match effect:
-		"potion":
-			_vfx.potion(_player_root.position + Vector3(0, 1.5, 0.3))
-			_ui.set_player_stats(_shown_player_hp, controller.player.max_health, _shown_player_mana,
-				controller.player.max_mana, controller.player.potions)
-			await _wait(0.45)
-			return
-		"attack", "power_strike":
-			if _is_melee_player():
-				if effect == "power_strike":
-					_vfx.sparkles(_player_root.position + Vector3(0, 1.2, 0), Color(1.0, 0.6, 0.3), 18)
-					_ui.show_toast(ev["name"] + "!")
-				var target := _enemy_root.position + Vector3(-1.5 - (1.0 if monster.is_boss else 0.0), 0, 0.15)
-				await _move_attacker(_player_root, target, 0.24, true)
-				return
-	# Ranged / magic: step forward and raise the weapon.
-	if effect != "attack":
+	if effect == "potion":
+		_vfx.potion(_player_root.position + Vector3(0, 1.5, 0.3))
+		_ui.set_player_stats(_shown_player_hp, controller.player.max_health, _shown_player_mana,
+			controller.player.max_mana, controller.player.potions)
+		await _wait(0.45)
+		return
+	var fx := _fx(effect)
+	var special := effect != "attack"
+	if special:
 		_ui.show_toast(ev["name"] + "!")
-	var glow := Color(1.0, 0.85, 0.5)
-	match effect:
-		"fireball": glow = Color(1.0, 0.5, 0.15)
-		"precise_shot": glow = Color(0.6, 1.0, 0.7)
-		"holy_light": glow = Color(1.0, 0.95, 0.6)
-	if effect != "attack":
-		_vfx.sparkles(_player_root.position + Vector3(0, 1.3, 0), glow, 20)
+		_vfx.sparkles(_player_root.position + Vector3(0, 1.3, 0), fx["color"], 20)
+	if fx["kind"] == "melee":
+		var target := _enemy_root.position + Vector3(-1.5 - (1.0 if monster.is_boss else 0.0), 0, 0.15)
+		await _move_attacker(_player_root, target, 0.24, true)
+		return
+	# Ranged, magic or ground attacks: step forward and raise the weapon.
 	await _move_attacker(_player_root, _player_root.position + Vector3(0.45, 0, 0), 0.18, false)
 	var tw := create_tween()
 	tw.tween_property(_player_model, "attack_pose", 1.0, 0.28 if effect != "precise_shot" else 0.5)
 	await tw.finished
+
+
+## How an attack looks: kind ("melee", "projectile", "sky", "ground",
+## "meteor"), colour, projectile and impact. The plain attack depends on the
+## class's weapon.
+func _fx(effect: String) -> Dictionary:
+	if effect == "attack" or not SKILL_FX.has(effect):
+		if _is_melee_player():
+			return {"kind": "melee", "color": Color(1, 1, 1), "impact": "slash"}
+		var bow: bool = cls.weapon == CharacterClass.Weapon.BOW
+		return {"kind": "projectile", "color": Color("b8ffcc") if bow else Color("8fd0ff"),
+			"projectile": "arrow" if bow else "bolt", "impact": "burst"}
+	return SKILL_FX[effect]
 
 
 func _enemy_windup(ev: Dictionary) -> void:
@@ -450,24 +510,32 @@ func _deliver(target: String) -> void:
 	var target_root := _player_root if target == "player" else _enemy_root
 	var target_pos := target_root.position + Vector3(0, _height(target) * 0.55, 0)
 	if is_player:
-		match _current_effect:
-			"fireball":
+		var fx := _fx(_current_effect)
+		var color: Color = fx["color"]
+		var ground := Vector3(target_root.position.x, 0, target_root.position.z)
+		match fx["kind"]:
+			"melee":
+				await _strike(_player_model)
+			"projectile":
 				_release_player()
-				await _vfx.projectile(_hand_pos(), target_pos, "fireball", 0.42)
-			"precise_shot":
-				_release_player()
-				await _vfx.projectile(_hand_pos(), target_pos, "arrow", 0.18)
-			"holy_light":
-				_vfx.pillar(Vector3(target_root.position.x, 0, target_root.position.z), Color(1.0, 0.9, 0.5))
+				var kind: String = fx.get("projectile", "bolt")
+				var from := _hand_pos()
+				if fx.get("from_sky", false):
+					from = target_pos + Vector3(randf_range(-1.6, -0.6), 6.0, randf_range(-0.5, 0.5))
+				var duration := 0.42 if kind == "fireball" else (0.2 if kind == "arrow" else 0.3)
+				await _vfx.projectile(from, target_pos, kind, duration, color)
+			"sky":
+				_vfx.pillar(ground, color)
 				await _wait(0.18)
 				_release_player()
-			_:
-				if _is_melee_player():
-					await _strike(_player_model)
-				else:
-					_release_player()
-					var kind := "arrow" if cls.weapon == CharacterClass.Weapon.BOW else "bolt"
-					await _vfx.projectile(_hand_pos(), target_pos, kind, 0.22 if kind == "arrow" else 0.3)
+			"ground":
+				_release_player()
+				_vfx.ring(Vector3(_player_root.position.x, 0, _player_root.position.z), color, 6.0, 0.5)
+				_vfx.shake(0.6)
+				await _wait(0.25)
+			"meteor":
+				_release_player()
+				await _vfx.projectile(target_pos + Vector3(-3.0, 9.0, 0), target_pos, "fireball", 0.6, color)
 	else:
 		match _current_effect:
 			"roots":
@@ -517,32 +585,23 @@ func _play_hit(ev: Dictionary) -> void:
 
 	# Impact effect for the action.
 	var heavy := crit
-	match _current_effect:
-		"fireball":
-			_vfx.explosion(mid)
-			heavy = true
-		"precise_shot":
-			_vfx.burst(mid, Color(0.7, 1.0, 0.75), 20, 3.5)
-			_vfx.ring(Vector3(root.position.x, 0, root.position.z), Color(0.6, 1.0, 0.7), 1.6, 0.35)
-		"holy_light":
-			_vfx.burst(mid, Color(1.0, 0.95, 0.6), 24, 3.0)
-		"power_strike":
-			_vfx.slash(mid, Color(1.0, 0.75, 0.4), 1, 1.8, 40.0)
-			_vfx.ring(Vector3(root.position.x, 0, root.position.z), Color(1.0, 0.7, 0.35), 2.4, 0.4)
-			heavy = true
-		"claws":
-			_vfx.slash(mid, Color(1.0, 0.85, 0.85), 3, 0.9, 25.0)
-		"bite", "heavy_bite":
-			_vfx.slash(mid, Color(1.0, 0.6, 0.6), 2, 0.6, 90.0)
-			heavy = heavy or _current_effect == "heavy_bite"
-		"heavy_slash":
-			_vfx.slash(mid, Color(1.0, 0.8, 0.6), 1, 1.6, -40.0)
-			heavy = true
-		"wrath", "roots":
-			_vfx.burst(mid, Color(0.6, 0.9, 0.4), 18, 3.0)
-			heavy = heavy or _current_effect == "wrath"
-		_:
-			_vfx.slash(mid, Color(1, 1, 1), 1, 1.2, 35.0 if _current_actor == "player" else -35.0)
+	if _current_actor == "player":
+		heavy = _player_impact(mid, Vector3(root.position.x, 0, root.position.z)) or crit
+	else:
+		match _current_effect:
+			"claws":
+				_vfx.slash(mid, Color(1.0, 0.85, 0.85), 3, 0.9, 25.0)
+			"bite", "heavy_bite":
+				_vfx.slash(mid, Color(1.0, 0.6, 0.6), 2, 0.6, 90.0)
+				heavy = heavy or _current_effect == "heavy_bite"
+			"heavy_slash":
+				_vfx.slash(mid, Color(1.0, 0.8, 0.6), 1, 1.6, -40.0)
+				heavy = true
+			"wrath", "roots":
+				_vfx.burst(mid, Color(0.6, 0.9, 0.4), 18, 3.0)
+				heavy = heavy or _current_effect == "wrath"
+			_:
+				_vfx.slash(mid, Color(1, 1, 1), 1, 1.2, -35.0)
 	_vfx.burst(mid, Color(1.0, 0.9, 0.7), 10 if not crit else 22, 2.5)
 
 	var color := COLOR_PLAYER_DAMAGE if on_player else COLOR_ENEMY_DAMAGE
@@ -569,6 +628,59 @@ func _play_hit(ev: Dictionary) -> void:
 		_shown_enemy_hp = int(ev["remaining"])
 		_ui.set_enemy_health(_shown_enemy_hp, controller.enemy.max_health)
 	await _wait(0.45 if not crit else 0.6)
+
+
+## The player's impact effect. Returns true for heavy hits (bigger shake).
+func _player_impact(mid: Vector3, ground: Vector3) -> bool:
+	var fx := _fx(_current_effect)
+	var color: Color = fx["color"]
+	match fx["impact"]:
+		"slash":
+			var angle := 35.0 if _hit_index % 2 == 1 else -35.0
+			_vfx.slash(mid, color, 1, 1.2, angle)
+		"heavy_slash":
+			_vfx.slash(mid, color, 1, 1.8, 40.0)
+			_vfx.ring(ground, color, 2.4, 0.4)
+			return true
+		"whirl":
+			_vfx.slash(mid, color, 2, 1.4, 70.0 * (_hit_index % 3) - 70.0)
+			_vfx.ring(ground, color, 1.8, 0.3)
+		"shatter":
+			_vfx.slash(mid, color, 1, 1.6, 50.0)
+			_vfx.burst(mid, Color(0.75, 0.8, 0.9), 26, 4.0, 0.1)
+			return true
+		"explosion":
+			_vfx.explosion(mid)
+			return true
+		"ice":
+			_vfx.burst(mid, color, 24, 3.2)
+			_vfx.ring(ground, color, 1.8, 0.4)
+		"quake":
+			_vfx.ring(ground, color, 4.0, 0.6)
+			_vfx.burst(ground + Vector3(0, 0.3, 0), Color("8a6a45"), 30, 4.0, 0.16)
+			_vfx.roots(ground)
+			return true
+		"drain":
+			_vfx.burst(mid, color, 22, 3.0)
+			_vfx.sparkles(_player_root.position + Vector3(0, 1.0, 0), color, 18)
+		"ring":
+			_vfx.burst(mid, color, 20, 3.5)
+			_vfx.ring(ground, color, 1.8, 0.35)
+		"big":
+			_vfx.burst(mid, color, 34, 4.5, 0.15)
+			_vfx.ring(ground, color, 3.5, 0.5)
+			return true
+		_:
+			_vfx.burst(mid, color, 22, 3.0)
+	return bool(fx.get("heavy", false))
+
+
+func _play_stun(ev: Dictionary) -> void:
+	_ui.add_log(ev["text"], Color("ffe27a"))
+	var top := _enemy_root.position + Vector3(0, _height("enemy") + 0.1, 0)
+	_vfx.damage_number(top + Vector3(0, 0.5, 0), "Lammet!", Color("ffe27a"))
+	_vfx.ring(Vector3(_enemy_root.position.x, _height("enemy") + 0.15, _enemy_root.position.z), Color(1.0, 0.9, 0.4), 0.9, 0.6)
+	_vfx.sparkles(top, Color(1.0, 0.9, 0.4), 20)
 
 
 func _play_miss(ev: Dictionary) -> void:

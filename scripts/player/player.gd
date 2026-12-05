@@ -3,7 +3,8 @@ extends CharacterBody3D
 ##
 ## Input sources:
 ##  * Keyboard (WASD / arrow keys), camera-relative.
-##  * Tap / click to move, path-finding around obstacles with NavigationAgent3D.
+##  * Tap / click to move, path-finding around obstacles on the baked navigation
+##    mesh. The path is followed on the ground plane (see _follow_move_target).
 ##    Holding the pointer down keeps walking toward it (comfortable on touch screens).
 ##    Mobile touches arrive as mouse events (input_devices/pointing/emulate_mouse_from_touch),
 ##    so one code path serves PC and mobile.
@@ -12,6 +13,12 @@ extends CharacterBody3D
 const NPC_LAYER_MASK := 4 # physics layer 3
 const HOLD_RETARGET_INTERVAL := 0.15
 const STUCK_TIME_LIMIT := 0.6
+## A path corner counts as reached this close (metres, measured on the ground).
+const WAYPOINT_REACHED := 0.35
+## Stop this close to the destination.
+const ARRIVE_DISTANCE := 0.15
+## The path is recalculated this often while walking (bumps, moving NPCs).
+const REPATH_INTERVAL := 0.6
 const WORLD_MODEL_SCALE := 1.2
 
 ## Walking speed is derived from the character's Hastighet stat in _ready().
@@ -33,9 +40,14 @@ var _hold_timer := 0.0
 var _stuck_timer := 0.0
 var _tap_marker: MeshInstance3D
 var _tap_marker_tween: Tween
+## Current path (ground positions) and the corner being walked to.
+var _path := PackedVector3Array()
+var _path_index := 0
+## Where the walk ends: the tapped point, or the nearest reachable point.
+var _destination := Vector3.ZERO
+var _repath_timer := 0.0
 
 @onready var _visual: Node3D = $Visual # character_model.gd
-@onready var _nav_agent: NavigationAgent3D = $NavigationAgent3D
 
 
 func _ready() -> void:
@@ -64,7 +76,7 @@ func _physics_process(delta: float) -> void:
 					if ground != null:
 						_set_move_target(ground, false)
 			if _has_move_target:
-				var result := _follow_move_target()
+				var result := _follow_move_target(delta)
 				direction = result[0]
 				speed_scale = result[1]
 
@@ -124,8 +136,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if camera and camera.get("pinching"):
-		# Two fingers on the screen: that is a zoom, not a walk command.
+		# Two fingers on the screen: that is a zoom, not a walk command. The
+		# first finger already counted as a tap, so cancel that walk too.
 		_pointer_down = false
+		if _pending_interactable == null:
+			_cancel_move_target()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
@@ -195,7 +210,7 @@ func _set_move_target(point: Vector3, show_marker: bool) -> void:
 	_move_target = point
 	_has_move_target = true
 	_stuck_timer = 0.0
-	_nav_agent.target_position = point
+	_compute_path()
 	if show_marker and _pending_interactable == null:
 		_show_tap_marker(point)
 
@@ -203,31 +218,75 @@ func _set_move_target(point: Vector3, show_marker: bool) -> void:
 func _cancel_move_target() -> void:
 	_has_move_target = false
 	_pending_interactable = null
+	_path = PackedVector3Array()
+
+
+## True while walking to a tapped point that lies outside the given circle,
+## i.e. only passing through it (used by the rune circles).
+func is_walking_past(center: Vector3, radius: float) -> bool:
+	if not _has_move_target:
+		return false
+	var d := Vector2(_destination.x - center.x, _destination.z - center.z).length()
+	return d > radius
+
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
+
+
+## Asks the navigation map for a path to the move target. If the target
+## cannot be reached (inside a house, outside the map) the path ends at the
+## nearest reachable point, and the walk stops there.
+func _compute_path() -> void:
+	_repath_timer = REPATH_INTERVAL
+	_path_index = 0
+	_destination = _move_target
+	var map := get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0:
+		_path = PackedVector3Array()  # navigation not ready yet: walk straight
+		_repath_timer = 0.2
+		return
+	_path = NavigationServer3D.map_get_path(map, global_position, _move_target, true)
+	if _path.size() > 0:
+		_destination = _flat(_path[_path.size() - 1])
 
 
 ## Returns [direction: Vector3, speed_scale: float].
-func _follow_move_target() -> Array:
-	var next := _nav_agent.get_next_path_position()
-	var path := _nav_agent.get_current_navigation_path()
-	if path.is_empty():
-		# Navigation not ready (or no path): walk straight; collisions still apply.
-		next = _move_target
-	elif _nav_agent.is_navigation_finished():
+##
+## Everything is measured on the ground plane. (The navigation mesh lies a
+## little above the ground, so measuring in 3D made the hero walk past path
+## corners and turn back to them, which looked like stuttering.)
+func _follow_move_target(delta: float) -> Array:
+	_repath_timer -= delta
+	if _repath_timer <= 0.0:
+		_compute_path()
+	var pos := _flat(global_position)
+	# Move on to the next corner once this one is reached or already passed.
+	while _path_index < _path.size() - 1:
+		var corner := _flat(_path[_path_index])
+		var to_corner := corner - pos
+		if to_corner.length() < WAYPOINT_REACHED:
+			_path_index += 1
+			continue
+		var next := _flat(_path[_path_index + 1])
+		if to_corner.length() < 1.2 and (next - corner).dot(pos - corner) > 0.0:
+			_path_index += 1
+			continue
+		break
+	var to_final := _destination - pos
+	if to_final.length() < ARRIVE_DISTANCE:
 		_has_move_target = false
+		_path = PackedVector3Array()
 		return [Vector3.ZERO, 1.0]
-
-	var to_next := next - global_position
-	to_next.y = 0.0
-	var to_final := _move_target - global_position
-	to_final.y = 0.0
-	if to_final.length() < 0.15 or (path.is_empty() and to_final.length() < 0.3):
-		_has_move_target = false
-		return [Vector3.ZERO, 1.0]
-	if to_next.length() < 0.01:
-		return [to_final.normalized(), 1.0]
+	var aim := _destination
+	if _path_index < _path.size() - 1:
+		aim = _flat(_path[_path_index])
+	var to_aim := aim - pos
+	if to_aim.length() < 0.01:
+		to_aim = to_final
 	# Ease in when approaching the final destination.
 	var speed_scale := clampf(to_final.length() / 1.2, 0.35, 1.0)
-	return [to_next.normalized(), speed_scale]
+	return [to_aim.normalized(), speed_scale]
 
 
 func _update_stuck_detection(delta: float, direction: Vector3, speed: float) -> void:

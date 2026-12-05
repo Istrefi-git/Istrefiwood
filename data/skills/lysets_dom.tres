@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "lysets_dom"
+display_name = "Lysets dom"
+description = "En søyle av rent lys som aldri bommer."
+unlock_level = 6
+power = 2.1
+hits = 1
+damage_type = 1
+accuracy = 1.0
+crit_bonus = 0.0
+defense_ignore = 0.0
+heal_percent = 0.0
+stun_chance = 0.0
+guard = false
+effect = "judgement"

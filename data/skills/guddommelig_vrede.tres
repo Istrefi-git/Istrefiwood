@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "guddommelig_vrede"
+display_name = "Guddommelig vrede"
+description = "Himmelens vrede slår ned: enorm skade, litt helbredelse og kan lamme."
+unlock_level = 10
+power = 2.8
+hits = 1
+damage_type = 1
+accuracy = 1.0
+crit_bonus = 0.0
+defense_ignore = 0.0
+heal_percent = 0.1
+stun_chance = 0.2
+guard = false
+effect = "divine_wrath"

@@ -1,0 +1,41 @@
+extends RefCounted
+## Norwegian texts describing an attack (skill_data.gd): mana cost, strength
+## and its special properties. Used by the attack choice panel.
+
+const CombatRules := preload("res://scripts/battle/combat_rules.gd")
+
+
+static func cost_text(skill: Resource) -> String:
+	var cost := CombatRules.skill_mana_cost(skill)
+	return "Gratis" if cost == 0 else "%d mana" % cost
+
+
+## "Styrke 2,4x": the attack's worth compared with a plain attack.
+static func strength_text(skill: Resource) -> String:
+	return "Styrke %sx" % _decimal(CombatRules.skill_value(skill))
+
+
+## Short list of what is special about the attack.
+static func tags(skill: Resource) -> String:
+	var out: Array[String] = []
+	if skill.is_magic():
+		out.append("Magi")
+	if int(skill.hits) > 1:
+		out.append("%d treff" % int(skill.hits))
+	if float(skill.accuracy) >= 1.0:
+		out.append("Bommer aldri")
+	if float(skill.crit_bonus) >= 0.1:
+		out.append("Ofte kritisk")
+	if float(skill.defense_ignore) > 0.0:
+		out.append("Overser %d %% forsvar" % roundi(skill.defense_ignore * 100.0))
+	if float(skill.stun_chance) > 0.0:
+		out.append("Lammer %d %%" % roundi(skill.stun_chance * 100.0))
+	if float(skill.heal_percent) > 0.0:
+		out.append("Helbreder %d %%" % roundi(skill.heal_percent * 100.0))
+	if skill.guard:
+		out.append("Gir forsvar")
+	return "  -  ".join(out)
+
+
+static func _decimal(value: float) -> String:
+	return ("%.1f" % value).replace(".", ",")

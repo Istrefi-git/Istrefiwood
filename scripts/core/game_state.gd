@@ -20,6 +20,8 @@ const BATTLE_GRACE_MSEC := 5000
 signal stats_changed
 signal character_changed
 signal game_saved
+## New attacks were learned but all four slots are full: the player chooses.
+signal skill_choice_needed
 
 ## The active character (CharacterData), or null before one is created/loaded.
 var character: RefCounted = null
@@ -186,8 +188,13 @@ func add_xp(amount: int) -> void:
 	var gained: int = character.add_xp(amount)
 	if gained > 0:
 		Events.notification_requested.emit("Nivå opp! Du nådde nivå %d" % character.level)
+		var cls: Resource = character.get_class_data()
+		for id: String in character.recently_learned:
+			Events.notification_requested.emit("Nytt angrep: %s" % cls.find_skill(id).display_name)
 	stats_changed.emit()
 	save_game()
+	if not character.pending_skills.is_empty():
+		skill_choice_needed.emit()
 
 
 # -----------------------------------------------------------------------------
@@ -228,6 +235,8 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 			report["potions_found"] = int(rewards.get("potions", 0))
 			report["potions_added"] = c.add_potions(report["potions_found"])
 			report["levels_gained"] = c.add_xp(report["xp"])
+			report["skills_learned"] = c.recently_learned.duplicate()
+			report["skills_pending"] = c.pending_skills.duplicate()
 		"defeat":
 			# Nothing is lost except the fight: wake up in the village, half restored.
 			c.set_health(maxi(1, roundi(c.max_health * 0.5)))

@@ -63,5 +63,41 @@ func get_start_stats() -> Dictionary:
 	}
 
 @export_group("Kamp")
-## The class's combat skill (skill_data.gd).
+## The class's signature attack (skill_data.gd), known from the start.
 @export var skill: Resource
+## Every attack the class can learn (skill_data.gd), in unlock order. The
+## ones with unlock_level 1 are known from the start.
+@export var skills: Array[Resource] = []
+
+
+func find_skill(skill_id: String) -> Resource:
+	for s: Resource in skills:
+		if s.id == skill_id:
+			return s
+	return null
+
+
+## Ids of the attacks a new hero starts with.
+func starting_skill_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for s: Resource in skills:
+		if int(s.unlock_level) <= 1:
+			ids.append(s.id)
+	return ids
+
+
+## Attacks learned when reaching exactly this level.
+func skills_unlocked_at(level: int) -> Array[Resource]:
+	var out: Array[Resource] = []
+	for s: Resource in skills:
+		if int(s.unlock_level) == level and level > 1:
+			out.append(s)
+	return out
+
+
+## The next attack still to learn after `level`, or null.
+func next_skill_after(level: int) -> Resource:
+	for s: Resource in skills:
+		if int(s.unlock_level) > level:
+			return s
+	return null

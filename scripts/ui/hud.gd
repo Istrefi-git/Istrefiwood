@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Layout uses anchors so it adapts to any screen size / aspect ratio.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const SkillChoicePanel := preload("res://scripts/ui/skill_choice_panel.gd")
 const MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 
 var _portrait: Panel
@@ -47,7 +48,39 @@ func _ready() -> void:
 	Events.notification_requested.connect(show_toast)
 	Events.dialogue_started.connect(func() -> void: _talk_box.visible = false)
 	Events.dialogue_finished.connect(func(_source: Node) -> void: _talk_box.visible = _talk_hint.text != "")
+	GameState.skill_choice_needed.connect(_on_skill_choice_needed)
 	_refresh(false)
+	# A choice left open (e.g. the game was closed first, or an older save).
+	if GameState.character != null and not GameState.character.pending_skills.is_empty():
+		get_tree().create_timer(1.2).timeout.connect(_on_skill_choice_needed)
+
+
+# -----------------------------------------------------------------------------
+# Attack choice ("Mine angrep" and new attacks after a level-up)
+# -----------------------------------------------------------------------------
+
+var _skill_panel: CanvasLayer
+
+
+func open_skill_panel(pending: bool) -> void:
+	if is_instance_valid(_skill_panel) or GameState.character == null:
+		return
+	_skill_panel = CanvasLayer.new()
+	_skill_panel.set_script(SkillChoicePanel)
+	add_child(_skill_panel)
+	if pending:
+		_skill_panel.call("open_pending", GameState.character)
+	else:
+		_skill_panel.call("open_manage", GameState.character)
+
+
+func _on_skill_choice_needed() -> void:
+	if GameState.in_dialogue:
+		# Wait until the conversation that gave the XP is over.
+		await Events.dialogue_finished
+		await get_tree().process_frame
+	if GameState.character != null and not GameState.character.pending_skills.is_empty():
+		open_skill_panel(true)
 
 
 # -----------------------------------------------------------------------------
@@ -219,6 +252,11 @@ func _build_menu_button(root: Control) -> void:
 		else:
 			show_toast("Kunne ikke lagre spillet"))
 	box.add_child(save)
+	var skills := UIStyle.make_button("Mine angrep", false, 18, Vector2(280, 48))
+	skills.pressed.connect(func() -> void:
+		_menu.visible = false
+		open_skill_panel(false))
+	box.add_child(skills)
 	var to_menu := UIStyle.make_button("Lagre og gå til hovedmenyen", false, 18, Vector2(280, 48))
 	to_menu.pressed.connect(func() -> void:
 		GameState.save_game()

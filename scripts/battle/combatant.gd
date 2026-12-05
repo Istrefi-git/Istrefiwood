@@ -16,7 +16,13 @@ var speed := 1
 var potions := 0
 ## True after choosing "Forsvar": the next enemy attack is reduced.
 var defending := false
-## Player: skill_data.gd of the class. Monster: monster_data.gd.
+## Stunned: loses the next turn.
+var stunned := false
+## Was stunned last turn and cannot be stunned again right away.
+var stun_immune := false
+## Player only: the equipped attacks (skill_data.gd, up to 4).
+var skills: Array = []
+## Monster: its monster_data.gd.
 var source: Resource = null
 
 

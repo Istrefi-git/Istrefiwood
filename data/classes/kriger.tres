@@ -1,7 +1,14 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/character_class.gd" id="1_class"]
-[ext_resource type="Resource" path="res://data/skills/kraftslag.tres" id="2_skill"]
+[ext_resource type="Resource" path="res://data/skills/angrep.tres" id="s0"]
+[ext_resource type="Resource" path="res://data/skills/kraftslag.tres" id="s1"]
+[ext_resource type="Resource" path="res://data/skills/dobbelthugg.tres" id="s2"]
+[ext_resource type="Resource" path="res://data/skills/rustningsknuser.tres" id="s3"]
+[ext_resource type="Resource" path="res://data/skills/lammende_slag.tres" id="s4"]
+[ext_resource type="Resource" path="res://data/skills/virvelvind.tres" id="s5"]
+[ext_resource type="Resource" path="res://data/skills/jernvern.tres" id="s6"]
+[ext_resource type="Resource" path="res://data/skills/jordskjelv.tres" id="s7"]
 
 [resource]
 script = ExtResource("1_class")
@@ -37,4 +44,5 @@ cape_color = Color(0.478, 0.122, 0.102, 1)
 skin_color = Color(0.910, 0.706, 0.557, 1)
 hair_color = Color(0.420, 0.227, 0.118, 1)
 aura_color = Color(1.000, 0.478, 0.271, 1)
-skill = ExtResource("2_skill")
+skill = ExtResource("s1")
+skills = Array[Resource]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7")])

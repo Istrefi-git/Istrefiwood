@@ -10,7 +10,9 @@ signal continue_pressed
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 
-const ACTIONS := ["attack", "skill", "defend", "potion", "flee"]
+## The utility buttons under the attacks (keys 5-7).
+const UTILITY_ACTIONS := ["defend", "potion", "flee"]
+const MAX_ATTACK_SLOTS := 4
 const LOG_LINES := 4
 const LOG_LINES_COMPACT := 3
 
@@ -29,6 +31,9 @@ var _banner_label: Label
 var _log_box: VBoxContainer
 var _buttons: Dictionary = {}
 var _button_subtitles: Dictionary = {}
+## Action ids of all buttons, in key order ("skill_0".. then utilities).
+var actions: Array[String] = []
+var _skills: Array = []
 var _toast: Label
 var _player_sub: Label
 var _class_name := ""
@@ -49,11 +54,12 @@ func _ready() -> void:
 # Building
 # -----------------------------------------------------------------------------
 
-func build(player: RefCounted, cls: Resource, skill: Resource, enemy: RefCounted, monster: Resource) -> void:
+func build(player: RefCounted, cls: Resource, skills: Array, enemy: RefCounted, monster: Resource) -> void:
+	_skills = skills
 	_build_player_card(player, cls)
 	_build_enemy_card(enemy, monster, player.level)
 	_build_banner()
-	_build_log_and_actions(skill)
+	_build_log_and_actions(skills)
 	_build_toast()
 	set_player_stats(player.health, player.max_health, player.mana, player.max_mana, player.potions, false)
 	set_enemy_health(enemy.health, enemy.max_health, false)
@@ -192,7 +198,7 @@ func _build_banner() -> void:
 	_banner.visible = false
 
 
-func _build_log_and_actions(skill: Resource) -> void:
+func _build_log_and_actions(skills: Array) -> void:
 	var bottom := VBoxContainer.new()
 	bottom.anchor_left = 0.5
 	bottom.anchor_right = 0.5
@@ -202,11 +208,11 @@ func _build_log_and_actions(skill: Resource) -> void:
 	var half_width := minf(430.0, ScreenScale.ui_size.x * 0.5 - 10.0)
 	bottom.offset_left = -half_width
 	bottom.offset_right = half_width
-	bottom.offset_top = -178 if compact else -236
+	bottom.offset_top = -190 if compact else -262
 	bottom.offset_bottom = -8 if compact else -14
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.add_theme_constant_override("separation", 6 if compact else 10)
+	bottom.add_theme_constant_override("separation", 5 if compact else 8)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bottom)
 
@@ -215,7 +221,7 @@ func _build_log_and_actions(skill: Resource) -> void:
 	ls.content_margin_top = 4 if compact else 8
 	ls.content_margin_bottom = 4 if compact else 8
 	log_panel.add_theme_stylebox_override("panel", ls)
-	log_panel.custom_minimum_size = Vector2(0, 66 if compact else 112)
+	log_panel.custom_minimum_size = Vector2(0, 62 if compact else 104)
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(log_panel)
 	_log_box = VBoxContainer.new()
@@ -223,44 +229,62 @@ func _build_log_and_actions(skill: Resource) -> void:
 	_log_box.alignment = BoxContainer.ALIGNMENT_END
 	log_panel.add_child(_log_box)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
-	bottom.add_child(row)
-	var titles := {
-		"attack": "Angrep",
-		"skill": skill.display_name if skill else "Ferdighet",
-		"defend": "Forsvar",
-		"potion": "Helsedrikk",
-		"flee": "Flykt",
-	}
-	for i in ACTIONS.size():
-		var id: String = ACTIONS[i]
-		var button := Button.new()
-		button.custom_minimum_size = Vector2((half_width * 2.0 - 40.0) / 5.0, 62 if compact else 72)
-		UIStyle.style_button(button, id == "attack" or id == "skill", 19)
-		button.text = ""
-		button.pressed.connect(func() -> void: action_pressed.emit(id))
-		row.add_child(button)
-		var vb := VBoxContainer.new()
-		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		vb.add_theme_constant_override("separation", -2)
-		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(vb)
-		var dark := id == "attack" or id == "skill"
-		var title_text: String = "%d  %s" % [i + 1, titles[id]]
-		var title := UIStyle.make_label(title_text, 19 if title_text.length() <= 13 else 16, UIStyle.TEXT_DARK if dark else UIStyle.PARCHMENT, 0 if dark else 3)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		vb.add_child(title)
-		var subtitle := UIStyle.make_label("", 13, Color(0.25, 0.16, 0.08) if dark else Color(1, 1, 1, 0.75), 0 if dark else 2)
-		subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		vb.add_child(subtitle)
-		_buttons[id] = button
-		_button_subtitles[id] = subtitle
-	_button_subtitles["attack"].text = "Ingen kostnad"
+	# Row 1: the (up to) four attacks. Row 2: Forsvar, Helsedrikk, Flykt.
+	var attack_row := HBoxContainer.new()
+	attack_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	attack_row.add_theme_constant_override("separation", 8)
+	bottom.add_child(attack_row)
+	var util_row := HBoxContainer.new()
+	util_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	util_row.add_theme_constant_override("separation", 8)
+	bottom.add_child(util_row)
+
+	actions = []
+	var attack_width := (half_width * 2.0 - 8.0 * (MAX_ATTACK_SLOTS - 1)) / MAX_ATTACK_SLOTS
+	for i in mini(skills.size(), MAX_ATTACK_SLOTS):
+		var skill: Resource = skills[i]
+		var id := "skill_%d" % i
+		_add_button(attack_row, id, "%d  %s" % [i + 1, skill.display_name], true,
+			Vector2(attack_width, 58 if compact else 70), skill.description)
+	var util_titles := {"defend": "Forsvar", "potion": "Helsedrikk", "flee": "Flykt"}
+	var util_width := (half_width * 2.0 - 16.0) / 3.0
+	for i in UTILITY_ACTIONS.size():
+		var id: String = UTILITY_ACTIONS[i]
+		_add_button(util_row, id, "%d  %s" % [MAX_ATTACK_SLOTS + i + 1, util_titles[id]], false,
+			Vector2(util_width, 42 if compact else 50), "")
 	_button_subtitles["defend"].text = "Demper neste angrep"
 	_button_subtitles["flee"].text = "Forlat kampen"
+
+
+func _add_button(row: HBoxContainer, id: String, title_text: String, dark: bool, min_size: Vector2,
+		tooltip: String) -> void:
+	actions.append(id)
+	var button := Button.new()
+	button.custom_minimum_size = min_size
+	UIStyle.style_button(button, dark, 19)
+	button.text = ""
+	button.tooltip_text = tooltip
+	button.pressed.connect(func() -> void: action_pressed.emit(id))
+	row.add_child(button)
+	var box: BoxContainer = VBoxContainer.new() if dark else HBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", -2 if dark else 10)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(box)
+	var size := 19 if title_text.length() <= 14 else (17 if title_text.length() <= 18 else 15)
+	if not dark:
+		size = 17
+	var title := UIStyle.make_label(title_text, size, UIStyle.TEXT_DARK if dark else UIStyle.PARCHMENT, 0 if dark else 3)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var subtitle := UIStyle.make_label("", 13, Color(0.25, 0.16, 0.08) if dark else Color(1, 1, 1, 0.7), 0 if dark else 2)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	box.add_child(subtitle)
+	_buttons[id] = button
+	_button_subtitles[id] = subtitle
 
 
 func _build_toast() -> void:
@@ -271,8 +295,8 @@ func _build_toast() -> void:
 	_toast.anchor_bottom = 1.0
 	_toast.offset_left = -400
 	_toast.offset_right = 400
-	_toast.offset_top = -222 if ScreenScale.compact else -290
-	_toast.offset_bottom = -184 if ScreenScale.compact else -250
+	_toast.offset_top = -236 if ScreenScale.compact else -314
+	_toast.offset_bottom = -198 if ScreenScale.compact else -274
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.modulate.a = 0.0
 	_root.add_child(_toast)
@@ -346,21 +370,28 @@ func add_log(text: String, color: Color = UIStyle.PARCHMENT) -> void:
 
 ## Enables the buttons for the player's turn (with per-action availability).
 ## `availability`: action -> "" (allowed) or a short reason.
-func set_actions_enabled(enabled: bool, availability: Dictionary = {}, skill: Resource = null,
-		potions: int = -1) -> void:
-	for id: String in ACTIONS:
+func set_actions_enabled(enabled: bool, availability: Dictionary = {}, potions: int = -1) -> void:
+	for id: String in actions:
 		var button: Button = _buttons[id]
 		var reason: String = availability.get(id, "")
 		# Unavailable actions stay clickable but dimmed: pressing one explains why.
 		button.disabled = not enabled
 		button.modulate = Color(1, 1, 1, 1) if enabled and reason == "" else Color(0.75, 0.75, 0.75, 0.5)
-		button.tooltip_text = reason
-	if skill:
-		var sub: Label = _button_subtitles["skill"]
-		sub.text = "%d mana" % skill.mana_cost if availability.get("skill", "") == "" else "Ikke nok mana"
+	for i in _skills.size():
+		var id := "skill_%d" % i
+		if not _button_subtitles.has(id):
+			continue
+		var cost := CombatRules.skill_mana_cost(_skills[i])
+		var sub: Label = _button_subtitles[id]
+		if cost == 0:
+			sub.text = "Gratis"
+		elif availability.get(id, "") == "":
+			sub.text = "%d mana" % cost
+		else:
+			sub.text = "%d mana - for lite" % cost
 	if potions >= 0:
 		var psub: Label = _button_subtitles["potion"]
-		psub.text = "%d igjen" % potions if potions > 0 else "Ingen igjen"
+		psub.text = "x%d" % potions if potions > 0 else "tom"
 
 
 func show_toast(text: String) -> void:
@@ -438,7 +469,10 @@ func _continue_button(box: VBoxContainer) -> void:
 	var area: Resource = preload("res://scripts/data/area_registry.gd").find(GameState.current_area)
 	if area != null:
 		place = str(area.display_name).to_lower() if str(area.display_name).begins_with("Det ") else str(area.display_name)
-	var button := UIStyle.make_button("Tilbake til %s" % place, true, 22, Vector2(340, 58))
+	var label := "Tilbake til %s" % place
+	if GameState.character and not GameState.character.pending_skills.is_empty():
+		label = "Velg plass for nytt angrep"
+	var button := UIStyle.make_button(label, true, 22, Vector2(340, 58))
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(func() -> void:
 		button.disabled = true
@@ -493,6 +527,11 @@ func show_victory(report: Dictionary, monster_name: String, character: RefCounte
 			grid.add_child(UIStyle.make_label(names[key], 16, UIStyle.PARCHMENT, 3))
 			grid.add_child(UIStyle.make_label("%d  ->  %d" % [old[key], new[key]], 16, Color("7dffb2"), 3))
 		_centered(box, "Helse og mana er fullt gjenopprettet.", 15, Color(1, 1, 1, 0.8))
+		var cls: Resource = character.get_class_data()
+		for id: String in report.get("skills_learned", []):
+			_centered(box, "Nytt angrep: %s  (lagt til)" % cls.find_skill(id).display_name, 19, Color("9fd0ff"))
+		for id: String in report.get("skills_pending", []):
+			_centered(box, "Nytt angrep: %s  -  velg plass etter kampen" % cls.find_skill(id).display_name, 19, Color("9fd0ff"))
 	_continue_button(box)
 
 

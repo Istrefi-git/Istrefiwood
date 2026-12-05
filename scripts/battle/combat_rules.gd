@@ -24,6 +24,23 @@ const MAX_EVADE := 0.1
 const BASIC_ATTACK_POWER := 1.0
 const BASIC_ATTACK_ACCURACY := 0.95
 
+## --- Mana cost of attacks (see skill_value / skill_mana_cost) ---
+## Mana per unit of value above a plain attack: an attack worth 2x a normal
+## hit costs 15 mana, one worth 3x costs 30.
+const MANA_PER_VALUE := 15.0
+## Attacks worth at most this much (compared with a plain hit) are free.
+const FREE_VALUE_LIMIT := 1.12
+## Value of the extras an attack can have, in "plain hits":
+const VALUE_PER_HEAL := 3.0        # healing 10 % of max health = 0.3 hits
+const VALUE_PER_STUN := 1.0        # a 30 % stun chance = 0.3 hits
+const VALUE_OF_GUARD := 0.35       # attacking and defending in one turn
+const VALUE_PER_PIERCE := 0.35     # ignoring all defense = +35 % damage
+const VALUE_OF_MAGIC := 1.15       # magic faces only half the defense
+const VALUE_NEVER_MISS := 1.03     # cannot be dodged
+
+## Bosses resist stuns: the chance is multiplied by this.
+const BOSS_STUN_FACTOR := 0.5
+
 const POTION_HEAL_PERCENT := 0.35
 const POTION_MIN_HEAL := 30
 const MAX_POTIONS := 5
@@ -106,6 +123,46 @@ static func skill_heal_amount(c: Combatant, heal_percent: float) -> int:
 
 
 # -----------------------------------------------------------------------------
+# Attacks: value and mana cost
+# -----------------------------------------------------------------------------
+
+## How much an attack is worth compared with a plain "Angrep" (= 1.0):
+## damage per turn (power x hits, adjusted for hit chance, crits, defense
+## ignored and magic) plus the worth of its extras (healing, stun, guard).
+static func skill_value(skill: Resource) -> float:
+	var accuracy := float(skill.accuracy)
+	var hit_factor := minf(accuracy, 1.0) / BASIC_ATTACK_ACCURACY
+	if accuracy >= 1.0:
+		hit_factor *= VALUE_NEVER_MISS
+	var crit_factor := 1.0 + float(skill.crit_bonus) * (CRIT_MULTIPLIER - 1.0)
+	var pierce_factor := 1.0 + float(skill.defense_ignore) * VALUE_PER_PIERCE
+	var magic_factor := VALUE_OF_MAGIC if skill.is_magic() else 1.0
+	var damage := float(skill.power) * maxi(1, int(skill.hits)) * hit_factor * crit_factor * pierce_factor * magic_factor
+	var extras := float(skill.heal_percent) * VALUE_PER_HEAL + float(skill.stun_chance) * VALUE_PER_STUN
+	if skill.guard:
+		extras += VALUE_OF_GUARD
+	return damage + extras
+
+
+## Mana cost: free for attacks no better than a plain hit, otherwise
+## MANA_PER_VALUE per unit of value above 1.0, rounded to an even number.
+static func skill_mana_cost(skill: Resource) -> int:
+	if skill == null:
+		return 0
+	var value := skill_value(skill)
+	if value <= FREE_VALUE_LIMIT:
+		return 0
+	return maxi(4, roundi((value - 1.0) * MANA_PER_VALUE / 2.0) * 2)
+
+
+static func stun_chance_against(skill: Resource, target: Combatant) -> float:
+	var chance := float(skill.stun_chance)
+	if target.source != null and target.source.get("is_boss"):
+		chance *= BOSS_STUN_FACTOR
+	return chance
+
+
+# -----------------------------------------------------------------------------
 # Monsters and levels
 # -----------------------------------------------------------------------------
 
@@ -143,7 +200,8 @@ static func make_monster_combatant(monster: Resource, level: int) -> Combatant:
 
 
 ## Builds the player's combatant from the saved character (character_data.gd).
-static func make_player_combatant(character: RefCounted, skill: Resource) -> Combatant:
+## `skills`: the attacks the hero carries (skill_data.gd, at most 4).
+static func make_player_combatant(character: RefCounted, skills: Array) -> Combatant:
 	var c := Combatant.new()
 	c.is_player = true
 	c.display_name = character.character_name
@@ -156,7 +214,7 @@ static func make_player_combatant(character: RefCounted, skill: Resource) -> Com
 	c.defense = character.defense
 	c.speed = character.speed
 	c.potions = character.potions
-	c.source = skill
+	c.skills = skills.duplicate()
 	return c
 
 
