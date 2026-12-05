@@ -95,4 +95,5 @@ static func _action(a: Dictionary) -> Resource:
 	r.magic = bool(a.get("magic", false))
 	r.element = str(a.get("element", ""))
 	r.aoe = bool(a.get("aoe", false))
+	r.pierce = float(a.get("pierce", 0.0))
 	return r

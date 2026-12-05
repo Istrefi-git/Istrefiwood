@@ -404,8 +404,10 @@ func _build_mine_lord() -> void:
 	_cyl(_body, 0.5, 0.56, 0.35, armor, Vector3(0, 0.05, 0), Vector3.ZERO, false, 12)
 	_sph(_body, 0.62, skin, Vector3(0, 0.75, 0.04), Vector3(1.05, 0.95, 0.85), false, 14)
 	# Iron chest plate, chains and a lantern.
-	_box(_body, Vector3(0.9, 0.62, 0.2), metal, Vector3(0, 0.78, 0.42), Vector3(6, 0, 0), true)
-	_box(_body, Vector3(0.95, 0.08, 0.24), armor, Vector3(0, 0.5, 0.42), Vector3.ZERO, true)
+	_sph(_body, 0.5, metal, Vector3(0, 0.8, 0.2), Vector3(1.15, 0.9, 0.72), true, 12)
+	_box(_body, Vector3(0.12, 0.5, 0.1), Color("c9a24a"), Vector3(0, 0.82, 0.55), Vector3(6, 0, 0), true)
+	_cyl(_body, 0.58, 0.6, 0.12, Color("3a2a1a"), Vector3(0, 0.38, 0.02), Vector3.ZERO, true, 12)
+	_box(_body, Vector3(0.22, 0.18, 0.08), Color("c9a24a"), Vector3(0, 0.38, 0.58), Vector3.ZERO, true)
 	for k in 5:
 		_sph(_body, 0.05, Color("6a6a6a"), Vector3(-0.5 + k * 0.25, 1.05 - absf(k - 2) * 0.08, 0.5), Vector3(1.4, 1, 0.7), true, 6)
 	for sx: float in [-1.0, 1.0]:
@@ -432,11 +434,14 @@ func _build_mine_lord() -> void:
 		if side == 1:
 			_arm_r = shoulder
 			_elbow_r = elbow
-			var hammer := _pivot(Vector3(0, -0.65, 0.05), elbow, Vector3(30, 0, -12))
-			_cyl(hammer, 0.05, 0.05, 1.6, Color("4a3020"), Vector3(0, -0.7, 0), Vector3.ZERO, false, 7)
-			_box(hammer, Vector3(0.75, 0.42, 0.42), metal.darkened(0.25), Vector3(0, -1.5, 0), Vector3.ZERO, true)
-			_box(hammer, Vector3(0.8, 0.08, 0.46), Color("c9a24a"), Vector3(0, -1.5, 0), Vector3.ZERO, true)
-			_glow(hammer, 0.12, eye, Vector3(0, -1.5, 0.22), Vector3(1.4, 1.0, 0.3), 1.6, 8, 4)
+			# A great maul held out in front of the fist, head forward.
+			var hammer := _pivot(Vector3(0, -0.66, 0.08), elbow, Vector3(-62, 0, -6))
+			_cyl(hammer, 0.055, 0.055, 1.6, Color("4a3020"), Vector3(0, -0.5, 0), Vector3.ZERO, false, 7)
+			_sph(hammer, 0.08, metal.darkened(0.3), Vector3(0, 0.3, 0), Vector3.ONE, true, 6)
+			_box(hammer, Vector3(0.78, 0.42, 0.42), metal.darkened(0.25), Vector3(0, -1.25, 0), Vector3.ZERO, true)
+			for hx: float in [-0.24, 0.24]:
+				_box(hammer, Vector3(0.08, 0.46, 0.46), Color("c9a24a"), Vector3(hx, -1.25, 0), Vector3.ZERO, true)
+			_glow(hammer, 0.1, eye, Vector3(0, -1.25, 0.22), Vector3(1.4, 1.0, 0.3), 1.6, 8, 4)
 		else:
 			_arm_l = shoulder
 			_elbow_l = elbow

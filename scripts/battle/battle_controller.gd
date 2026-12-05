@@ -18,6 +18,11 @@ extends RefCounted
 ##   heal {target, amount, remaining}   mana {target, amount, remaining}
 ##   defend {actor}                     charge {actor, name, text}
 ##   blocked {text}                     victory {rewards}   defeat {}   fled {}
+##   Bosses (monster_data.gd boss_rules):
+##   phase {index, text}                shield_up {amount, text}
+##   shield_hit {absorbed, remaining}   shield_down {text}
+##   summon {name, text, turns}         summon_attack {name, text}
+##   summon_gone {text}
 
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
@@ -49,11 +54,22 @@ var character: RefCounted = null
 var _cooldowns: Dictionary = {}
 var _charging: Resource = null
 
+## Boss state (boss_rules): phases reached, shield, helper and weights.
+var _phases_done := 0
+var _shield_hp := 0
+var _shield_turns := 0
+var _summon_turns := 0
+var _weight_overrides: Dictionary = {}
+var _base_attack := 0
+var _base_speed := 0
+
 
 func setup(p: Combatant, e: Combatant, seed_value: int = -1) -> void:
 	player = p
 	enemy = e
 	monster = e.source
+	_base_attack = e.attack
+	_base_speed = e.speed
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
@@ -135,6 +151,7 @@ func player_act(action: String) -> Array:
 		if not enemy.is_alive():
 			_win(events)
 		else:
+			_check_phases(events)
 			state = State.ENEMY_TURN
 			events.append(_turn_event())
 		return events
@@ -192,7 +209,7 @@ func enemy_act() -> Array:
 	if action != null:
 		_charging = null
 	else:
-		action = EnemyAI.choose_action(enemy, monster, round_number, _cooldowns, rng)
+		action = EnemyAI.choose_action(enemy, monster, round_number, _cooldowns, rng, _weight_overrides)
 		if action.charge:
 			# Announce the charged attack; it is unleashed on the next enemy turn.
 			_charging = action
@@ -206,9 +223,11 @@ func enemy_act() -> Array:
 	events.append({"type": "action", "actor": "enemy", "id": action.id, "name": action.display_name,
 		"effect": action.style, "text": action.message % enemy.display_name})
 	var was_defending := player.defending
+	# An announced (charged) blow can be braced for fully, even an area attack.
+	var aoe: bool = bool(action.aoe) and not (action.charge and was_defending)
 	for i in maxi(1, int(action.hits)):
-		_resolve_hit(events, enemy, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus, 0.0,
-			bool(action.aoe))
+		_resolve_hit(events, enemy, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus,
+			action.pierce, aoe)
 		if not player.is_alive():
 			break
 	if was_defending:
@@ -219,6 +238,8 @@ func enemy_act() -> Array:
 		if healed > 0:
 			events.append({"type": "heal", "target": "enemy", "amount": healed, "remaining": enemy.health})
 
+	if player.is_alive():
+		_boss_helpers(events)
 	if not player.is_alive():
 		state = State.DEFEAT
 		events.append({"type": "message", "text": "%s faller om ..." % player.display_name})
@@ -226,6 +247,70 @@ func enemy_act() -> Array:
 		return events
 	_end_enemy_turn(events)
 	return events
+
+
+# -----------------------------------------------------------------------------
+# Bosses: phases, shields and helpers (monster_data.gd boss_rules)
+#   phases: [{below (health share), text, atk, speed, shield (share of max
+#            health), shield_turns, summon (bool), weights {action id: w}}]
+#   summon: {name, power, turns, text}
+# -----------------------------------------------------------------------------
+
+func _rules() -> Dictionary:
+	var r: Variant = monster.get("boss_rules") if monster != null else null
+	return r if r is Dictionary else {}
+
+
+## Starts every phase whose health threshold has been passed.
+func _check_phases(events: Array) -> void:
+	var phases: Array = _rules().get("phases", [])
+	while _phases_done < phases.size() and enemy.health_ratio() < float(phases[_phases_done].get("below", 0.0)):
+		var ph: Dictionary = phases[_phases_done]
+		_phases_done += 1
+		events.append({"type": "phase", "index": _phases_done, "text": str(ph.get("text", ""))})
+		if ph.has("atk"):
+			enemy.attack = roundi(_base_attack * float(ph["atk"]))
+		if ph.has("speed"):
+			enemy.speed = roundi(_base_speed * float(ph["speed"]))
+		if ph.has("weights"):
+			_weight_overrides = (ph["weights"] as Dictionary).duplicate()
+		if float(ph.get("shield", 0.0)) > 0.0:
+			_shield_hp = roundi(enemy.max_health * float(ph["shield"]))
+			_shield_turns = int(ph.get("shield_turns", 3))
+			events.append({"type": "shield_up", "amount": _shield_hp,
+				"text": "%s er beskyttet av et skjold (%d)." % [enemy.display_name, _shield_hp]})
+		if ph.get("summon", false):
+			var sm: Dictionary = _rules().get("summon", {})
+			_summon_turns = int(sm.get("turns", 3))
+			events.append({"type": "summon", "name": str(sm.get("name", "Hjelper")), "turns": _summon_turns,
+				"text": "%s kommer til unnsetning!" % str(sm.get("name", "En hjelper"))})
+
+
+## After the boss has acted: its helper strikes, and the shield fades.
+func _boss_helpers(events: Array) -> void:
+	if _summon_turns > 0:
+		var sm: Dictionary = _rules().get("summon", {})
+		events.append({"type": "summon_attack", "name": str(sm.get("name", "Hjelper")),
+			"text": str(sm.get("text", "Hjelperen angriper!"))})
+		_resolve_hit(events, enemy, player, float(sm.get("power", 0.4)), false, 0.9, 0.0, 0.0)
+		_summon_turns -= 1
+		if _summon_turns == 0:
+			events.append({"type": "summon_gone", "text": "%s flykter inn i mørket." % str(sm.get("name", "Hjelperen"))})
+	if _shield_hp > 0:
+		_shield_turns -= 1
+		if _shield_turns <= 0:
+			_shield_hp = 0
+			events.append({"type": "shield_down", "text": "Skjoldet rundt %s blekner bort." % enemy.display_name})
+
+
+## True while the enemy is winding up a charged attack (the hero should defend).
+func enemy_charging() -> bool:
+	return _charging != null
+
+
+## Shield left on the boss (for the UI).
+func shield_left() -> int:
+	return _shield_hp
 
 
 # -----------------------------------------------------------------------------
@@ -273,7 +358,17 @@ func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power
 	if not result["hit"]:
 		events.append({"type": "miss", "target": target, "text": "%s bommer!" % attacker.display_name})
 		return false
-	var taken := defender.take_damage(result["damage"])
+	var damage: int = result["damage"]
+	if defender == enemy and _shield_hp > 0:
+		var absorbed := mini(damage, _shield_hp)
+		_shield_hp -= absorbed
+		damage -= absorbed
+		events.append({"type": "shield_hit", "absorbed": absorbed, "remaining": _shield_hp})
+		if _shield_hp <= 0:
+			events.append({"type": "shield_down", "text": "Skjoldet rundt %s brister!" % enemy.display_name})
+		if damage <= 0:
+			return true
+	var taken := defender.take_damage(damage)
 	events.append({"type": "hit", "target": target, "amount": taken, "crit": result["crit"], "remaining": defender.health})
 	return true
 

@@ -352,7 +352,7 @@ static func create_ice_patch(size: Vector2) -> Node3D:
 	return patch
 
 
-static func create_wood_pile() -> Node3D:
+static func create_wood_pile(snow := true) -> Node3D:
 	var pile := Node3D.new()
 	pile.name = "WoodPile"
 	for row in 3:
@@ -360,7 +360,8 @@ static func create_wood_pile() -> Node3D:
 			var x := -0.6 + k * 0.4 + row * 0.2
 			PF.add_cylinder(pile, 0.17, 0.17, 1.4, Color("7a5230").darkened(0.05 * ((k + row) % 2)),
 				Vector3(x, 0.18 + row * 0.3, 0), 7, Vector3(90, 0, 0))
-	PF.add_box(pile, Vector3(1.6, 0.12, 1.5), SNOW, Vector3(0.0, 1.05, 0))
+	if snow:
+		PF.add_box(pile, Vector3(1.6, 0.12, 1.5), SNOW, Vector3(0.0, 1.05, 0))
 	PF.add_box_collider(pile, Vector3(1.7, 1.1, 1.5), Vector3(0, 0.55, 0))
 	return pile
 

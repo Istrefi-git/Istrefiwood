@@ -571,6 +571,8 @@ func _build_weapon() -> void:
 			_build_bow()
 		CharacterClass.Weapon.SWORD_AND_SHIELD:
 			_build_sword_and_shield()
+		CharacterClass.Weapon.PICKAXE:
+			_build_pickaxe()
 
 
 ## A pivot at the hand, rotated so its local +Y points straight up in the
@@ -606,6 +608,20 @@ func _build_greatsword() -> void:
 	_box(_body, Vector3(0.05, 0.62, 0.02), LEATHER, Vector3(0.0, 0.33, 0.165 * b), Vector3(-6, 0, -36))
 	_box(_body, Vector3(0.05, 0.62, 0.02), LEATHER, Vector3(0.0, 0.33, -0.17 * b), Vector3(6, 0, 36))
 	_box(_body, Vector3(0.06, 0.06, 0.025), accent, Vector3(-0.02, 0.36, 0.175 * b), Vector3(0, 0, -36), true)
+
+
+## Miners (villagers and the mine's monsters): a pickaxe in hand.
+func _build_pickaxe() -> void:
+	_r_shoulder_pose = -0.25
+	_r_elbow_pose = -0.85
+	var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
+	var pick := _pivot(Vector3(0, 0.0, 0.03), hand, Vector3(10, 0, 0))
+	_cyl(pick, 0.026, 0.03, 0.95, WOOD, Vector3(0, 0.28, 0), Vector3.ZERO, false, 8)
+	_box(pick, Vector3(0.07, 0.08, 0.07), STEEL_DARK, Vector3(0, 0.74, 0), Vector3.ZERO, true)
+	# Curved iron head: two tapering spikes.
+	for sz: float in [-1.0, 1.0]:
+		_box(pick, Vector3(0.05, 0.05, 0.22), STEEL, Vector3(0, 0.72, sz * 0.14), Vector3(sz * 14.0, 0, 0), true)
+		_prism(pick, Vector3(0.05, 0.12, 0.05), STEEL, Vector3(0, 0.68, sz * 0.28), Vector3(sz * -76.0, 0, 0), true)
 
 
 ## Blade along local -Y starting at y = 0 (with a fuller and a pointed tip).

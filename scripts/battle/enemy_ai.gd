@@ -7,8 +7,9 @@ const ENRAGE_THRESHOLD := 0.4
 
 
 ## `cooldowns`: action id -> turns left. Returns a monster_action.gd resource.
+## `overrides`: action id -> weight (boss phases change the pattern).
 static func choose_action(enemy: RefCounted, monster: Resource, round_number: int,
-		cooldowns: Dictionary, rng: RandomNumberGenerator) -> Resource:
+		cooldowns: Dictionary, rng: RandomNumberGenerator, overrides: Dictionary = {}) -> Resource:
 	var enraged: bool = enemy.health_ratio() < ENRAGE_THRESHOLD
 	var options: Array[Resource] = []
 	var weights: Array[float] = []
@@ -18,6 +19,8 @@ static func choose_action(enemy: RefCounted, monster: Resource, round_number: in
 		var w: float = action.weight
 		if enraged and action.enrage_weight > 0.0:
 			w = action.enrage_weight
+		if overrides.has(action.id):
+			w = float(overrides[action.id])
 		if w <= 0.0:
 			continue
 		options.append(action)

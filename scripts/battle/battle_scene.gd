@@ -110,6 +110,11 @@ var _turn_ring: MeshInstance3D
 var _turn_ring_mat: StandardMaterial3D
 var _shield: Node3D
 var _charge_aura: Node3D
+## Boss extras: the boss's shield bubble and its summoned helper.
+var _enemy_shield: Node3D
+var _helper: Node3D
+## True when a shield hit already played the strike for the next "hit".
+var _skip_deliver := false
 
 var _busy := false
 var _finished := false
@@ -185,6 +190,8 @@ func _process(delta: float) -> void:
 		_player_model.call("animate", delta, _player_move)
 	if _enemy_model:
 		_enemy_model.call("animate", delta, _enemy_move)
+	if _helper:
+		_helper.call("animate", delta, 0.0)
 	if _turn_ring and _turn_ring.visible:
 		_turn_ring.rotation.y += delta * 0.8
 
@@ -359,6 +366,48 @@ func _play(events: Array) -> void:
 					_vfx.clear_node(_charge_aura)
 					_charge_aura = null
 				await _wait(0.8)
+			"phase":
+				await _play_phase(ev)
+			"shield_up":
+				_ui.add_log(ev["text"], Color("b9a8ff"))
+				if _enemy_shield == null:
+					_enemy_shield = _vfx.shield(_enemy_root.position + Vector3(0, _height("enemy") * 0.5, 0),
+						Color(0.65, 0.45, 1.0), maxf(1.3, _height("enemy") * 0.6))
+				_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") * 0.6, 0), Color(0.75, 0.6, 1.0), 24)
+				await _wait(0.6)
+			"shield_hit":
+				await _deliver("enemy")
+				_skip_deliver = true
+				var top := _enemy_root.position + Vector3(0, _height("enemy") + 0.1, 0)
+				_vfx.damage_number(top, "-%d" % int(ev["absorbed"]), Color(0.7, 0.6, 1.0), false, "SKJOLD")
+				_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") * 0.55, 0), Color(0.75, 0.6, 1.0), 10)
+				await _wait(0.35)
+			"shield_down":
+				_ui.add_log(ev["text"], Color("b9a8ff"))
+				if _enemy_shield:
+					_vfx.clear_node(_enemy_shield)
+					_enemy_shield = null
+				_vfx.burst(_enemy_root.position + Vector3(0, _height("enemy") * 0.55, 0), Color(0.7, 0.55, 1.0), 26, 4.0)
+				await _wait(0.4)
+			"summon":
+				_ui.add_log(ev["text"], COLOR_LOG_ENEMY)
+				_ui.show_toast(ev["text"])
+				_spawn_helper(str(ev["name"]))
+				await _wait(0.7)
+			"summon_attack":
+				_ui.add_log(ev["text"], COLOR_LOG_ENEMY)
+				_current_actor = "enemy"
+				_current_effect = "slash"
+				await _helper_lunge()
+			"summon_gone":
+				_ui.add_log(ev["text"], COLOR_LOG_INFO)
+				if _helper:
+					var h := _helper
+					_helper = null
+					var tw := create_tween()
+					tw.tween_property(h, "position", h.position + Vector3(3.0, 0, -3.0), 0.5)
+					tw.tween_callback(h.queue_free)
+				await _wait(0.3)
 			"turn":
 				next_turn = ev["who"]
 				if next_turn == "enemy":
@@ -414,6 +463,7 @@ func _is_melee_player() -> bool:
 
 
 func _play_action(ev: Dictionary) -> void:
+	_skip_deliver = false
 	_current_actor = ev["actor"]
 	_current_effect = ev["effect"]
 	_hit_index = 0
@@ -640,6 +690,57 @@ func _monster_color(style: String) -> Color:
 	return MONSTER_FX.get(style, {}).get("color", Color(1, 1, 1))
 
 
+## A boss changes phase: big announcement, flash and shake.
+func _play_phase(ev: Dictionary) -> void:
+	var text := str(ev["text"])
+	_ui.add_log(text, Color("ffb07a"))
+	_ui.show_toast(text)
+	_vfx.flash(_enemy_model, Color(1.0, 0.4, 0.3), 0.5)
+	_vfx.ring(Vector3(_enemy_root.position.x, 0, _enemy_root.position.z), Color(1.0, 0.5, 0.3), 6.0, 0.6)
+	_vfx.shake(0.8)
+	await _wait(1.1)
+
+
+## A small helper (summoned by a boss) at the boss's side.
+func _spawn_helper(helper_name: String) -> void:
+	if _helper:
+		return
+	var helper_monster: Resource = null
+	for m in MonsterRegistry.get_all():
+		if m.display_name == helper_name:
+			helper_monster = m
+			break
+	if helper_monster == null:
+		helper_monster = MonsterRegistry.find("gruvegoblin")
+	_helper = Node3D.new()
+	_helper.set_script(MonsterModel)
+	add_child(_helper)
+	_helper.call("build_monster", helper_monster)
+	_helper.scale = Vector3.ONE * 1.2
+	var home := _enemy_root.position + Vector3(-0.9, 0, 1.6)
+	_helper.position = home + Vector3(2.5, 0, -2.5)
+	_helper.rotation.y = deg_to_rad(-70)
+	_helper.set_meta("home", home)
+	var tw := create_tween()
+	tw.tween_property(_helper, "position", home, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_vfx.burst(home + Vector3(0, 0.5, 0), Color(0.8, 0.7, 0.5), 16, 2.5)
+
+
+## The helper runs at the hero and strikes (the hit event follows).
+func _helper_lunge() -> void:
+	if _helper == null:
+		return
+	var home: Vector3 = _helper.get_meta("home")
+	var target := _player_root.position + Vector3(1.1, 0, 0.4)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_helper, "position", target, 0.22).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_helper, "attack_pose", 1.0, 0.22)
+	await tw.finished
+	var back := create_tween().set_parallel(true)
+	back.tween_property(_helper, "attack_pose", 0.0, 0.15).set_delay(0.12)
+	back.tween_property(_helper, "position", home, 0.3).set_delay(0.25)
+
+
 func _release_player() -> void:
 	create_tween().tween_property(_player_model, "attack_pose", 0.0, 0.15)
 
@@ -660,7 +761,10 @@ func _height(target: String) -> float:
 
 func _play_hit(ev: Dictionary) -> void:
 	var target: String = ev["target"]
-	await _deliver(target)
+	if _skip_deliver and target == "enemy":
+		_skip_deliver = false
+	else:
+		await _deliver(target)
 	_hit_index += 1
 	var on_player := target == "player"
 	var root := _player_root if on_player else _enemy_root

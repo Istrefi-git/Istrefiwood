@@ -48,6 +48,9 @@ func _run() -> void:
 	_test_wilds()
 	_test_monsters()
 	_test_balance()
+	_test_bosses()
+	_test_boss_persistence()
+	_test_dungeons()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -255,8 +258,12 @@ func _hero(cls_id: String, level: int, gear_level: int) -> RefCounted:
 ## best expected damage it can pay for.
 func _player_choice(bc: RefCounted) -> String:
 	var p = bc.player
-	if p.health < p.max_health * 0.33 and p.potions > 0:
+	var boss: bool = bc.monster != null and bc.monster.is_boss
+	if p.health < p.max_health * (0.4 if boss else 0.33) and p.potions > 0:
 		return "potion"
+	# A charged blow is announced a turn ahead: brace for it.
+	if bc.enemy_charging() and p.health < p.max_health * 0.85:
+		return "defend"
 	var best := "attack"
 	var best_value := -1.0
 	for i in p.skills.size():
@@ -360,3 +367,195 @@ func _test_balance() -> void:
 	print("  Seier likt/oransje/rødt: %.0f%% / %.0f%% / %.0f%%" % [even / 12 * 100, orange / 12 * 100, red / 12 * 100])
 	check(orange_lost > even_lost * 1.3, "Balanse: oransje monstre koster mer helse enn gule")
 	check(red / 12 < even / 12 - 0.15, "Balanse: røde monstre er virkelig farlige (%.0f%% seier)" % (red / 12 * 100))
+
+
+# -----------------------------------------------------------------------------
+# Del 4-5: bosses, dungeons and secrets
+# -----------------------------------------------------------------------------
+
+func _boss_fight(monster_id: String, level: int, cls_id: String = "kriger") -> RefCounted:
+	var template := _hero(cls_id, level, level)
+	var p = CombatRules.make_player_combatant(gs.character, template.skills)
+	for k in ["max_health", "max_mana", "attack", "defense", "speed", "potions", "mana_potions"]:
+		p.set(k, template.get(k))
+	p.health = p.max_health
+	p.mana = p.max_mana
+	var bc := BattleController.new()
+	bc.setup(p, CombatRules.make_monster_combatant(MonsterRegistry.find(monster_id), level), 42)
+	bc.start()
+	if not bc.is_player_turn():
+		bc.enemy_act()
+	return bc
+
+
+func _types(events: Array) -> Array:
+	var out := []
+	for e: Dictionary in events:
+		out.append(str(e.get("type", "")))
+	return out
+
+
+func _test_bosses() -> void:
+	# Gruvens herre: a helper at 2/3 health, rage below 1/3.
+	var bc := _boss_fight("gruvens_herre", 30)
+	var base_attack: int = bc.enemy.attack
+	bc.player.health = bc.player.max_health * 10
+	bc.player.max_health = bc.player.health
+	bc.enemy.health = int(bc.enemy.max_health * 0.62)
+	var ev: Array = bc.player_act(BattleController.ACTION_ATTACK)
+	check("phase" in _types(ev) and "summon" in _types(ev), "Gruvens herre: fase 2 ved 2/3 helse kaller inn en gruvegoblin")
+	var helper_hits := 0
+	var gone := false
+	for i in 4:
+		if bc.is_over():
+			break
+		var ev2: Array = bc.enemy_act()
+		if "summon_attack" in _types(ev2):
+			helper_hits += 1
+		if "summon_gone" in _types(ev2):
+			gone = true
+		if bc.is_player_turn():
+			bc.player_act(BattleController.ACTION_DEFEND)
+	check(helper_hits == 3 and gone, "Gruvens herre: hjelperen angriper i 3 runder og forsvinner (%d)" % helper_hits)
+	bc.enemy.health = int(bc.enemy.max_health * 0.3)
+	if not bc.is_player_turn():
+		bc.enemy_act()
+	ev = bc.player_act(BattleController.ACTION_DEFEND)
+	ev = bc.enemy_act()
+	if bc.is_player_turn():
+		ev = bc.player_act(BattleController.ACTION_ATTACK)
+	check(bc.enemy.attack >= base_attack * 1.15, "Gruvens herre: blir farligere under 1/3 helse (%d -> %d)" % [base_attack, bc.enemy.attack])
+
+	# Den falne vokteren: a shield that eats damage first.
+	bc = _boss_fight("den_falne_vokteren", 40, "magiker")
+	bc.player.max_health *= 10
+	bc.player.health = bc.player.max_health
+	bc.enemy.health = int(bc.enemy.max_health * 0.65)
+	ev = bc.player_act(BattleController.ACTION_ATTACK)
+	check("shield_up" in _types(ev) and bc.shield_left() > 0, "Den falne vokteren: skjold i fase 2 (%d)" % bc.shield_left())
+	var shield_before: int = bc.shield_left()
+	var hp_before: int = bc.enemy.health
+	if not bc.is_player_turn():
+		bc.enemy_act()
+	if bc.is_player_turn() and bc.shield_left() > 0:
+		shield_before = bc.shield_left()
+		ev = bc.player_act(BattleController.ACTION_ATTACK)
+		if "shield_hit" in _types(ev):
+			check(bc.shield_left() < shield_before, "Den falne vokteren: skjoldet tar skaden først")
+			check(bc.enemy.health == hp_before or bc.shield_left() == 0, "Den falne vokteren: helsen er urørt så lenge skjoldet holder")
+	# The shield fades after a few turns even if it is not broken.
+	var faded := false
+	for i in 6:
+		if bc.is_over():
+			break
+		if bc.is_player_turn():
+			bc.player_act(BattleController.ACTION_DEFEND)
+		else:
+			if "shield_down" in _types(bc.enemy_act()):
+				faded = true
+	check(faded or bc.shield_left() == 0, "Den falne vokteren: skjoldet forsvinner etter noen runder")
+
+	# Bosses are a real fight for a hero of their level, but winnable.
+	for boss: Array in [["gruvens_herre", 30]]:
+		var win := 0.0
+		var worst := 1.0
+		var turns := 0.0
+		for cls_id: String in CLASSES:
+			var r := _simulate(cls_id, boss[0], boss[1], boss[1], 40, 300)
+			win += r["win"]
+			worst = minf(worst, r["win"])
+			turns += r["turns"]
+			print("  %s nv%d mot %s: seier %.0f%%, %.1f runder, %.0f%% helse, %.1f drikker" % [cls_id, boss[1], boss[0],
+				r["win"] * 100, r["turns"], r["lost"] * 100, r["potions"]])
+		check(win / 4.0 >= 0.7 and worst >= 0.45, "Boss %s: kan vinnes av alle klasser på riktig nivå (snitt %.0f%%, verst %.0f%%)" % [boss[0], win / 4.0 * 100, worst * 100])
+		check(win / 4.0 < 1.0, "Boss %s: er en ekte utfordring (ikke 100%% seier for alle)" % boss[0])
+		check(turns / 4.0 >= 8.0, "Boss %s: en lang kamp (%.1f runder)" % [boss[0], turns / 4.0])
+
+
+func _test_boss_persistence() -> void:
+	_new("kriger", 30)
+	var m := MonsterRegistry.find("gruvens_herre")
+	check(m.is_boss and m.respawn_seconds >= 600, "Gruvens herre er en boss som kommer tilbake etter lang tid")
+	check(gs.is_spawn_available("gd_boss", m.respawn_seconds), "Bossen er der før den er slått")
+	gs.pending_battle = {"monster_id": "gruvens_herre", "level": 30, "spawn_id": "gd_boss",
+		"return_position": Vector3.ZERO, "arena": "mine"}
+	gs.in_battle = true
+	gs.finish_battle("victory", 100, 20, 2, {"xp": 10, "gold": 5, "items": []})
+	gs.in_battle = false
+	check(gs.get_flag("boss_gruvens_herre"), "Seier gir flagget boss_gruvens_herre")
+	check(not gs.is_spawn_available("gd_boss", m.respawn_seconds), "Bossen er borte rett etter seieren")
+	gs.save_game()
+	gs.defeated_spawns.clear()
+	gs.load_saved_game()
+	check(gs.get_flag("boss_gruvens_herre") and int(gs.flags.get("boss_count_gruvens_herre", 0)) == 1,
+		"Bossflagg og antall overlever lagring og lasting")
+	check(not gs.is_spawn_available("gd_boss", m.respawn_seconds), "Bossen kommer ikke tilbake ved å laste spillet på nytt")
+	check(gs.boss_respawn_left("gd_boss", m.respawn_seconds) > m.respawn_seconds - 60, "Tid til bossen er tilbake telles")
+	gs.flags["boss_time_gd_boss"] = Time.get_unix_time_from_system() - m.respawn_seconds - 5
+	check(gs.is_spawn_available("gd_boss", m.respawn_seconds), "Bossen kommer tilbake når tiden er ute")
+	check(gs.get_flag("boss_gruvens_herre"), "Flagget for slått boss blir stående for alltid")
+
+
+func _test_dungeons() -> void:
+	var Builder := load("res://scripts/world/dungeon_builder.gd")
+	for id: String in ["gruve", "gruvedypet"]:
+		var area: Resource = AreaRegistry.find(id)
+		check(area != null, "Dungeon %s finnes" % id)
+		if area == null:
+			continue
+		var b: Node3D = Builder.new()
+		b.set("area", area)
+		var spots := {"start": area.start_position, "utgang": area.exit_position}
+		for e: Dictionary in area.encounters:
+			spots["kamp " + str(e["id"])] = e["position"]
+		for c: Dictionary in area.chests:
+			spots["kiste " + str(c["id"])] = c["position"]
+		for pk: Dictionary in area.pickups:
+			spots["ting " + str(pk["id"])] = pk["position"]
+		for n: Dictionary in area.npcs:
+			spots["npc " + str(n["id"])] = n["position"]
+		for ch in AreaRegistry.children_of(id):
+			spots["inngang " + str(ch.id)] = ch.entrance_position
+		var bad := []
+		for key: String in spots:
+			if not b.call("is_walkable", spots[key]):
+				bad.append(key)
+		check(bad.is_empty(), "%s: alt ligger på gulvet (%s)" % [id, str(bad)])
+		var secrets: Array = area.layout.get("secrets", [])
+		check(secrets.size() >= 1, "%s har en hemmelig vegg" % id)
+		for sc: Dictionary in secrets:
+			check(b.call("is_walkable", sc["at"]), "%s: hemmelig vegg %s står i en gang" % [id, sc["id"]])
+			var hidden_has_chest := false
+			for c: Dictionary in area.chests:
+				for r: Dictionary in area.layout["rooms"]:
+					if str(r["id"]) in sc["hidden"] and Rect2(Vector2(r["c"]) - Vector2(r["s"]) * 0.5, r["s"]).has_point(c["position"]):
+						hidden_has_chest = true
+			check(hidden_has_chest, "%s: det skjulte rommet bak %s har en kiste" % [id, sc["id"]])
+		# Monster levels belong to the place, not to the hero.
+		var lo := 99
+		var hi := 0
+		for e: Dictionary in area.encounters:
+			lo = mini(lo, int(e["level"]))
+			hi = maxi(hi, int(e["level"]))
+		check(lo >= 20 and hi <= 30, "%s: monsternivå %d-%d passer gruven (20-30)" % [id, lo, hi])
+		b.free()
+	var deep: Resource = AreaRegistry.find("gruvedypet")
+	var has_boss := false
+	var boss_chest := false
+	for e: Dictionary in deep.encounters:
+		if str(e["monster"]) == "gruvens_herre":
+			has_boss = true
+	for c: Dictionary in deep.chests:
+		if str(c.get("tier", "")) == "boss" and str(c.get("boss", "")) == "gd_boss":
+			boss_chest = true
+	check(has_boss and boss_chest, "Gruvedypet: Gruvens herre har bosshall og bosskiste")
+	check(str(deep.parent) == "gruve" and str(AreaRegistry.find("gruve").parent) == "skyggeskog",
+		"Gruven nås fra Skyggenes skog, og dypet fra gruven")
+	check(int(deep.requires_level) > int(AreaRegistry.find("gruve").requires_level), "Gruvedypet krever høyere nivå enn gruven")
+	# Secret walls: the flag is saved, and an opened wall stays open.
+	_new("kriger", 22)
+	gs.flags["secret_gruve_lagervegg"] = true
+	gs.save_game()
+	gs.flags.clear()
+	gs.load_saved_game()
+	check(gs.get_flag("secret_gruve_lagervegg"), "En åpnet hemmelig vegg huskes etter lasting")

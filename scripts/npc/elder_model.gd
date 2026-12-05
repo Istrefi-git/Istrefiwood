@@ -37,7 +37,7 @@ const PRESETS := {
 		"primary": "b8c0ca", "secondary": "5a3a24", "accent": "c9a24a", "skin": "f0c4a0", "hair": "a83a2a", "aura": "ffd0a0"},
 	"laerd": {"armor": 1, "headgear": 1, "weapon": 1, "cape": false, "bulk": 0.9,
 		"primary": "6a3a7a", "secondary": "3a2048", "accent": "d9a943", "skin": "e8c0a0", "hair": "a0a0a8", "aura": "c8a0ff"},
-	"gruvearbeider": {"armor": 2, "headgear": 4, "weapon": 0, "cape": false, "bulk": 1.1,
+	"gruvearbeider": {"armor": 2, "headgear": 4, "weapon": 4, "cape": false, "bulk": 1.1,
 		"primary": "6a5a48", "secondary": "3a3028", "accent": "e0b04a", "skin": "d09a74", "hair": "3a2a1a", "aura": "ffd27a"},
 	"ylva": {"armor": 2, "headgear": 2, "weapon": 2, "cape": true, "bulk": 0.96,
 		"primary": "d8dde4", "secondary": "6b5a4a", "accent": "9fb8d0", "cape_color": "e8ecf2", "skin": "f2d0b4", "hair": "f0e8d8", "aura": "c8ecff"},

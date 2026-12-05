@@ -87,6 +87,8 @@ func _card(anchor_right: bool) -> VBoxContainer:
 		panel.anchor_right = 1.0
 		panel.offset_left = -width - margin
 		panel.offset_right = -margin
+		# Long names make the card wider: let it grow towards the centre.
+		panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	else:
 		panel.offset_left = margin
 		panel.offset_right = width + margin
@@ -164,15 +166,32 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.add_child(UIStyle.make_label("BOSS", 15, Color("ffe08a"), 3))
 		top.add_child(badge)
-	_enemy_name = UIStyle.make_label(monster.display_name.to_upper(), 22, UIStyle.PARCHMENT, 5)
+	# Long names (and the BOSS badge) get a smaller font so the card stays narrow.
+	var name_len: int = monster.display_name.length() + (5 if monster.is_boss else 0)
+	var name_size := 22 if name_len <= 18 else (19 if name_len <= 22 else 16)
+	_enemy_name = UIStyle.make_label(monster.display_name.to_upper(), name_size, UIStyle.PARCHMENT, 5)
 	top.add_child(_enemy_name)
-	_enemy_level = UIStyle.make_label("-  NIVÅ %d" % enemy.level, 18,
+	_enemy_level = UIStyle.make_label("-  NIVÅ %d" % enemy.level, mini(18, name_size),
 		CombatRules.difficulty_color(enemy.level, player_level), 4)
 	_enemy_level.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(_enemy_level)
 	var hp := _bar_row(box, "Helse", Color("c0392b") if monster.is_boss else UIStyle.HP_COLOR, 20)
 	_enemy_hp = hp[0]
 	_enemy_hp_text = hp[1]
+	# Boss phases: thin gold marks on the health bar where the pattern changes.
+	var rules: Variant = monster.get("boss_rules")
+	if rules is Dictionary:
+		for ph: Dictionary in (rules as Dictionary).get("phases", []):
+			var mark := ColorRect.new()
+			mark.color = Color("ffd27a")
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mark.anchor_left = float(ph.get("below", 0.5))
+			mark.anchor_right = mark.anchor_left
+			mark.anchor_top = 0.0
+			mark.anchor_bottom = 1.0
+			mark.offset_left = -1.5
+			mark.offset_right = 1.5
+			_enemy_hp.add_child(mark)
 	var desc := UIStyle.make_label(monster.description, 12, Color(1, 1, 1, 0.7), 2)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(280, 0)

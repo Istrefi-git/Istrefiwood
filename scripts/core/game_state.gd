@@ -363,6 +363,7 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 		"victory":
 			defeated_spawns[str(pending_battle.get("spawn_id", ""))] = Time.get_ticks_msec()
 			var monster_id := str(pending_battle.get("monster_id", ""))
+			_record_boss(monster_id, str(pending_battle.get("spawn_id", "")))
 			report["quests_progressed"] = c.quests.record_kill(monster_id)
 			report["xp"] = int(rewards.get("xp", 0))
 			report["potions_found"] = int(rewards.get("potions", 0))
@@ -460,10 +461,35 @@ func leave_area() -> void:
 
 
 ## True if the monster of this spawn is alive (not defeated recently).
+## Bosses are remembered in the save (real time), other monsters only for
+## this session.
 func is_spawn_available(spawn_id: String, respawn_seconds: float) -> bool:
+	var boss_time: Variant = flags.get("boss_time_" + spawn_id)
+	if boss_time != null and Time.get_unix_time_from_system() - float(boss_time) < respawn_seconds:
+		return false
 	if not defeated_spawns.has(spawn_id):
 		return true
 	return Time.get_ticks_msec() - int(defeated_spawns[spawn_id]) >= respawn_seconds * 1000.0
+
+
+## Seconds until a beaten boss is back (0 = it is there).
+func boss_respawn_left(spawn_id: String, respawn_seconds: float) -> float:
+	var boss_time: Variant = flags.get("boss_time_" + spawn_id)
+	if boss_time == null:
+		return 0.0
+	return maxf(0.0, respawn_seconds - (Time.get_unix_time_from_system() - float(boss_time)))
+
+
+## A beaten boss: "boss_<monster>" stays true for ever (quests, boss chests,
+## doors), "boss_time_<spawn>" holds when, for its return.
+func _record_boss(monster_id: String, spawn_id: String) -> void:
+	var m: Resource = preload("res://scripts/data/monster_registry.gd").find(monster_id)
+	if m == null or not m.is_boss:
+		return
+	flags["boss_" + monster_id] = true
+	flags["boss_count_" + monster_id] = int(flags.get("boss_count_" + monster_id, 0)) + 1
+	if spawn_id != "" and spawn_id != "test":
+		flags["boss_time_" + spawn_id] = Time.get_unix_time_from_system()
 
 
 func _stat_snapshot() -> Dictionary:

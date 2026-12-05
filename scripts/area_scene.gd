@@ -91,6 +91,11 @@ func _ready() -> void:
 			chest.call("setup", c)
 			_put(chest, c["position"], float(c.get("rot", 0.0)))
 
+	if builder.has_method("register_hidden"):
+		for n in get_children():
+			if n is Node3D and n != builder and n != _player and n != _camera:
+				builder.call("register_hidden", n)
+
 	var spawn: Vector3 = builder.call("get_player_spawn")
 	if GameState.spawn_position is Vector3:
 		spawn = GameState.spawn_position

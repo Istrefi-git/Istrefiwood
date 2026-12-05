@@ -30,6 +30,8 @@ extends Resource
 @export var element := ""
 ## Area attack: cannot be softened by "Forsvar" as much (bosses).
 @export var aoe := false
+## Share of the hero's defense the blow ignores (bosses: crushing blows).
+@export_range(0.0, 1.0) var pierce := 0.0
 ## Visual style: "slash", "heavy_slash", "bite", "claws", "heavy_bite",
 ## "branch", "roots", "wrath", and for phase 6 monsters "slam", "spell",
 ## "shadow", "frost", "arrow", "rock", "breath", "smite".
