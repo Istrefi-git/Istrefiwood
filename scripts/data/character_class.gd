@@ -6,7 +6,7 @@ extends Resource
 ## appearance) is kept here, so adding a new class means adding one file.
 
 enum Armor { HEAVY, ROBE, LEATHER, PLATE }
-enum Headgear { HORNED_HELM, WIZARD_HAT, HOOD, GREAT_HELM }
+enum Headgear { HORNED_HELM, WIZARD_HAT, HOOD, GREAT_HELM, NONE }
 enum Weapon { GREATSWORD, STAFF, BOW, SWORD_AND_SHIELD }
 
 @export var id := ""

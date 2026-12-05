@@ -98,9 +98,10 @@ scripts/
   core/input_setup.gd    Registers keyboard input actions
   camera/iso_camera.gd   Fixed isometric camera, smooth follow, zoom
   player/player.gd       Keyboard + tap-to-move (pathfinding) + interaction
-  characters/character_model.gd  Procedural hero model per class + walk animation
+  characters/character_model.gd  Stylised human model (rig with knees/elbows, face, hair),
+                         class armour and weapons, walk animation, merged meshes
   npc/npc.gd             Dialogue lines, XP reward, faces the player
-  npc/elder_model.gd     Elder Maren's model
+  npc/elder_model.gd     Elder Maren (reuses the human character model)
   ui/hud.gd, ui/dialogue_box.gd, ui/ui_style.gd
   world/greenvale_builder.gd  Village layout data + building + nav bake
   world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging

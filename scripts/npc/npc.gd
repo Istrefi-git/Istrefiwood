@@ -30,7 +30,7 @@ var _talk_target: Node3D = null
 var _rest_yaw := 0.0
 var _time := 0.0
 
-@onready var _visual: Node3D = $Visual # elder_model.gd
+@onready var _visual: Node3D = $Visual # elder_model.gd (human character model)
 @onready var _marker: Label3D = $QuestMarker
 @onready var _name_label: Label3D = $NameLabel
 @onready var _body: StaticBody3D = $Body
@@ -74,8 +74,8 @@ func _set_marker_met() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_visual.call("animate", delta)
-	_marker.position.y = 2.75 + sin(_time * 3.0) * 0.08
+	_visual.call("animate", delta, 0.0)
+	_marker.position.y = 3.15 + sin(_time * 3.0) * 0.08
 
 	# Turn to face the player while talking, then ease back to the resting pose.
 	var desired_yaw := _rest_yaw

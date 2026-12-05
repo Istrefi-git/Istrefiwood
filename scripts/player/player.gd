@@ -12,6 +12,7 @@ extends CharacterBody3D
 const NPC_LAYER_MASK := 4 # physics layer 3
 const HOLD_RETARGET_INTERVAL := 0.15
 const STUCK_TIME_LIMIT := 0.6
+const WORLD_MODEL_SCALE := 1.2
 
 ## Walking speed is derived from the character's Hastighet stat in _ready().
 @export var move_speed := 5.2
@@ -94,6 +95,8 @@ func _physics_process(delta: float) -> void:
 ## Builds the model for the active class and sets the walking speed.
 func _apply_character() -> void:
 	_visual.call("apply_class", GameState.get_class_data())
+	# Slightly larger than life so the hero reads well from the isometric camera.
+	_visual.scale = Vector3.ONE * WORLD_MODEL_SCALE
 	if GameState.character != null:
 		move_speed = speed_from_stat(GameState.character.speed)
 
