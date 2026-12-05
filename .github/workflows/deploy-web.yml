@@ -22,12 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Godot 4.3 with export templates
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.3-stable
-          use-dotnet: false
-          include-templates: true
+      - name: Install Godot 4.3 and export templates
+        run: |
+          set -e
+          BASE=https://github.com/godotengine/godot/releases/download/4.3-stable
+          curl -sSL -o godot.zip "$BASE/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo install -m 755 Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -sSL -o templates.tpz "$BASE/Godot_v4.3-stable_export_templates.tpz"
+          TDIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$TDIR"
+          unzip -q -j templates.tpz 'templates/*' -d "$TDIR"
+          echo "4.3.stable" > "$TDIR/version.txt"
+          godot --version
 
       - name: Import project
         run: godot --headless --path . --import || true
