@@ -4,21 +4,25 @@ extends CanvasLayer
 ## Layout uses anchors so it adapts to any screen size / aspect ratio.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 
+var _portrait: Panel
+var _initial: Label
 var _name_label: Label
-var _title_label: Label
+var _class_label: Label
 var _level_label: Label
 var _hp_bar: ProgressBar
 var _hp_text: Label
+var _mana_bar: ProgressBar
+var _mana_text: Label
 var _xp_bar: ProgressBar
 var _xp_text: Label
+var _menu: Control
 var _talk_box: VBoxContainer
 var _talk_hint: Label
 var _talk_button: Button
 var _toasts: VBoxContainer
 var _banner: Control
-var _hp_tween: Tween
-var _xp_tween: Tween
 
 
 func _ready() -> void:
@@ -30,12 +34,14 @@ func _ready() -> void:
 	add_child(root)
 
 	_build_character_panel(root)
+	_build_menu_button(root)
 	_build_talk_button(root)
 	_build_toasts(root)
 	_build_controls_hint(root)
 	_build_location_banner(root)
 
 	GameState.stats_changed.connect(_refresh)
+	GameState.character_changed.connect(_refresh.bind(false))
 	Events.interactable_changed.connect(_on_interactable_changed)
 	Events.notification_requested.connect(show_toast)
 	Events.dialogue_started.connect(func() -> void: _talk_box.visible = false)
@@ -50,65 +56,62 @@ func _ready() -> void:
 func _build_character_panel(root: Control) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "CharacterPanel"
-	panel.add_theme_stylebox_override("panel", UIStyle.panel())
-	panel.position = Vector2(16, 16)
-	panel.custom_minimum_size = Vector2(330, 0)
+	var style := UIStyle.panel()
+	style.content_margin_left = 12
+	style.content_margin_right = 14
+	style.content_margin_top = 8
+	style.content_margin_bottom = 9
+	panel.add_theme_stylebox_override("panel", style)
+	panel.position = Vector2(14, 14)
+	panel.custom_minimum_size = Vector2(300, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(panel)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
 
-	# Round portrait with the hero's initial and a level badge.
-	var portrait := Panel.new()
-	portrait.custom_minimum_size = Vector2(68, 68)
-	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var portrait_style := UIStyle.panel(Color("2f8f83"), UIStyle.GOLD, 34, 3)
-	portrait.add_theme_stylebox_override("panel", portrait_style)
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(portrait)
-	var initial := UIStyle.make_label(GameState.player_name.substr(0, 1), 34, UIStyle.PARCHMENT, 6)
-	initial.set_anchors_preset(Control.PRESET_FULL_RECT)
-	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	portrait.add_child(initial)
-	var badge := PanelContainer.new()
-	badge.add_theme_stylebox_override("panel", UIStyle.panel(Color("6b2a1a"), UIStyle.GOLD, 12, 2))
-	badge.position = Vector2(40, 46)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.add_child(badge)
-	_level_label = UIStyle.make_label("1", 14, UIStyle.PARCHMENT, 3)
-	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.add_child(_level_label)
-	var badge_style := badge.get_theme_stylebox("panel") as StyleBoxFlat
-	badge_style.content_margin_left = 7
-	badge_style.content_margin_right = 7
-	badge_style.content_margin_top = 0
-	badge_style.content_margin_bottom = 0
+	# Round portrait in the class colours with the hero's initial.
+	_portrait = Panel.new()
+	_portrait.custom_minimum_size = Vector2(56, 56)
+	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_portrait)
+	_initial = UIStyle.make_label("", 28, UIStyle.PARCHMENT, 6)
+	_initial.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_portrait.add_child(_initial)
 
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 4)
+	info.add_theme_constant_override("separation", 2)
 	row.add_child(info)
 
 	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
 	info.add_child(name_row)
-	_name_label = UIStyle.make_label(GameState.player_name, 22, UIStyle.PARCHMENT, 5)
+	_name_label = UIStyle.make_label("", 19, UIStyle.PARCHMENT, 5)
 	name_row.add_child(_name_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_row.add_child(spacer)
-	_title_label = UIStyle.make_label("", 13, UIStyle.GOLD, 3)
-	_title_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_row.add_child(_title_label)
+	_level_label = UIStyle.make_label("", 14, UIStyle.GOLD, 4)
+	_level_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_row.add_child(_level_label)
+	_class_label = UIStyle.make_label("", 13, UIStyle.GOLD, 3)
+	info.add_child(_class_label)
 
-	var hp := _make_stat_row("HP", UIStyle.HP_COLOR)
+	var hp := _make_stat_row("Helse", UIStyle.HP_COLOR)
 	info.add_child(hp[0])
 	_hp_bar = hp[1]
 	_hp_text = hp[2]
-	var xp := _make_stat_row("XP", UIStyle.XP_COLOR)
+	var mana := _make_stat_row("Mana", UIStyle.MANA_COLOR)
+	info.add_child(mana[0])
+	_mana_bar = mana[1]
+	_mana_text = mana[2]
+	var xp := _make_stat_row("Erfaring", UIStyle.XP_COLOR)
 	info.add_child(xp[0])
 	_xp_bar = xp[1]
 	_xp_text = xp[2]
@@ -118,12 +121,13 @@ func _build_character_panel(root: Control) -> void:
 func _make_stat_row(tag: String, color: Color) -> Array:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var tag_label := UIStyle.make_label(tag, 13, color, 3)
-	tag_label.custom_minimum_size = Vector2(24, 0)
+	var tag_label := UIStyle.make_label(tag, 12, color.lightened(0.25), 3)
+	tag_label.custom_minimum_size = Vector2(58, 0)
 	row.add_child(tag_label)
-	var bar := UIStyle.make_bar(color)
+	var bar := UIStyle.make_bar(color, 15)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(bar)
-	var value := UIStyle.make_label("", 12, Color.WHITE, 3)
+	var value := UIStyle.make_label("", 11, Color.WHITE, 3)
 	value.set_anchors_preset(Control.PRESET_FULL_RECT)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -132,25 +136,96 @@ func _make_stat_row(tag: String, color: Color) -> Array:
 
 
 func _refresh(animate: bool = true) -> void:
-	_name_label.text = GameState.player_name
-	_title_label.text = GameState.player_title
-	_level_label.text = "Nv %d" % GameState.level
-	_hp_bar.max_value = GameState.max_health
-	_xp_bar.max_value = GameState.xp_to_next_level
-	_hp_text.text = "%d / %d" % [GameState.health, GameState.max_health]
-	_xp_text.text = "%d / %d" % [GameState.xp, GameState.xp_to_next_level]
-	if animate:
-		if _hp_tween:
-			_hp_tween.kill()
-		if _xp_tween:
-			_xp_tween.kill()
-		_hp_tween = create_tween()
-		_hp_tween.tween_property(_hp_bar, "value", float(GameState.health), 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_xp_tween = create_tween()
-		_xp_tween.tween_property(_xp_bar, "value", float(GameState.xp), 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		_hp_bar.value = GameState.health
-		_xp_bar.value = GameState.xp
+	var c: RefCounted = GameState.character
+	if c == null:
+		return
+	var cls: Resource = GameState.get_class_data()
+	_name_label.text = c.character_name
+	_class_label.text = "%s  -  %s" % [cls.display_name, cls.epithet]
+	_class_label.add_theme_color_override("font_color", cls.aura_color.lightened(0.3))
+	_level_label.text = "Nivå %d" % c.level
+	_initial.text = c.character_name.substr(0, 1).to_upper()
+	_portrait.add_theme_stylebox_override("panel", UIStyle.panel(cls.primary_color.darkened(0.1), cls.aura_color, 28, 3))
+	_hp_bar.max_value = c.max_health
+	_mana_bar.max_value = maxi(1, c.max_mana)
+	_xp_bar.max_value = c.xp_to_next_level
+	_hp_text.text = "%d / %d" % [c.health, c.max_health]
+	_mana_text.text = "%d / %d" % [c.mana, c.max_mana]
+	_xp_text.text = "%d / %d" % [c.xp, c.xp_to_next_level]
+	var targets := [[_hp_bar, float(c.health)], [_mana_bar, float(c.mana)], [_xp_bar, float(c.xp)]]
+	for pair: Array in targets:
+		var bar: ProgressBar = pair[0]
+		if animate:
+			create_tween().tween_property(bar, "value", pair[1], 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			bar.value = pair[1]
+
+
+# -----------------------------------------------------------------------------
+# Game menu (save / main menu)
+# -----------------------------------------------------------------------------
+
+func _build_menu_button(root: Control) -> void:
+	var button := UIStyle.make_button("Meny", false, 16, Vector2(92, 40))
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.offset_left = -106
+	button.offset_right = -14
+	button.offset_top = 14
+	button.offset_bottom = 54
+	button.pressed.connect(toggle_menu)
+	root.add_child(button)
+
+	_menu = ColorRect.new()
+	(_menu as ColorRect).color = Color(0, 0, 0, 0.55)
+	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	_menu.visible = false
+	root.add_child(_menu)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(center)
+	var panel := PanelContainer.new()
+	var style := UIStyle.panel()
+	style.content_margin_left = 28
+	style.content_margin_right = 28
+	style.content_margin_top = 20
+	style.content_margin_bottom = 24
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var title := UIStyle.make_label("Meny", 28, UIStyle.GOLD, 5)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var resume := UIStyle.make_button("Fortsett", true, 20, Vector2(280, 52))
+	resume.pressed.connect(toggle_menu)
+	box.add_child(resume)
+	var save := UIStyle.make_button("Lagre spillet", false, 18, Vector2(280, 48))
+	save.pressed.connect(func() -> void:
+		if GameState.save_game():
+			show_toast("Spillet er lagret")
+		else:
+			show_toast("Kunne ikke lagre spillet"))
+	box.add_child(save)
+	var to_menu := UIStyle.make_button("Lagre og gå til hovedmenyen", false, 18, Vector2(280, 48))
+	to_menu.pressed.connect(func() -> void:
+		GameState.save_game()
+		get_tree().change_scene_to_file(MENU_SCENE))
+	box.add_child(to_menu)
+
+
+func toggle_menu() -> void:
+	if GameState.in_dialogue and not _menu.visible:
+		return
+	_menu.visible = not _menu.visible
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.is_echo() and event.physical_keycode == KEY_ESCAPE:
+		toggle_menu()
+		get_viewport().set_input_as_handled()
 
 
 # -----------------------------------------------------------------------------

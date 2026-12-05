@@ -13,6 +13,7 @@ const NPC_LAYER_MASK := 4 # physics layer 3
 const HOLD_RETARGET_INTERVAL := 0.15
 const STUCK_TIME_LIMIT := 0.6
 
+## Walking speed is derived from the character's Hastighet stat in _ready().
 @export var move_speed := 5.2
 @export var acceleration := 12.0
 @export var deceleration := 14.0
@@ -32,12 +33,14 @@ var _stuck_timer := 0.0
 var _tap_marker: MeshInstance3D
 var _tap_marker_tween: Tween
 
-@onready var _visual: Node3D = $Visual # adventurer_model.gd
+@onready var _visual: Node3D = $Visual # character_model.gd
 @onready var _nav_agent: NavigationAgent3D = $NavigationAgent3D
 
 
 func _ready() -> void:
+	_apply_character()
 	_create_tap_marker()
+	GameState.player_node = self
 	Events.dialogue_started.connect(_on_dialogue_started)
 	Events.interact_button_pressed.connect(try_interact)
 
@@ -86,6 +89,24 @@ func _physics_process(delta: float) -> void:
 	_update_stuck_detection(delta, direction, speed)
 	_update_pending_interaction()
 	_update_nearby_interactable()
+
+
+## Builds the model for the active class and sets the walking speed.
+func _apply_character() -> void:
+	_visual.call("apply_class", GameState.get_class_data())
+	if GameState.character != null:
+		move_speed = speed_from_stat(GameState.character.speed)
+
+
+## Converts the Hastighet stat into walking speed (m/s). Kept mild so that all
+## classes feel good to control: speed 6 -> 4.9 m/s, speed 12 -> 6.1 m/s.
+static func speed_from_stat(speed_stat: int) -> float:
+	return 3.7 + speed_stat * 0.2
+
+
+func _exit_tree() -> void:
+	if GameState.player_node == self:
+		GameState.player_node = null
 
 
 # -----------------------------------------------------------------------------

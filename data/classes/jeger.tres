@@ -1,0 +1,38 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_class.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = "jeger"
+display_name = "Jeger"
+epithet = "Skogens skygge"
+description = "En rask og årvåken villmarksvandrer som treffer målet før fienden rekker å reagere. Jegeren kombinerer fart med presise angrep."
+strengths = PackedStringArray("Høy hastighet", "God skade", "Angriper på avstand")
+weaknesses = PackedStringArray("Middels forsvar", "Middels helse", "Sårbar når fienden kommer nær")
+weapon_name = "Pil og bue"
+ability_name = "Presisjonsskudd"
+ability_description = "Et nøye siktet skudd som alltid treffer og gjør ekstra skade på svake punkter."
+suggested_names = PackedStringArray("Linnea", "Kael", "Ylva", "Bjørn", "Tiril", "Arne")
+max_health = 115
+max_mana = 70
+attack = 13
+defense = 8
+speed = 12
+health_per_level = 11
+mana_per_level = 6
+attack_per_level = 2
+defense_per_level = 1
+speed_per_level = 1
+armor = 2
+headgear = 2
+weapon = 2
+has_cape = false
+bulk = 1.0
+primary_color = Color(0.247, 0.478, 0.227, 1)
+secondary_color = Color(0.420, 0.290, 0.169, 1)
+accent_color = Color(0.788, 0.635, 0.290, 1)
+cape_color = Color(0.184, 0.353, 0.173, 1)
+skin_color = Color(0.851, 0.627, 0.478, 1)
+hair_color = Color(0.231, 0.165, 0.118, 1)
+aura_color = Color(0.494, 0.878, 0.541, 1)

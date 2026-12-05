@@ -11,9 +11,9 @@ config_version=5
 [application]
 
 config/name="Everfall"
-config/description="EVERFALL - an original fantasy RPG. Prototype 1: the village of Greenvale."
-config/version="0.1.0"
-run/main_scene="res://scenes/main.tscn"
+config/description="EVERFALL - an original fantasy RPG. Prototype 2: character creation and classes."
+config/version="0.2.0"
+run/main_scene="res://scenes/menu/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0.07, 0.1, 0.08, 1)
 boot_splash/show_image=false

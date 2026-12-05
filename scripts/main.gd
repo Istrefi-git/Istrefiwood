@@ -9,8 +9,15 @@ const EnvironmentBuilder := preload("res://scripts/world/environment_builder.gd"
 
 
 func _ready() -> void:
+	# Running this scene directly (e.g. F6 in the editor) without a character:
+	# load the saved one, or create a temporary test hero.
+	if not GameState.has_character() and not GameState.load_saved_game():
+		GameState.start_new_character("Testhelt", "kriger")
 	EnvironmentBuilder.build(self)
-	_player.global_position = _world.call("get_player_spawn")
+	var spawn: Vector3 = _world.call("get_player_spawn")
+	if GameState.spawn_position is Vector3:
+		spawn = GameState.spawn_position
+	_player.global_position = spawn
 	_player.camera = _camera
 	_camera.target = _player
 	_camera.call("snap_to_target")

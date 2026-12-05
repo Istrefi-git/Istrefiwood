@@ -1,0 +1,38 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_class.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = "magiker"
+display_name = "Magiker"
+epithet = "Vokter av de gamle ordene"
+description = "En lærd trollkyndig som former elementene med viljen sin. Magikeren er skjør i nærkamp, men har enorme krefter på avstand."
+strengths = PackedStringArray("Svært høy mana", "Høy magisk skade", "Angriper på avstand")
+weaknesses = PackedStringArray("Lav helse", "Lavt fysisk forsvar", "Svak i nærkamp")
+weapon_name = "Magisk stav"
+ability_name = "Ildkule"
+ability_description = "Kaster en brennende ildkule som eksploderer ved treff og skader fiender i et lite område."
+suggested_names = PackedStringArray("Eldrid", "Alvar", "Isolde", "Mirren", "Solvei", "Orin")
+max_health = 90
+max_mana = 150
+attack = 8
+defense = 6
+speed = 9
+health_per_level = 7
+mana_per_level = 14
+attack_per_level = 1
+defense_per_level = 1
+speed_per_level = 0
+armor = 1
+headgear = 1
+weapon = 1
+has_cape = false
+bulk = 0.95
+primary_color = Color(0.294, 0.227, 0.612, 1)
+secondary_color = Color(0.165, 0.129, 0.376, 1)
+accent_color = Color(0.949, 0.757, 0.306, 1)
+cape_color = Color(0.165, 0.129, 0.376, 1)
+skin_color = Color(0.949, 0.796, 0.659, 1)
+hair_color = Color(0.910, 0.894, 0.863, 1)
+aura_color = Color(0.561, 0.482, 1.000, 1)

@@ -7,6 +7,10 @@ exported as an Android/iOS app.
 **Prototype 1: the village of Greenvale.** Walk around a small, colourful village,
 meet Elder Maren by the glowing Heartstone, and talk to her.
 
+**Phase 2: character creation and classes.** Start from the main menu, create a
+hero (Kriger, Magiker, Jeger or Paladin), and enter Greenvale in that class's
+outfit. Progress is saved automatically.
+
 ![Greenvale](docs/screenshot-village.png)
 ![Dialogue](docs/screenshot-dialogue.png)
 
@@ -18,6 +22,7 @@ meet Elder Maren by the glowing Heartstone, and talk to her.
 | Talk | Click the NPC, or press **E** / **Space** near them | Tap the NPC, or the **TALK** button |
 | Next line of dialogue | Click anywhere, or E / Space / Enter | Tap anywhere |
 | Zoom | Mouse wheel | Pinch (trackpad) |
+| Menu (save / main menu) | **Meny** button or **Esc** | **Meny** button |
 
 ## Play it
 
@@ -44,13 +49,39 @@ The web build uses the **Compatibility (WebGL 2) renderer** with **no thread sup
 so it works on ordinary static hosting such as GitHub Pages, without special server
 headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it like an app.
 
+## Classes, character data and saving
+
+| Class | Health | Mana | Attack | Defense | Speed | Look |
+|---|---:|---:|---:|---:|---:|---|
+| Kriger | 150 | 40 | 15 | 14 | 7 | Heavy armour, horned helm, two-handed sword |
+| Magiker | 90 | 150 | 8 | 6 | 9 | Robe, wizard hat, staff |
+| Jeger | 115 | 70 | 13 | 8 | 12 | Leather, hood, bow and quiver |
+| Paladin | 140 | 90 | 11 | 13 | 6 | Plate armour, great helm, sword and shield |
+
+- **Class data** lives in `data/classes/*.tres` (resource type `scripts/data/character_class.gd`):
+  texts, starting stats, growth per level and appearance. Edit the values in the Godot
+  inspector. To add a class, create a new `.tres` and list it in `scripts/data/class_registry.gd`.
+- **Character data** (`scripts/core/character_data.gd`) holds the name, class, level, XP,
+  XP to the next level, health/mana and stats. Every character starts at level 1;
+  `add_xp()` handles level-ups (XP needed: 100 × 1.5^(level-1)) using the class's growth values.
+- **Speed** gently affects walking speed (3.7 + speed × 0.2 m/s).
+- **Saving** (`scripts/core/save_system.gd`): JSON with the character, flags (such as
+  "met Maren") and position. On the web it is stored in the browser's `localStorage`
+  (also written to `user://everfall_save.json`); on desktop/app it is stored in the
+  user-data folder. Saves happen when the character is created, on XP, every 20 seconds,
+  from **Meny → Lagre spillet**, and when the app is closed or loses focus.
+  Starting a new game first copies the old save to a backup
+  (`everfall_save_backup`).
+
 ## Project structure
 
 ```
 project.godot            Engine settings (Compatibility renderer, autoloads, stretch mode)
 export_presets.cfg       Web export preset (PWA, no threads)
 scenes/
-  main.tscn              Entry scene: world + player + NPC + camera + UI
+  menu/main_menu.tscn    Start scene: continue / new game
+  menu/character_creation.tscn  Class selection with 3D preview, stats, name
+  main.tscn              Game scene: world + player + NPC + camera + UI
   world/greenvale.tscn   Village root (NavRegion holds all colliding props)
   player/player.tscn     CharacterBody3D + NavigationAgent3D + model
   npc/npc.tscn           Interactable villager (collider, name label, "!" marker)
@@ -59,11 +90,15 @@ scenes/
 scripts/
   main.gd                Wires player, camera and lighting together
   core/events.gd         Global signal bus (autoload "Events")
-  core/game_state.gd     Player stats: name, level, HP, XP (autoload "GameState")
+  core/game_state.gd     Active character, flags, autosave (autoload "GameState")
+  core/character_data.gd Character stats, level/XP logic, (de)serialisation
+  core/save_system.gd    Saving/loading (localStorage on web, file elsewhere)
+  data/character_class.gd, data/class_registry.gd  Class resource + list of classes
+  menu/main_menu.gd, menu/character_creation.gd, menu/menu_stage.gd  Menus + 3D backdrop
   core/input_setup.gd    Registers keyboard input actions
   camera/iso_camera.gd   Fixed isometric camera, smooth follow, zoom
   player/player.gd       Keyboard + tap-to-move (pathfinding) + interaction
-  player/adventurer_model.gd  Procedural hero model + walk animation
+  characters/character_model.gd  Procedural hero model per class + walk animation
   npc/npc.gd             Dialogue lines, XP reward, faces the player
   npc/elder_model.gd     Elder Maren's model
   ui/hud.gd, ui/dialogue_box.gd, ui/ui_style.gd
@@ -71,6 +106,7 @@ scripts/
   world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging
   world/heartstone.gd    Animated magic crystal shrine
   world/environment_builder.gd  Sky, sun, fog, glow
+data/classes/            kriger.tres, magiker.tres, jeger.tres, paladin.tres
 assets/shaders/          Grass ground and water shaders
 ```
 

@@ -1,0 +1,38 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_class.gd" id="1_class"]
+
+[resource]
+script = ExtResource("1_class")
+id = "kriger"
+display_name = "Kriger"
+epithet = "Stålets mester"
+description = "En uredd forkjemper som går først inn i kampen. Krigeren tåler mer enn noen annen og slår hardt med sitt mektige tohåndssverd."
+strengths = PackedStringArray("Svært høy helse", "Høy fysisk skade", "Høyt forsvar")
+weaknesses = PackedStringArray("Lav hastighet", "Lite mana", "Ingen magi")
+weapon_name = "Tohåndssverd"
+ability_name = "Kraftslag"
+ability_description = "Et knusende slag med tohåndssverdet som gjør stor skade og kan slå fienden ut av balanse."
+suggested_names = PackedStringArray("Brann", "Tormund", "Hilde", "Ragna", "Eirik", "Sigrun")
+max_health = 150
+max_mana = 40
+attack = 15
+defense = 14
+speed = 7
+health_per_level = 15
+mana_per_level = 3
+attack_per_level = 2
+defense_per_level = 2
+speed_per_level = 0
+armor = 0
+headgear = 0
+weapon = 0
+has_cape = true
+bulk = 1.12
+primary_color = Color(0.365, 0.392, 0.439, 1)
+secondary_color = Color(0.557, 0.169, 0.133, 1)
+accent_color = Color(0.788, 0.635, 0.290, 1)
+cape_color = Color(0.478, 0.122, 0.102, 1)
+skin_color = Color(0.910, 0.706, 0.557, 1)
+hair_color = Color(0.420, 0.227, 0.118, 1)
+aura_color = Color(1.000, 0.478, 0.271, 1)
