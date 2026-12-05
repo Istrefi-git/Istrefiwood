@@ -256,6 +256,17 @@ Still turn-based, still the same zoomed-out isometric camera, still data-driven.
 - **Hidden areas:** cracked walls in the four dungeons hide treasure rooms (monsters,
   items and chests inside stay hidden until the wall falls; the navmesh is rebaked).
   Hidden chests in the wilds lie off the paths.
+- **Free roaming and training:** no place is locked by level or quest (the level on
+  each sign is only a recommendation, coloured by difficulty). When you leave a place,
+  its monsters, bosses included, are back at once so you can train; what a boss has
+  given (flags, quests, opened chests) is kept.
+- **Gear on the hero** (`scripts/characters/gear_model.gd`, `gear_look.gd`): every worn
+  piece is drawn on the figure, in the world and in battle: helmet or hood, cuirass,
+  robe or vest with shoulder guards, leg armour, boots, gauntlets, a buckler (the
+  paladin's own shield changes colour), a pendant or glowing ring, and the weapon in
+  the colour and size of the item (glowing edge for epic and frost weapons). Three
+  tiers (level 1-15, 16-30, 31+) look progressively grander. The inventory shows the
+  hero in 3D between the eight slots.
 - **Tests:** `godot --headless --path . --script res://tests/phase6_test.gd`
   (overwrites the local save). Older saves from phases 1-5 load: level, gear, gold
   and quests are kept.

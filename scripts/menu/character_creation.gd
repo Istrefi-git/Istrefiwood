@@ -63,6 +63,11 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _creating or not (event is InputEventKey) or not event.pressed or event.is_echo():
 		return
+	# While typing a name, the keys belong to the text field (digits and
+	# arrows used to switch class and made typing impossible).
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or (_name_edit != null and _name_edit.has_focus()):
+		return
 	var index := _classes.find(_selected)
 	match event.physical_keycode:
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
@@ -316,6 +321,9 @@ func _build_name_panel() -> void:
 	var focus_style := edit_style.duplicate() as StyleBoxFlat
 	focus_style.border_color = UIStyle.GOLD
 	_name_edit.add_theme_stylebox_override("focus", focus_style)
+	_name_edit.virtual_keyboard_enabled = true
+	_name_edit.context_menu_enabled = false
+	_name_edit.select_all_on_focus = false
 	_name_edit.text_changed.connect(_on_name_changed)
 	_name_edit.text_submitted.connect(func(_t: String) -> void: _on_create_pressed())
 	row.add_child(_name_edit)

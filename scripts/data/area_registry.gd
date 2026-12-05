@@ -121,28 +121,11 @@ static func level_text(area: Resource) -> String:
 	return "Nivå %d" % r.x if r.x == r.y else "Nivå %d–%d" % [r.x, r.y]
 
 
-## Why the hero may not go in ("" = open). `character`: character_data.gd.
-## A place that was opened once stays open (flag "unlocked_<id>").
-static func lock_reason(area: Resource, character: RefCounted, flags: Dictionary) -> String:
-	if area == null or character == null:
-		return ""
-	if flags.get("unlocked_" + str(area.id), false):
-		return ""
-	var parts: Array[String] = []
-	if int(area.requires_level) > 0 and character.level < int(area.requires_level):
-		parts.append("nivå %d" % int(area.requires_level))
-	var quest_id := str(area.requires_quest)
-	if quest_id != "" and character.quests.status(quest_id) != "completed":
-		parts.append("oppdraget «%s»" % _quest_title(quest_id))
-	var started := str(area.requires_quest_started)
-	if started != "" and not character.quests.status(started) in ["active", "ready", "completed"]:
-		parts.append("oppdraget «%s»" % _quest_title(started))
-	if parts.is_empty():
-		return ""
-	if str(area.locked_text) != "":
-		return str(area.locked_text)
-	return "Krever " + " og ".join(parts) + "."
-
+## Kept for older callers: nothing is locked any more ("" = open).
+static func lock_reason(_area: Resource, _character: RefCounted, _flags: Dictionary) -> String:
+	# No place is locked any more: the player may walk everywhere. The level
+	# of a place is only a recommendation (shown on the banner and the sign).
+	return ""
 
 static func _quest_title(quest_id: String) -> String:
 	var q: Dictionary = preload("res://scripts/data/quest_registry.gd").find(quest_id)

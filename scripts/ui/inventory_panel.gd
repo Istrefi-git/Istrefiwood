@@ -6,6 +6,8 @@ extends "res://scripts/ui/modal_panel.gd"
 ## and a comparison with what is worn in the same slot.
 
 const ItemIcon := preload("res://scripts/ui/item_icon.gd")
+const CharacterModel := preload("res://scripts/characters/character_model.gd")
+const GearLook := preload("res://scripts/characters/gear_look.gd")
 const ItemText := preload("res://scripts/ui/item_text.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
@@ -26,6 +28,14 @@ const FILTERS := [
 	["oppdrag", "Oppdrag", ["oppdrag"]],
 ]
 
+## Slots left and right of the hero preview.
+const LEFT_SLOTS := ["hjelm", "brystpanser", "bukser", "stovler"]
+const RIGHT_SLOTS := ["vapen", "skjold", "hansker", "tilbehor"]
+const PREVIEW_SIZE := Vector2(150, 250)
+
+var _preview_pivot: Node3D
+var _preview_model: Node3D
+var _drag_spin := 0.0
 var _filter := "alle"
 var _popup: PanelContainer
 var _discard_armed := false
@@ -68,24 +78,7 @@ func _build() -> void:
 	left.add_theme_constant_override("separation", 6)
 	content.add_child(left)
 	_label(left, "%s  -  %s, nivå %d" % [c.character_name, cls.display_name, c.level], 17, cls.aura_color.lightened(0.3))
-	var slots := GridContainer.new()
-	slots.columns = 4
-	slots.add_theme_constant_override("h_separation", 8)
-	slots.add_theme_constant_override("v_separation", 4)
-	left.add_child(slots)
-	for slot: String in ItemData.EQUIP_SLOTS:
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 0)
-		var item: RefCounted = c.equipment.item_in(slot)
-		var button := _icon_button(item, 1, SLOT_CELL, func() -> void: _show_slot_info(slot))
-		var icon: Control = button.get_child(0)
-		icon.set("empty_icon", SLOT_ICONS[slot])
-		cell.add_child(button)
-		var name_label := UIStyle.make_label(ItemData.SLOT_NAMES[slot], 11, Color(1, 1, 1, 0.6), 2)
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.custom_minimum_size = Vector2(SLOT_CELL, 0)
-		cell.add_child(name_label)
-		slots.add_child(cell)
+	_build_paperdoll(left, c)
 	_build_stats(left, c)
 
 	# --- Right: the bag ---
@@ -147,6 +140,105 @@ func _build() -> void:
 	_message = _label(_box, "", 15, Color("ffcf6a"))
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_refit()
+
+
+## The hero in the middle with the eight slots on both sides, so you see what
+## you are wearing (the model uses exactly the same look as in the world).
+func _build_paperdoll(parent: Control, c: RefCounted) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	parent.add_child(row)
+	row.add_child(_slot_column(LEFT_SLOTS, c))
+	row.add_child(_make_preview(c))
+	row.add_child(_slot_column(RIGHT_SLOTS, c))
+
+
+func _slot_column(slot_ids: Array, c: RefCounted) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	for slot: String in slot_ids:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		var item: RefCounted = c.equipment.item_in(slot)
+		var button := _icon_button(item, 1, SLOT_CELL, func() -> void: _show_slot_info(slot))
+		var icon: Control = button.get_child(0)
+		icon.set("empty_icon", SLOT_ICONS[slot])
+		cell.add_child(button)
+		var name_label := UIStyle.make_label(ItemData.SLOT_NAMES[slot], 11, Color(1, 1, 1, 0.6), 2)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.custom_minimum_size = Vector2(SLOT_CELL, 0)
+		cell.add_child(name_label)
+		col.add_child(cell)
+	return col
+
+
+## A small 3D view of the hero with the worn gear, turning slowly (drag to turn).
+func _make_preview(c: RefCounted) -> Control:
+	var frame := PanelContainer.new()
+	var style := UIStyle.panel(Color(0.05, 0.04, 0.05, 0.9), UIStyle.GOLD_DARK, 12, 1)
+	style.content_margin_left = 2
+	style.content_margin_right = 2
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	frame.add_theme_stylebox_override("panel", style)
+	var container := SubViewportContainer.new()
+	container.custom_minimum_size = PREVIEW_SIZE
+	container.stretch = true
+	frame.add_child(container)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(PREVIEW_SIZE)
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_2X
+	container.add_child(vp)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.16, 0.14, 0.19)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("c8c8d8")
+	e.ambient_light_energy = 0.9
+	env.environment = e
+	vp.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, -30, 0)
+	sun.light_energy = 1.1
+	vp.add_child(sun)
+	var rim := OmniLight3D.new()
+	rim.position = Vector3(1.2, 1.8, -1.5)
+	rim.light_color = c.get_class_data().aura_color
+	rim.light_energy = 1.2
+	rim.omni_range = 6.0
+	vp.add_child(rim)
+	_preview_pivot = Node3D.new()
+	vp.add_child(_preview_pivot)
+	_preview_model = Node3D.new()
+	_preview_model.set_script(CharacterModel)
+	_preview_pivot.add_child(_preview_model)
+	_preview_model.call("apply_class", GearLook.look_for(c), true)
+	_preview_pivot.rotation_degrees.y = 25.0
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	cam.position = Vector3(0, 1.15, 4.5)
+	vp.add_child(cam)
+	cam.look_at(Vector3(0, 1.02, 0), Vector3.UP)
+	container.gui_input.connect(_on_preview_input)
+	return frame
+
+
+func _on_preview_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and is_instance_valid(_preview_pivot):
+		_preview_pivot.rotation.y += event.relative.x * 0.012
+		_drag_spin = event.relative.x * 0.012 * 30.0
+
+
+func _process(delta: float) -> void:
+	if is_instance_valid(_preview_pivot):
+		_preview_pivot.rotation.y += (0.5 + _drag_spin) * delta
+		_drag_spin = lerpf(_drag_spin, 0.0, 1.0 - exp(-4.0 * delta))
+	if is_instance_valid(_preview_model):
+		_preview_model.call("animate", delta, 0.0)
 
 
 func _filter_categories() -> Array:

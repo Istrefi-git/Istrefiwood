@@ -465,6 +465,7 @@ func enter_area(area_id: String) -> void:
 		Events.notification_requested.emit("Låst: " + reason)
 		return
 	_changing_location = true
+	_respawn_place(current_area)
 	flags["unlocked_" + area_id] = true
 	flags["visited_" + area_id] = true
 	if character != null:
@@ -482,6 +483,23 @@ func enter_area(area_id: String) -> void:
 	get_tree().change_scene_to_file(AREA_SCENE)
 
 
+## Leaving a place brings its monsters back at once (so you can train there):
+## beaten spawns of that place are forgotten, bosses included. What a boss
+## has given stays: "boss_<monster>", the kill count, quest progress and the
+## chests already opened. "" = Greenvale (spawns that belong to no place).
+func _respawn_place(place_id: String) -> void:
+	var owned := {}
+	for a: Resource in AreaRegistry.get_all():
+		for e: Dictionary in a.encounters:
+			owned[str(e["id"])] = str(a.id)
+	for spawn_id: String in defeated_spawns.keys():
+		if str(owned.get(spawn_id, "")) == place_id:
+			defeated_spawns.erase(spawn_id)
+	for key: String in flags.keys():
+		if key.begins_with("boss_time_") and str(owned.get(key.trim_prefix("boss_time_"), "")) == place_id:
+			flags.erase(key)
+
+
 ## Leaves the current place through its exit circle, back to the place it
 ## was entered from (Greenvale for the first ring of places).
 func leave_area() -> void:
@@ -489,6 +507,7 @@ func leave_area() -> void:
 		return
 	var area := AreaRegistry.find(current_area)
 	_changing_location = true
+	_respawn_place(current_area)
 	current_area = ""
 	spawn_position = null
 	if area:

@@ -56,6 +56,8 @@ func _run() -> void:
 	_test_shops()
 	_test_quests()
 	_test_chests()
+	_test_free_roaming()
+	_test_gear_look()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -93,7 +95,7 @@ func _test_areas() -> void:
 	check(fh != null and fh.kind == AreaData.Kind.TOWN and fh.is_town, "Område: Frostheim finnes og er en by")
 	check(fh.size.x * fh.size.y > 46.0 * 46.0, "Område: Frostheim er større enn Greenvale")
 	check(str(fh.parent) == "" and AreaRegistry.children_of("").has(fh), "Område: veien til Frostheim går fra Greenvale")
-	check(gs.area_lock_reason("frostheim") != "", "Område: Frostheim er låst på nivå 5")
+	check(gs.area_lock_reason("frostheim") == "", "Område: Frostheim er åpen også på nivå 5 (ingen nivålås)")
 	check(gs.area_lock_reason("forlatt_hus") == "", "Område: gamle steder er fortsatt åpne")
 	c = _new("kriger", 18)
 	check(gs.area_lock_reason("frostheim") == "", "Område: Frostheim åpnes på nivå 18")
@@ -150,8 +152,8 @@ func _test_wilds() -> void:
 	for id2: String in ["skyggeskog", "frostfjell", "ruiner"]:
 		check(str(AreaRegistry.find(id2).parent) == "frostheim", "Villmark: %s nås fra Frostheim" % id2)
 	var c := _new("kriger", 24)
-	check(gs.area_lock_reason("skyggeskog") == "" and gs.area_lock_reason("frostfjell") != "" and gs.area_lock_reason("ruiner") != "",
-		"Villmark: nivå 24 slipper inn i skogen, men ikke fjellet eller ruinene")
+	check(gs.area_lock_reason("skyggeskog") == "" and gs.area_lock_reason("frostfjell") == "" and gs.area_lock_reason("ruiner") == "",
+		"Villmark: alle områdene er åpne uansett nivå")
 	c = _new("kriger", 30)
 	check(gs.area_lock_reason("frostfjell") == "", "Villmark: nivå 30 slipper inn i fjellet")
 
@@ -984,3 +986,54 @@ func _test_chests() -> void:
 		if it.set_id == "isjeger":
 			set_piece = true
 	check(set_piece, "Kister: Den falne vokterens kiste gir en del av jegerens sett")
+
+
+func _test_free_roaming() -> void:
+	# Nothing is locked by level or quest any more.
+	var c := _new("kriger", 1)
+	var locked := []
+	for area: Resource in AreaRegistry.get_all():
+		if gs.area_lock_reason(str(area.id)) != "":
+			locked.append(area.id)
+	check(locked.is_empty(), "Fri ferdsel: ingen steder er låst for nivå 1 (%s)" % str(locked))
+	# Leaving a place makes its monsters (bosses too) come back at once.
+	gs.defeated_spawns["gd_boss"] = 1
+	gs.defeated_spawns["gd_stein_1"] = 1
+	gs.defeated_spawns["sk_ulv_1"] = 1
+	gs.flags["boss_time_gd_boss"] = Time.get_unix_time_from_system()
+	gs.flags["boss_gruvens_herre"] = true
+	check(not gs.is_spawn_available("gd_boss", 600.0), "Respawn: bossen er borte rett etter seieren")
+	gs._respawn_place("gruvedypet")
+	check(gs.is_spawn_available("gd_boss", 600.0) and gs.is_spawn_available("gd_stein_1", 600.0),
+		"Respawn: monstre og boss er tilbake når man forlater stedet")
+	check(not gs.is_spawn_available("sk_ulv_1", 600.0), "Respawn: andre steder påvirkes ikke")
+	check(gs.flags.get("boss_gruvens_herre", false), "Respawn: bossseieren huskes fortsatt (kister, oppdrag)")
+
+
+func _test_gear_look() -> void:
+	var GearLook := load("res://scripts/characters/gear_look.gd")
+	var CharacterModel := load("res://scripts/characters/character_model.gd")
+	for cls: String in CLASSES:
+		var c := _new(cls, 40)
+		var before: String = GearLook.key_for(c)
+		var look: Resource = GearLook.look_for(c)
+		check(look.get_meta("gear").is_empty(), "Utseende: %s uten utstyr har ingen utstyrsdeler" % cls)
+		var worn := 0
+		for slot: String in ["vapen", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor"]:
+			var id := "%s_%s_35" % [cls, slot]
+			if ItemRegistry.find(id) != null:
+				c.inventory.add(id, 1)
+		for i in range(c.inventory.entries.size() - 1, -1, -1):
+			var it = c.inventory.item_at(i)
+			if it != null and it.is_equipment() and c.equip_from_inventory(i) == "":
+				worn += 1
+		look = GearLook.look_for(c)
+		check(GearLook.key_for(c) != before and look.get_meta("gear").size() == worn and worn >= 6,
+			"Utseende: %s viser %d utstyrsdeler på figuren" % [cls, worn])
+		# The model builds with every piece (no script errors, parts exist).
+		var model := Node3D.new()
+		model.set_script(CharacterModel)
+		root.add_child(model)
+		model.call("apply_class", look, true)
+		check(model.get_child_count() > 0, "Utseende: modellen til %s bygges med fullt utstyr" % cls)
+		model.queue_free()
