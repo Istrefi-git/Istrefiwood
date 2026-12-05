@@ -15,6 +15,12 @@ outfit. Progress is saved automatically.
 edges of Greenvale. Touch one (or press **KJEMP** next to it) to fight it on a
 separate battle screen.
 
+**Phase 6: Frostheim and the north.** The road south of Greenvale leads to the
+snowy town of Frostheim (levels 20-40) with shops, an inn and the jarl's hall,
+four wild areas, a mine and a temple dungeon with two big bosses, gear up to
+level 40 with named weapons and sets, 13 new quests and six kinds of chests.
+See "Frostheim, dungeons and bosses (phase 6)" below.
+
 ![Greenvale](docs/screenshot-village.png)
 ![Battle](docs/screenshot-battle.png)
 ![Dialogue](docs/screenshot-dialogue.png)
@@ -205,6 +211,55 @@ Everything is data-driven: add content by editing the data files, not the game c
 - **Tests:** `godot --headless --path . --script res://tests/phase5_test.gd`
   (overwrites the local save).
 
+## Frostheim, dungeons and bosses (phase 6)
+
+Still turn-based, still the same zoomed-out isometric camera, still data-driven.
+
+- **Places** (`scripts/data/area_catalog.gd`, 18 in all). Greenvale -> *Ravnedalen*
+  (10-19, wilds north-east of the village, with the strong monsters Gråpels and
+  Grimtann) and the road south to **Frostheim** (town, 20-40). From Frostheim:
+  *Skyggenes skog* (west, 20-29), *Frostfjellene* (north, 25-38), *De gamle ruinene*
+  (east, 30-40). Below the forest: *Den forlatte gruven* (20-25) -> *Gruvedypet*
+  (boss). Below the ruins: *Skyggetempelet* (30-35) -> *Den indre helligdommen* (boss).
+  Interiors in Frostheim: weapon shop, armour shop, smithy, alchemist, inn and the
+  jarl's longhouse. Places lock until the level in `requires_level`.
+- **Builders:** `region_builder.gd` (town), `wilds_builder.gd` (paths, landmarks,
+  cliffs, chasm with bridge, lakes, ruins), `interior_builder.gd`, and
+  `dungeon_builder.gd` (rooms and halls on a grid, tall walls behind and low walls in
+  front so the camera always sees the hero, torches, rails, secret walls).
+- **Monster levels come from the place**, never from the hero. 29 new monsters in
+  `scripts/data/monster_catalog.gd` (families, actions, loot), using the standard
+  curve in `monster_curve.gd`.
+- **Bosses:** *Gruvens herre* (level 30) and *Den falne vokteren* (level 40) fight in
+  phases (`boss_rules`: stronger below a health share, shields, helpers, a charged
+  blow you can brace for with Forsvar). A beaten boss is remembered in the save
+  (`boss_<monster>`, `boss_count_<monster>`) and returns after a while; its treasure
+  chest opens once per victory.
+- **Gear** (`scripts/data/gear_catalog.gd`): new gear for every class and slot at
+  levels 10-40 (own names per tier, never renamed Greenvale items), 12 named weapons,
+  four class sets of three pieces plus *Gruveherrens arv*, and rare accessories.
+  Effects: frost damage, critical hits, magic power, lifesteal, damage reduction and
+  extra damage against a monster family. Set bonuses at 2 and 3/4 pieces.
+- **Shops** (`scripts/data/shop_catalog.gd`, `scripts/ui/shop_panel.gd`): weapons,
+  armour, shields and accessories (levels 20-40 only; never boss, set or rare gear),
+  potions, and a room at the inn. Selling gives a quarter of the value. Every trade
+  is saved at once.
+- **Quests:** 13 new ones (19 in all), with full Norwegian dialogue. New objective
+  type `visit` (enter a place). Chains lead from Greenvale to Frostheim, into the mine
+  and finally to the temple; boss quests reward named class weapons.
+- **Chests** (`scripts/data/chest_catalog.gd`, `scripts/world/chest.gd`): *vanlig,
+  sjelden, magisk, skjult, dungeon* and *boss*, 29 in the world. Contents follow the
+  place's level; hidden and dungeon chests can hold rare and set pieces; boss chests
+  give a boss piece you do not own yet. A chest is marked opened and the game saved
+  in the same step, and its contents are seeded by chest and hero, so saving and
+  loading can never duplicate or re-roll rewards. Quest rewards are handed out once and saved at once.
+- **Hidden areas:** cracked walls in the four dungeons hide treasure rooms (monsters,
+  items and chests inside stay hidden until the wall falls; the navmesh is rebaked).
+  Hidden chests in the wilds lie off the paths.
+- **Tests:** `godot --headless --path . --script res://tests/phase6_test.gd`
+  (overwrites the local save). Older saves from phases 1-5 load: level, gear, gold
+  and quests are kept.
+
 ## Project structure
 
 ```
@@ -270,7 +325,13 @@ data/classes/            kriger.tres, magiker.tres, jeger.tres, paladin.tres
 data/skills/             All attacks (8 per class, "angrep" is shared)
 data/monsters/           goblin.tres, ulv.tres, skogvokter.tres
 data/areas/              forlatt_hus.tres, ulvehiet.tres, skogvokterens_lund.tres
-tests/                   Headless tests (battle rules, phase 5)
+  data/area_catalog.gd, data/monster_catalog.gd, data/monster_curve.gd  Phase 6 places, monsters
+  data/gear_catalog.gd, data/shop_catalog.gd, data/chest_catalog.gd  Gear 10-40, shops, chests
+  world/region_builder.gd, world/wilds_builder.gd, world/interior_builder.gd,
+  world/dungeon_builder.gd, world/nordic_props.gd  Builders for Frostheim and the north
+  world/chest.gd, world/secret_wall.gd  Chests and cracked walls
+  ui/shop_panel.gd             Shop window
+tests/                   Headless tests (battle rules, phase 5, phase 6)
 assets/shaders/          Grass ground and water shaders
 ```
 
