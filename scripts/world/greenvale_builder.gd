@@ -1,0 +1,466 @@
+extends Node3D
+## Builds the village of Greenvale at runtime.
+##
+## Layout data (houses, paths, props) lives in the constants below so the
+## village can be tweaked without touching the building code. After building,
+## static meshes are merged for performance and a navigation mesh is baked
+## from the colliders so tap-to-move can path around obstacles.
+
+const PropFactory := preload("res://scripts/world/prop_factory.gd")
+const Heartstone := preload("res://scripts/world/heartstone.gd")
+const GrassShader := preload("res://assets/shaders/grass_ground.gdshader")
+const WaterShader := preload("res://assets/shaders/water.gdshader")
+
+## Half-size of the walkable village area (metres).
+const PLAY_HALF_EXTENT := 23.0
+const PLAZA_RADIUS := 5.5
+const RANDOM_SEED := 20261205
+
+## pos (x, z), rotation in degrees (0 = door faces +Z), size (width, depth, wall height).
+const HOUSES := [
+	{"pos": Vector2(-8.0, -8.0), "rot": 0.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e3c3", "roof": "c8553d", "shutter": "3d6e8f"},
+	{"pos": Vector2(-15.5, -8.5), "rot": 0.0, "size": Vector3(4.5, 4.5, 2.6), "wall": "efe9dc", "roof": "3f6fb5", "shutter": "b5462f"},
+	{"pos": Vector2(8.5, -9.0), "rot": 0.0, "size": Vector3(6.0, 5.0, 3.6), "wall": "f1dcb5", "roof": "d9822b", "shutter": "2f6b3a", "sign": "The Amber Kettle"},
+	{"pos": Vector2(16.0, -9.0), "rot": 0.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "e8d8bc", "roof": "2f8f83", "shutter": "c8553d"},
+	{"pos": Vector2(8.5, 9.0), "rot": 180.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e6cf", "roof": "8e5bb5", "shutter": "d9822b"},
+	{"pos": Vector2(-8.5, 9.0), "rot": 180.0, "size": Vector3(4.8, 4.8, 2.8), "wall": "efe2c8", "roof": "5c9e48", "shutter": "8e5bb5"},
+	{"pos": Vector2(-16.0, 9.0), "rot": 180.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "f0e4cc", "roof": "b04a3a", "shutter": "3f6fb5"},
+]
+
+const LAMP_POSITIONS := [
+	Vector2(-2.1, 7.5), Vector2(2.1, -7.5), Vector2(7.5, 2.0), Vector2(-7.5, -2.0),
+	Vector2(-2.1, 15.0), Vector2(2.1, -16.0), Vector2(15.0, 2.0), Vector2(-15.0, -2.0),
+]
+
+## Each path: [from (x, z), to (x, z), width].
+var _paths: Array = []
+## Areas kept clear of random scatter: [centre (x, z), radius].
+var _blockers: Array = []
+var _rng := RandomNumberGenerator.new()
+var _water_material: ShaderMaterial
+
+@onready var _nav_region: NavigationRegion3D = $NavRegion
+@onready var _decor: Node3D = $Decor
+
+
+func _ready() -> void:
+	_rng.seed = RANDOM_SEED
+	_water_material = ShaderMaterial.new()
+	_water_material.shader = WaterShader
+
+	_build_ground()
+	_build_paths_and_plaza()
+	_build_houses()
+	_build_landmarks()
+	_build_decorations()
+	_build_trees()
+	_build_boundary()
+
+	PropFactory.merge_static_meshes(_nav_region)
+	_build_grass_and_flowers()
+	_build_ambient_particles()
+	_bake_navigation()
+
+
+## World position of the player's spawn point.
+func get_player_spawn() -> Vector3:
+	return Vector3(0.0, 0.0, 17.0)
+
+
+# -----------------------------------------------------------------------------
+# Ground, paths and plaza
+# -----------------------------------------------------------------------------
+
+func _build_ground() -> void:
+	var ground := MeshInstance3D.new()
+	ground.name = "Ground"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(110, 110)
+	ground.mesh = plane
+	var mat := ShaderMaterial.new()
+	mat.shader = GrassShader
+	ground.material_override = mat
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
+	# The ground collider lives under the nav region so it becomes walkable navmesh.
+	PropFactory.add_box_collider(_nav_region, Vector3(120, 1, 120), Vector3(0, -0.5, 0))
+
+
+func _add_path(from: Vector2, to: Vector2, width: float) -> void:
+	_paths.append([from, to, width])
+	var delta := to - from
+	var length := delta.length()
+	var mid := (from + to) * 0.5
+	var rot_y := rad_to_deg(atan2(-delta.y, delta.x))
+	PropFactory.add_box(_nav_region, Vector3(length + 0.3, 0.02, width + 0.35), Color("a98a5c"),
+		Vector3(mid.x, 0.01, mid.y), Vector3(0, rot_y, 0))
+	PropFactory.add_box(_nav_region, Vector3(length, 0.02, width), Color("d2b483"),
+		Vector3(mid.x, 0.03, mid.y), Vector3(0, rot_y, 0))
+
+
+func _build_paths_and_plaza() -> void:
+	_add_path(Vector2(0, -26), Vector2(0, 26), 2.6)
+	_add_path(Vector2(-21, 0), Vector2(21, 0), 2.4)
+	for house: Dictionary in HOUSES:
+		var pos: Vector2 = house["pos"]
+		var size: Vector3 = house["size"]
+		var facing := 1.0 if is_zero_approx(house["rot"]) else -1.0
+		var door_z := pos.y + facing * (size.y * 0.5 + 0.4)
+		_add_path(Vector2(pos.x, door_z), Vector2(pos.x, facing * -1.0), 1.5)
+
+	# Plaza: round paved square with a darker border.
+	PropFactory.add_cylinder(_nav_region, PLAZA_RADIUS + 0.35, PLAZA_RADIUS + 0.35, 0.05, Color("8c8279"), Vector3(0, 0.035, 0), 32)
+	PropFactory.add_cylinder(_nav_region, PLAZA_RADIUS, PLAZA_RADIUS, 0.06, Color("c9bfae"), Vector3(0, 0.05, 0), 32)
+	PropFactory.add_cylinder(_nav_region, 3.2, 3.2, 0.065, Color("b3a896"), Vector3(0, 0.06, 0), 24)
+	_blockers.append([Vector2.ZERO, PLAZA_RADIUS + 0.5])
+
+
+func _distance_to_paths(p: Vector2) -> float:
+	var best := INF
+	for path: Array in _paths:
+		var a: Vector2 = path[0]
+		var b: Vector2 = path[1]
+		var closest := Geometry2D.get_closest_point_to_segment(p, a, b)
+		best = minf(best, p.distance_to(closest) - float(path[2]) * 0.5)
+	return best
+
+
+func _is_clear(p: Vector2, margin: float) -> bool:
+	if _distance_to_paths(p) < margin:
+		return false
+	for blocker: Array in _blockers:
+		var c: Vector2 = blocker[0]
+		if p.distance_to(c) < float(blocker[1]) + margin:
+			return false
+	return true
+
+
+# -----------------------------------------------------------------------------
+# Buildings and landmarks
+# -----------------------------------------------------------------------------
+
+func _place(node: Node3D, pos: Vector2, rot_deg: float = 0.0, block_radius: float = 0.0) -> Node3D:
+	node.position = Vector3(pos.x, 0, pos.y)
+	node.rotation_degrees.y = rot_deg
+	_nav_region.add_child(node)
+	if block_radius > 0.0:
+		_blockers.append([pos, block_radius])
+	return node
+
+
+func _build_houses() -> void:
+	for data: Dictionary in HOUSES:
+		var size: Vector3 = data["size"]
+		var options := {"shutter": Color(data["shutter"])}
+		if data.has("sign"):
+			options["sign_text"] = data["sign"]
+		var house := PropFactory.create_house(size.x, size.y, size.z, Color(data["wall"]), Color(data["roof"]), options)
+		_place(house, data["pos"], data["rot"], Vector2(size.x, size.y).length() * 0.5 + 0.6)
+
+
+func _build_landmarks() -> void:
+	var heart := Node3D.new()
+	heart.name = "Heartstone"
+	heart.set_script(Heartstone)
+	_place(heart, Vector2.ZERO)
+
+	_place(PropFactory.create_well(), Vector2(-5.2, 4.6), 0.0, 1.6)
+	_place(PropFactory.create_market_stall(Color("c8553d"), Color("f3e3c3"),
+		[Color("e63946"), Color("ffb703"), Color("8ac926")]), Vector2(5.6, -3.7), 0.0, 1.8)
+	_place(PropFactory.create_market_stall(Color("3f6fb5"), Color("f3e3c3"),
+		[Color("9d4edd"), Color("f08a24"), Color("e9c46a")]), Vector2(-5.6, -3.7), 0.0, 1.8)
+	_place(PropFactory.create_village_gate("GREENVALE"), Vector2(0, 21.5), 0.0, 0.0)
+	_blockers.append([Vector2(-2.2, 21.5), 0.8])
+	_blockers.append([Vector2(2.2, 21.5), 0.8])
+	_place(PropFactory.create_pond(3.0, _water_material, _rng), Vector2(15.5, 15.0), 0.0, 4.0)
+	_place(PropFactory.create_garden(_rng, Vector2(7.0, 5.0)), Vector2(-15.0, 16.5), 180.0, 4.6)
+
+
+func _build_decorations() -> void:
+	for p: Vector2 in LAMP_POSITIONS:
+		_place(PropFactory.create_lamp_post(), p, 0.0 if p.x < 0.0 else 180.0, 0.5)
+	for i in 4:
+		var a := PI * 0.25 + i * PI * 0.5
+		_place(PropFactory.create_flower_planter(_rng), Vector2(cos(a), sin(a)) * 4.4, 0.0, 0.0)
+	_place(PropFactory.create_bench(), Vector2(5.2, 5.0), -135.0, 1.0)
+	_place(PropFactory.create_bench(), Vector2(-4.0, -6.9), 0.0, 1.0)
+	_place(PropFactory.create_signpost("Everfall Woods"), Vector2(-2.2, -19.0), 0.0, 0.6)
+	_place(PropFactory.create_storage_pile(_rng), Vector2(12.2, -6.0), 15.0, 1.2)
+	_place(PropFactory.create_storage_pile(_rng), Vector2(-12.4, -5.6), -10.0, 1.2)
+	_place(PropFactory.create_storage_pile(_rng), Vector2(11.8, 6.4), 190.0, 1.2)
+	_place(PropFactory.create_storage_pile(_rng), Vector2(3.2, -5.6), 5.0, 1.2)
+
+	# Bushes hugging the houses.
+	for data: Dictionary in HOUSES:
+		var pos: Vector2 = data["pos"]
+		var size: Vector3 = data["size"]
+		var facing := 1.0 if is_zero_approx(data["rot"]) else -1.0
+		for sx: float in [-1.0, 1.0]:
+			var p := pos + Vector2(sx * (size.x * 0.5 + 0.2), facing * (size.y * 0.5 + 0.55))
+			_place(PropFactory.create_bush(_rng), p, _rng.randf() * 360.0)
+
+	# Scattered rocks and bushes in open spaces.
+	var placed := 0
+	var attempts := 0
+	while placed < 26 and attempts < 400:
+		attempts += 1
+		var p := Vector2(_rng.randf_range(-21, 21), _rng.randf_range(-21, 21))
+		if not _is_clear(p, 1.4):
+			continue
+		if p.distance_to(Vector2(0, 17)) < 3.0 or p.distance_to(Vector2(2.6, 8.2)) < 2.5:
+			continue
+		if _rng.randf() < 0.45:
+			_place(PropFactory.create_rock(_rng, _rng.randf_range(0.5, 1.1)), p, 0.0, 0.9)
+		else:
+			_place(PropFactory.create_bush(_rng, true), p, _rng.randf() * 360.0, 0.9)
+		placed += 1
+
+
+func _build_trees() -> void:
+	# Trees inside the village, in open spaces.
+	var placed := 0
+	var attempts := 0
+	while placed < 34 and attempts < 600:
+		attempts += 1
+		var p := Vector2(_rng.randf_range(-21.5, 21.5), _rng.randf_range(-21.5, 21.5))
+		if not _is_clear(p, 2.0):
+			continue
+		if p.distance_to(Vector2(0, 17)) < 3.5 or p.distance_to(Vector2(2.6, 8.2)) < 3.0:
+			continue
+		var tree := PropFactory.create_pine_tree(_rng) if _rng.randf() < 0.3 else PropFactory.create_round_tree(_rng)
+		_place(tree, p, _rng.randf() * 360.0, 1.6)
+		placed += 1
+
+	# Dense forest ring that frames the village.
+	for i in 150:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(PLAY_HALF_EXTENT + 1.5, PLAY_HALF_EXTENT + 12.0)
+		var p := Vector2(cos(a), sin(a)) * r
+		# Keep the square corners filled too.
+		p = p.clamp(Vector2(-36, -36), Vector2(36, 36))
+		if absf(p.x) < 2.0 and p.y < -PLAY_HALF_EXTENT:
+			continue # leave the north road visible into the woods
+		var tree := PropFactory.create_round_tree(_rng) if _rng.randf() < 0.45 else PropFactory.create_pine_tree(_rng)
+		tree.scale = Vector3.ONE * _rng.randf_range(1.1, 1.5)
+		_place(tree, p, _rng.randf() * 360.0)
+	for i in 50:
+		var p := Vector2(_rng.randf_range(-34, 34), _rng.randf_range(-34, 34))
+		if maxf(absf(p.x), absf(p.y)) < PLAY_HALF_EXTENT + 1.0:
+			continue
+		var tree := PropFactory.create_pine_tree(_rng)
+		tree.scale = Vector3.ONE * _rng.randf_range(1.1, 1.6)
+		_place(tree, p, _rng.randf() * 360.0)
+
+
+func _build_boundary() -> void:
+	# Invisible walls keep the player inside the village.
+	var e := PLAY_HALF_EXTENT
+	PropFactory.add_box_collider(_nav_region, Vector3(e * 2.0 + 2.0, 4, 1), Vector3(0, 2, -e - 0.5))
+	PropFactory.add_box_collider(_nav_region, Vector3(e * 2.0 + 2.0, 4, 1), Vector3(0, 2, e + 0.5))
+	PropFactory.add_box_collider(_nav_region, Vector3(1, 4, e * 2.0 + 2.0), Vector3(-e - 0.5, 2, 0))
+	PropFactory.add_box_collider(_nav_region, Vector3(1, 4, e * 2.0 + 2.0), Vector3(e + 0.5, 2, 0))
+
+
+# -----------------------------------------------------------------------------
+# Grass, flowers, cobblestones (MultiMesh for performance)
+# -----------------------------------------------------------------------------
+
+func _make_multimesh(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], node_name: String) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	mesh.surface_set_material(0, mat)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i, transforms[i])
+		mm.set_instance_color(i, colors[i].srgb_to_linear())
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(mmi)
+
+
+func _build_grass_and_flowers() -> void:
+	# Grass tufts: three tilted blades per tuft.
+	var blade := CylinderMesh.new()
+	blade.top_radius = 0.0
+	blade.bottom_radius = 0.045
+	blade.height = 0.36
+	blade.radial_segments = 4
+	blade.rings = 1
+	blade.cap_top = false
+	blade.cap_bottom = false
+	var grass_xf: Array[Transform3D] = []
+	var grass_col: Array[Color] = []
+	var grass_colors := [Color("5aa640"), Color("6dbb4e"), Color("4c9638"), Color("86c95a"), Color("9ccf5e")]
+	var tufts := 0
+	var tries := 0
+	while tufts < 1700 and tries < 6000:
+		tries += 1
+		var p := Vector2(_rng.randf_range(-30, 30), _rng.randf_range(-30, 30))
+		if not _is_clear(p, 0.3):
+			continue
+		var col: Color = grass_colors[_rng.randi() % grass_colors.size()]
+		var s := _rng.randf_range(0.7, 1.3)
+		for k in 3:
+			var basis := Basis.from_euler(Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf() * TAU, _rng.randf_range(-0.35, 0.35)))
+			basis = basis.scaled(Vector3(s, s * _rng.randf_range(0.8, 1.2), s))
+			var offset := Vector3(_rng.randf_range(-0.1, 0.1), 0.15 * s, _rng.randf_range(-0.1, 0.1))
+			grass_xf.append(Transform3D(basis, Vector3(p.x, 0, p.y) + offset))
+			grass_col.append(col)
+		tufts += 1
+	_make_multimesh(blade, grass_xf, grass_col, "Grass")
+
+	# Flowers in loose patches.
+	var bloom := SphereMesh.new()
+	bloom.radius = 0.07
+	bloom.height = 0.12
+	bloom.radial_segments = 6
+	bloom.rings = 3
+	var flower_xf: Array[Transform3D] = []
+	var flower_col: Array[Color] = []
+	var palette := [Color("ff6f91"), Color("ffd166"), Color("ffffff"), Color("c77dff"), Color("ff9f43"), Color("7ecbff")]
+	var patches := 0
+	tries = 0
+	while patches < 70 and tries < 800:
+		tries += 1
+		var centre := Vector2(_rng.randf_range(-22, 22), _rng.randf_range(-22, 22))
+		if not _is_clear(centre, 0.8):
+			continue
+		var col: Color = palette[_rng.randi() % palette.size()]
+		for k in _rng.randi_range(5, 10):
+			var p := centre + Vector2(_rng.randf_range(-0.8, 0.8), _rng.randf_range(-0.8, 0.8))
+			flower_xf.append(Transform3D(Basis.IDENTITY, Vector3(p.x, _rng.randf_range(0.18, 0.3), p.y)))
+			flower_col.append(col)
+		patches += 1
+	_make_multimesh(bloom, flower_xf, flower_col, "Flowers")
+
+	# Cobblestones sprinkled along every path and around the plaza.
+	var cobble := CylinderMesh.new()
+	cobble.top_radius = 0.2
+	cobble.bottom_radius = 0.22
+	cobble.height = 0.05
+	cobble.radial_segments = 6
+	cobble.rings = 1
+	var cobble_xf: Array[Transform3D] = []
+	var cobble_col: Array[Color] = []
+	var stone_colors := [Color("b8afa2"), Color("a59c90"), Color("c9c0b2"), Color("968d82")]
+	for path: Array in _paths:
+		var a: Vector2 = path[0]
+		var b: Vector2 = path[1]
+		var width: float = path[2]
+		var length := a.distance_to(b)
+		var dir := (b - a) / length
+		var side := Vector2(-dir.y, dir.x)
+		var count := int(length * width * 0.9)
+		for i in count:
+			var p := a + dir * _rng.randf() * length + side * _rng.randf_range(-0.45, 0.45) * width
+			if p.length() < PLAZA_RADIUS:
+				continue
+			var s := _rng.randf_range(0.7, 1.4)
+			var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, 1, s * _rng.randf_range(0.7, 1.0)))
+			cobble_xf.append(Transform3D(basis, Vector3(p.x, 0.045, p.y)))
+			cobble_col.append(stone_colors[_rng.randi() % stone_colors.size()])
+	for i in 140:
+		var a := _rng.randf() * TAU
+		var r := sqrt(_rng.randf()) * (PLAZA_RADIUS - 0.3)
+		if r < 2.5:
+			continue
+		var s := _rng.randf_range(0.9, 1.5)
+		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, 1, s))
+		cobble_xf.append(Transform3D(basis, Vector3(cos(a) * r, 0.075, sin(a) * r)))
+		cobble_col.append(stone_colors[_rng.randi() % stone_colors.size()].darkened(0.08))
+	_make_multimesh(cobble, cobble_xf, cobble_col, "Cobblestones")
+
+
+# -----------------------------------------------------------------------------
+# Atmosphere
+# -----------------------------------------------------------------------------
+
+func _build_ambient_particles() -> void:
+	# Floating magic motes drifting over the village.
+	var motes := CPUParticles3D.new()
+	motes.name = "MagicMotes"
+	motes.amount = 70
+	motes.lifetime = 7.0
+	motes.preprocess = 7.0
+	motes.position = Vector3(0, 1.6, 0)
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(22, 1.4, 22)
+	motes.direction = Vector3.UP
+	motes.spread = 180.0
+	motes.gravity = Vector3(0, 0.05, 0)
+	motes.initial_velocity_min = 0.05
+	motes.initial_velocity_max = 0.25
+	motes.scale_amount_min = 0.6
+	motes.scale_amount_max = 1.3
+	var mote_ramp := Gradient.new()
+	mote_ramp.set_color(0, Color(1.0, 0.95, 0.6, 0.0))
+	mote_ramp.add_point(0.5, Color(1.0, 0.95, 0.6, 0.9))
+	mote_ramp.set_color(mote_ramp.get_point_count() - 1, Color(1.0, 0.95, 0.6, 0.0))
+	motes.color_ramp = mote_ramp
+	motes.mesh = Heartstone.create_glow_quad(0.16)
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(motes)
+
+	# Gently falling leaves and petals ("Everfall").
+	var leaves := CPUParticles3D.new()
+	leaves.name = "FallingLeaves"
+	leaves.amount = 40
+	leaves.lifetime = 11.0
+	leaves.preprocess = 11.0
+	leaves.position = Vector3(0, 8, 0)
+	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	leaves.emission_box_extents = Vector3(22, 0.5, 22)
+	leaves.direction = Vector3(1, -0.2, 0.3)
+	leaves.spread = 30.0
+	leaves.gravity = Vector3(0.25, -0.75, 0.15)
+	leaves.initial_velocity_min = 0.2
+	leaves.initial_velocity_max = 0.5
+	leaves.angular_velocity_min = -120.0
+	leaves.angular_velocity_max = 120.0
+	leaves.angle_min = 0.0
+	leaves.angle_max = 360.0
+	leaves.scale_amount_min = 0.7
+	leaves.scale_amount_max = 1.2
+	var leaf_colors := Gradient.new()
+	leaf_colors.set_color(0, Color("ffb4c8"))
+	leaf_colors.add_point(0.4, Color("ffd166"))
+	leaf_colors.add_point(0.7, Color("f08a24"))
+	leaf_colors.set_color(leaf_colors.get_point_count() - 1, Color("ffffff"))
+	leaves.color_initial_ramp = leaf_colors
+	var leaf_mesh := QuadMesh.new()
+	leaf_mesh.size = Vector2(0.18, 0.11)
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	leaf_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	leaf_mat.vertex_color_use_as_albedo = true
+	leaf_mesh.material = leaf_mat
+	leaves.mesh = leaf_mesh
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(leaves)
+
+
+# -----------------------------------------------------------------------------
+# Navigation
+# -----------------------------------------------------------------------------
+
+func _bake_navigation() -> void:
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav_mesh.geometry_collision_mask = PropFactory.WORLD_LAYER
+	nav_mesh.agent_radius = 0.5
+	nav_mesh.agent_height = 1.75
+	nav_mesh.agent_max_climb = 0.25
+	nav_mesh.cell_size = 0.25
+	nav_mesh.cell_height = 0.25
+	nav_mesh.region_min_size = 4.0
+	nav_mesh.filter_baking_aabb = AABB(Vector3(-PLAY_HALF_EXTENT, -1.0, -PLAY_HALF_EXTENT),
+		Vector3(PLAY_HALF_EXTENT * 2.0, 4.0, PLAY_HALF_EXTENT * 2.0))
+	_nav_region.navigation_mesh = nav_mesh
+	_nav_region.bake_navigation_mesh(false)

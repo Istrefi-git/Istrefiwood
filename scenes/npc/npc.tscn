@@ -1,0 +1,42 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/npc/npc.gd" id="1_npc"]
+[ext_resource type="Script" path="res://scripts/npc/elder_model.gd" id="2_model"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_body"]
+height = 2.2
+radius = 0.5
+
+[node name="NPC" type="Node3D"]
+script = ExtResource("1_npc")
+
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("2_model")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CylinderShape3D_body")
+
+[node name="NameLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+pixel_size = 0.004
+billboard = 1
+modulate = Color(1, 0.96, 0.85, 1)
+outline_modulate = Color(0.12, 0.08, 0.05, 1)
+text = "Villager"
+font_size = 56
+outline_size = 14
+
+[node name="QuestMarker" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+pixel_size = 0.004
+billboard = 1
+modulate = Color(1, 0.84, 0.2, 1)
+outline_modulate = Color(0.35, 0.18, 0, 1)
+text = "!"
+font_size = 140
+outline_size = 30

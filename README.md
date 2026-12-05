@@ -1,2 +1,86 @@
-# Istrefiwood
-RPG spill
+# EVERFALL
+
+An original fantasy RPG built with **Godot 4.3** (GDScript, 3D, isometric camera).
+It runs **in the browser on PC and mobile**, and the same project can later be
+exported as an Android/iOS app.
+
+**Prototype 1: the village of Greenvale.** Walk around a small, colourful village,
+meet Elder Maren by the glowing Heartstone, and talk to her.
+
+![Greenvale](docs/screenshot-village.png)
+![Dialogue](docs/screenshot-dialogue.png)
+
+## Controls
+
+| | PC | Mobile / touch screen |
+|---|---|---|
+| Move | WASD / arrow keys, or click the ground (hold to keep walking) | Tap the ground (hold to keep walking) |
+| Talk | Click the NPC, or press **E** / **Space** near them | Tap the NPC, or the **TALK** button |
+| Next line of dialogue | Click anywhere, or E / Space / Enter | Tap anywhere |
+| Zoom | Mouse wheel | Pinch (trackpad) |
+
+## Play it
+
+### Option A: in the Godot editor (fastest for development)
+1. Install **Godot 4.3** (standard version, not .NET): https://godotengine.org/download/archive/4.3-stable/
+2. Open Godot → **Import** → choose this folder's `project.godot` → **Import & Edit**.
+3. Press **F5** (or the ▶ Play button at the top right).
+
+### Option B: as a website on your own computer
+1. In Godot: **Editor → Manage Export Templates → Download and Install** (once).
+2. **Project → Export → Web → Export Project**, and save as `build/web/index.html`.
+   Command-line alternative: `godot --headless --export-release "Web" build/web/index.html`
+3. Serve the folder with any static web server, for example:
+   `cd build/web && python3 -m http.server 8000`, then open http://localhost:8000
+   (opening `index.html` directly as a file will not work).
+4. To try it on your phone, open `http://<your-PC-IP>:8000` on the same Wi-Fi network.
+
+### Option C: publish online with GitHub Pages
+`.github/workflows/deploy-web.yml` builds and publishes the game automatically on
+every push to `main`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
+The game will then be live at `https://<user>.github.io/<repo>/`.
+
+The web build uses the **Compatibility (WebGL 2) renderer** with **no thread support**,
+so it works on ordinary static hosting such as GitHub Pages, without special server
+headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it like an app.
+
+## Project structure
+
+```
+project.godot            Engine settings (Compatibility renderer, autoloads, stretch mode)
+export_presets.cfg       Web export preset (PWA, no threads)
+scenes/
+  main.tscn              Entry scene: world + player + NPC + camera + UI
+  world/greenvale.tscn   Village root (NavRegion holds all colliding props)
+  player/player.tscn     CharacterBody3D + NavigationAgent3D + model
+  npc/npc.tscn           Interactable villager (collider, name label, "!" marker)
+  ui/hud.tscn            HUD canvas layer
+  ui/dialogue_box.tscn   Dialogue canvas layer
+scripts/
+  main.gd                Wires player, camera and lighting together
+  core/events.gd         Global signal bus (autoload "Events")
+  core/game_state.gd     Player stats: name, level, HP, XP (autoload "GameState")
+  core/input_setup.gd    Registers keyboard input actions
+  camera/iso_camera.gd   Fixed isometric camera, smooth follow, zoom
+  player/player.gd       Keyboard + tap-to-move (pathfinding) + interaction
+  player/adventurer_model.gd  Procedural hero model + walk animation
+  npc/npc.gd             Dialogue lines, XP reward, faces the player
+  npc/elder_model.gd     Elder Maren's model
+  ui/hud.gd, ui/dialogue_box.gd, ui/ui_style.gd
+  world/greenvale_builder.gd  Village layout data + building + nav bake
+  world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging
+  world/heartstone.gd    Animated magic crystal shrine
+  world/environment_builder.gd  Sky, sun, fog, glow
+assets/shaders/          Grass ground and water shaders
+```
+
+### Technical notes
+- The village is built procedurally from primitive meshes (placeholder art). To keep
+  draw calls low on phones, all static parts are merged into **one vertex-coloured mesh**,
+  and grass, flowers and cobblestones use **MultiMesh**.
+- The navigation mesh is **baked at start-up** from the colliders, so tap-to-move walks
+  around houses, trees and fences.
+- Touches arrive as mouse events (`emulate_mouse_from_touch`), so the same input code
+  serves PC and mobile.
+- Layout (houses, lamps, etc.) is data in `greenvale_builder.gd`, so it is easy to tweak.
+- Physics layers: 1 = world, 2 = player, 3 = NPCs.

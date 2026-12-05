@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6b3a"/>
+      <stop offset="1" stop-color="#173a22"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b8fff4"/>
+      <stop offset="1" stop-color="#2bb8c9"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="url(#bg)" stroke="#e0b04a" stroke-width="6"/>
+  <polygon points="64,16 92,60 64,112 36,60" fill="url(#gem)" stroke="#e8fffb" stroke-width="3"/>
+  <polygon points="64,16 64,112 36,60" fill="#ffffff" opacity="0.25"/>
+</svg>
