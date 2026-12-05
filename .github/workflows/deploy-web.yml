@@ -19,17 +19,27 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
-      - name: Import and export (templates are included in the image)
+
+      - name: Install Godot 4.3 with export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import project
+        run: godot --headless --path . --import || true
+
+      - name: Export web build
         run: |
-          godot --headless --path . --import || true
           mkdir -p build/web
           godot --headless --path . --export-release "Web" build/web/index.html
+
       - name: Check output
         run: ls -la build/web
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
