@@ -20,7 +20,7 @@ const RANDOM_SEED := 20261205
 const HOUSES := [
 	{"pos": Vector2(-8.0, -8.0), "rot": 0.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e3c3", "roof": "c8553d", "shutter": "3d6e8f"},
 	{"pos": Vector2(-15.5, -8.5), "rot": 0.0, "size": Vector3(4.5, 4.5, 2.6), "wall": "efe9dc", "roof": "3f6fb5", "shutter": "b5462f"},
-	{"pos": Vector2(8.5, -9.0), "rot": 0.0, "size": Vector3(6.0, 5.0, 3.6), "wall": "f1dcb5", "roof": "d9822b", "shutter": "2f6b3a", "sign": "The Amber Kettle"},
+	{"pos": Vector2(8.5, -9.0), "rot": 0.0, "size": Vector3(6.0, 5.0, 3.6), "wall": "f1dcb5", "roof": "d9822b", "shutter": "2f6b3a", "sign": "Den gylne kjelen"},
 	{"pos": Vector2(16.0, -9.0), "rot": 0.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "e8d8bc", "roof": "2f8f83", "shutter": "c8553d"},
 	{"pos": Vector2(8.5, 9.0), "rot": 180.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e6cf", "roof": "8e5bb5", "shutter": "d9822b"},
 	{"pos": Vector2(-8.5, 9.0), "rot": 180.0, "size": Vector3(4.8, 4.8, 2.8), "wall": "efe2c8", "roof": "5c9e48", "shutter": "8e5bb5"},
@@ -184,7 +184,7 @@ func _build_decorations() -> void:
 		_place(PropFactory.create_flower_planter(_rng), Vector2(cos(a), sin(a)) * 4.4, 0.0, 0.0)
 	_place(PropFactory.create_bench(), Vector2(5.2, 5.0), -135.0, 1.0)
 	_place(PropFactory.create_bench(), Vector2(-4.0, -6.9), 0.0, 1.0)
-	_place(PropFactory.create_signpost("Everfall Woods"), Vector2(-2.2, -19.0), 0.0, 0.6)
+	_place(PropFactory.create_signpost("Everfall-skogen"), Vector2(-2.2, -19.0), 0.0, 0.6)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(12.2, -6.0), 15.0, 1.2)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(-12.4, -5.6), -10.0, 1.2)
 	_place(PropFactory.create_storage_pile(_rng), Vector2(11.8, 6.4), 190.0, 1.2)

@@ -7,9 +7,9 @@ extends Camera3D
 @export var yaw_degrees := 45.0
 ## Downward tilt of the camera, in degrees.
 @export var pitch_degrees := 48.0
-@export var distance := 17.0
-@export var min_distance := 11.0
-@export var max_distance := 30.0
+@export var distance := 25.0
+@export var min_distance := 14.0
+@export var max_distance := 38.0
 ## Higher values follow the target more tightly.
 @export var follow_smoothing := 5.0
 @export var zoom_smoothing := 8.0
@@ -22,7 +22,7 @@ var _target_distance := 0.0
 func _ready() -> void:
 	fov = 34.0
 	near = 0.5
-	far = 220.0
+	far = 260.0
 	_target_distance = distance
 	snap_to_target()
 

@@ -7,19 +7,19 @@ extends Node3D
 ##   * the node is in the "interactable" group
 ##   * its click/tap collider carries meta "interactable" pointing back to this node
 
-@export var display_name := "Elder Maren"
+@export var display_name := "Eldste Maren"
 @export var interact_radius := 2.6
 @export var xp_reward := 25
 @export var first_lines := PackedStringArray([
-	"Ah, a new face in Greenvale! Welcome, traveler. The road must have been long.",
-	"I am Maren, keeper of the Heartstone - the crystal you see shining in the village square.",
-	"For three hundred years its light has kept our valley green, even while the lands beyond the mountains grew grey.",
-	"Lately, though, it flickers at night... and the leaves in the Everfall Woods fall without end.",
-	"But that is a worry for another day. Rest, explore, and make yourself at home, Rowan.",
+	"Å, et nytt ansikt i Greenvale! Velkommen, reisende. Veien må ha vært lang.",
+	"Jeg er Maren, vokter av Hjertesteinen - krystallen du ser lyse på torget.",
+	"I tre hundre år har lyset dens holdt dalen vår grønn, mens landene bak fjellene ble grå.",
+	"I det siste har den imidlertid flimret om natten ... og bladene i Everfall-skogen faller uten stans.",
+	"Men det er en bekymring for en annen dag. Hvil, utforsk og føl deg hjemme, Rowan.",
 ])
 @export var repeat_lines := PackedStringArray([
-	"The Heartstone hums softly today. Can you hear it?",
-	"Old Brannoc at the Amber Kettle brews the finest honey tea in the valley. Do pay him a visit.",
+	"Hjertesteinen durer stille i dag. Kan du høre den?",
+	"Gamle Brannoc på Den gylne kjelen lager landsbyens beste honningte. Slå gjerne innom.",
 ])
 
 var _has_talked := false
@@ -70,4 +70,4 @@ func _on_dialogue_finished(source: Node) -> void:
 		_marker.modulate = Color(0.85, 0.9, 1.0, 0.8)
 		_marker.font_size = 72
 		GameState.add_xp(xp_reward)
-		Events.notification_requested.emit("+%d XP  -  Met %s" % [xp_reward, display_name])
+		Events.notification_requested.emit("+%d XP  -  Møtte %s" % [xp_reward, display_name])

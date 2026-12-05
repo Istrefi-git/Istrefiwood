@@ -134,7 +134,7 @@ func _make_stat_row(tag: String, color: Color) -> Array:
 func _refresh(animate: bool = true) -> void:
 	_name_label.text = GameState.player_name
 	_title_label.text = GameState.player_title
-	_level_label.text = "Lv %d" % GameState.level
+	_level_label.text = "Nv %d" % GameState.level
 	_hp_bar.max_value = GameState.max_health
 	_xp_bar.max_value = GameState.xp_to_next_level
 	_hp_text.text = "%d / %d" % [GameState.health, GameState.max_health]
@@ -178,7 +178,7 @@ func _build_talk_button(root: Control) -> void:
 	_talk_box.add_child(_talk_hint)
 
 	_talk_button = Button.new()
-	_talk_button.text = "TALK"
+	_talk_button.text = "SNAKK"
 	_talk_button.custom_minimum_size = Vector2(216, 72)
 	_talk_button.focus_mode = Control.FOCUS_NONE
 	_talk_button.add_theme_font_size_override("font_size", 28)
@@ -197,7 +197,7 @@ func _on_interactable_changed(interactable: Node) -> void:
 		_talk_hint.text = ""
 		_talk_box.visible = false
 		return
-	var label: String = interactable.get("display_name") if "display_name" in interactable else "Talk"
+	var label: String = interactable.get("display_name") if "display_name" in interactable else "Snakk"
 	var key_hint := "" if _is_touch() else "  [E]"
 	_talk_hint.text = label + key_hint
 	_talk_box.visible = not GameState.in_dialogue
@@ -236,8 +236,8 @@ func show_toast(text: String) -> void:
 
 
 func _build_controls_hint(root: Control) -> void:
-	var text := "Tap the ground to walk  -  Tap a villager to talk" if _is_touch() \
-		else "WASD / Arrows: Move    Click: Walk    E / Space: Talk    Mouse wheel: Zoom"
+	var text := "Trykk på bakken for å gå  -  Trykk på en landsbyboer for å snakke" if _is_touch() \
+		else "WASD / piltaster: Gå    Klikk: Gå dit    E / Mellomrom: Snakk    Musehjul: Zoom"
 	var hint := UIStyle.make_label(text, 14, Color(1, 1, 1, 0.85), 4)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
@@ -261,7 +261,7 @@ func _build_location_banner(root: Control) -> void:
 	var title := UIStyle.make_label("GREENVALE", 46, UIStyle.PARCHMENT, 8)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(title)
-	var subtitle := UIStyle.make_label("~ a peaceful village beneath the Heartstone ~", 18, UIStyle.GOLD, 5)
+	var subtitle := UIStyle.make_label("~ en fredelig landsby under Hjertesteinen ~", 18, UIStyle.GOLD, 5)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(subtitle)
 	_banner.modulate.a = 0.0

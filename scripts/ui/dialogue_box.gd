@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 		_text_label.visible_characters = int(_visible_chars)
 	else:
 		var last := _index >= _lines.size() - 1
-		var hint := "Close" if last else "Continue"
+		var hint := "Lukk" if last else "Fortsett"
 		_continue_label.text = ("%s  >" % hint) if fmod(_time, 1.0) < 0.7 else ("%s   " % hint)
 
 

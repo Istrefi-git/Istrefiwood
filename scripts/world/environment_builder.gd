@@ -53,5 +53,5 @@ static func build(parent: Node) -> void:
 	sun.shadow_normal_bias = 1.2
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 48.0
+	sun.directional_shadow_max_distance = 64.0
 	parent.add_child(sun)

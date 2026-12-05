@@ -7,7 +7,7 @@ const InputSetup := preload("res://scripts/core/input_setup.gd")
 signal stats_changed
 
 var player_name: String = "Rowan"
-var player_title: String = "Wandering Adventurer"
+var player_title: String = "Omstreifende eventyrer"
 var level: int = 1
 var max_health: int = 100
 var health: int = 100
@@ -30,7 +30,7 @@ func add_xp(amount: int) -> void:
 		xp_to_next_level = int(round(xp_to_next_level * 1.5))
 		max_health += 10
 		health = max_health
-		Events.notification_requested.emit("Level up! You reached level %d" % level)
+		Events.notification_requested.emit("Nivå opp! Du nådde nivå %d" % level)
 	stats_changed.emit()
 
 
