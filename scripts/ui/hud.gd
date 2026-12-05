@@ -17,6 +17,7 @@ var _mana_bar: ProgressBar
 var _mana_text: Label
 var _xp_bar: ProgressBar
 var _xp_text: Label
+var _potion_label: Label
 var _menu: Control
 var _talk_box: VBoxContainer
 var _talk_hint: Label
@@ -115,6 +116,8 @@ func _build_character_panel(root: Control) -> void:
 	info.add_child(xp[0])
 	_xp_bar = xp[1]
 	_xp_text = xp[2]
+	_potion_label = UIStyle.make_label("", 12, Color("ff8f8f"), 3)
+	info.add_child(_potion_label)
 
 
 ## Returns [row, bar, value_label].
@@ -152,6 +155,7 @@ func _refresh(animate: bool = true) -> void:
 	_hp_text.text = "%d / %d" % [c.health, c.max_health]
 	_mana_text.text = "%d / %d" % [c.mana, c.max_mana]
 	_xp_text.text = "%d / %d" % [c.xp, c.xp_to_next_level]
+	_potion_label.text = "Helsedrikker: %d / %d" % [c.potions, c.MAX_POTIONS]
 	var targets := [[_hp_bar, float(c.health)], [_mana_bar, float(c.mana)], [_xp_bar, float(c.xp)]]
 	for pair: Array in targets:
 		var bar: ProgressBar = pair[0]
@@ -273,6 +277,7 @@ func _on_interactable_changed(interactable: Node) -> void:
 		_talk_box.visible = false
 		return
 	var label: String = interactable.get("display_name") if "display_name" in interactable else "Snakk"
+	_talk_button.text = str(interactable.get("interact_verb")) if "interact_verb" in interactable else "SNAKK"
 	var key_hint := "" if _is_touch() else "  [E]"
 	_talk_hint.text = label + key_hint
 	_talk_box.visible = not GameState.in_dialogue

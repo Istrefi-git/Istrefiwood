@@ -1,6 +1,7 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/character_class.gd" id="1_class"]
+[ext_resource type="Resource" path="res://data/skills/kraftslag.tres" id="2_skill"]
 
 [resource]
 script = ExtResource("1_class")
@@ -36,3 +37,4 @@ cape_color = Color(0.478, 0.122, 0.102, 1)
 skin_color = Color(0.910, 0.706, 0.557, 1)
 hair_color = Color(0.420, 0.227, 0.118, 1)
 aura_color = Color(1.000, 0.478, 0.271, 1)
+skill = ExtResource("2_skill")

@@ -1,0 +1,66 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/monster_data.gd" id="1_monster"]
+[ext_resource type="Script" path="res://scripts/data/monster_action.gd" id="2_action"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2_action")
+id = "grenslag"
+display_name = "Grenslag"
+message = "%s svinger en tung grein mot deg!"
+power = 1.0
+accuracy = 0.93
+weight = 45.0
+style = "branch"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2_action")
+id = "rotfangst"
+display_name = "Rotfangst"
+message = "%s lar røtter bryte opp av bakken og suger kraft fra jorda!"
+power = 0.85
+accuracy = 0.95
+weight = 30.0
+cooldown = 1
+heal_self_percent = 0.05
+style = "roots"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2_action")
+id = "skogens_vrede"
+display_name = "Skogens vrede"
+message = "%s slipper løs skogens vrede!"
+power = 2.9
+accuracy = 1.0
+weight = 25.0
+enrage_weight = 50.0
+cooldown = 3
+min_round = 2
+charge = true
+charge_message = "%s samler skogens kraft ... Forsvar deg!"
+style = "wrath"
+
+[resource]
+script = ExtResource("1_monster")
+id = "skogvokter"
+display_name = "Skogvokter"
+description = "Den eldgamle vokteren av Everfall-skogen. Bark som stål og røtter som rekker langt."
+is_boss = true
+model = 2
+base_level = 10
+max_health = 240
+attack = 25
+defense = 8
+speed = 5
+xp_reward = 100
+health_per_level = 20.0
+attack_per_level = 2.2
+defense_per_level = 1.0
+speed_per_level = 0.2
+potion_drop_chance = 1.0
+potion_drop_count = 2
+respawn_seconds = 240.0
+aggro_radius = 0.0
+wander_radius = 0.6
+move_speed = 0.8
+actions = Array[Resource]([SubResource("a0"), SubResource("a1"), SubResource("a2")])

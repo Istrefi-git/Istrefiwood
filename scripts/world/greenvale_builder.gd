@@ -48,6 +48,7 @@ func _ready() -> void:
 	_water_material = ShaderMaterial.new()
 	_water_material.shader = WaterShader
 
+	_reserve_monster_spots()
 	_build_ground()
 	_build_paths_and_plaza()
 	_build_houses()
@@ -60,6 +61,15 @@ func _ready() -> void:
 	_build_grass_and_flowers()
 	_build_ambient_particles()
 	_bake_navigation()
+
+
+## Keeps trees and rocks away from where monsters roam.
+func _reserve_monster_spots() -> void:
+	var table: Resource = load("res://data/areas/greenvale_monsters.tres")
+	if table == null:
+		return
+	for entry: Dictionary in table.spawns:
+		_blockers.append([entry["position"], 2.8])
 
 
 ## World position of the player's spawn point.

@@ -1,0 +1,50 @@
+[gd_resource type="Resource" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/monster_data.gd" id="1_monster"]
+[ext_resource type="Script" path="res://scripts/data/monster_action.gd" id="2_action"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2_action")
+id = "knivstikk"
+display_name = "Knivstikk"
+message = "%s stikker med den rustne kniven!"
+power = 1.0
+accuracy = 0.95
+weight = 75.0
+style = "slash"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2_action")
+id = "villt_hogg"
+display_name = "Villt hogg"
+message = "%s hopper opp og hugger vilt!"
+power = 1.7
+accuracy = 0.85
+weight = 25.0
+cooldown = 1
+style = "heavy_slash"
+
+[resource]
+script = ExtResource("1_monster")
+id = "goblin"
+display_name = "Goblin"
+description = "En liten, grådig skapning med rusten kniv. Farlig i flokk, men ikke alene."
+is_boss = false
+model = 0
+base_level = 2
+max_health = 62
+attack = 13
+defense = 5
+speed = 7
+xp_reward = 20
+health_per_level = 10.0
+attack_per_level = 1.8
+defense_per_level = 1.0
+speed_per_level = 0.3
+potion_drop_chance = 0.3
+potion_drop_count = 1
+respawn_seconds = 45.0
+aggro_radius = 3.0
+wander_radius = 3.0
+move_speed = 2.2
+actions = Array[Resource]([SubResource("a0"), SubResource("a1")])

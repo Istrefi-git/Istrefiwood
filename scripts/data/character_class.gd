@@ -61,3 +61,7 @@ func get_start_stats() -> Dictionary:
 		"defense": defense,
 		"speed": speed,
 	}
+
+@export_group("Kamp")
+## The class's combat skill (skill_data.gd).
+@export var skill: Resource

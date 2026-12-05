@@ -1,0 +1,63 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/monster_data.gd" id="1_monster"]
+[ext_resource type="Script" path="res://scripts/data/monster_action.gd" id="2_action"]
+
+[sub_resource type="Resource" id="a0"]
+script = ExtResource("2_action")
+id = "raskt_bitt"
+display_name = "Raskt bitt"
+message = "%s glefser raskt etter deg!"
+power = 1.0
+accuracy = 0.95
+weight = 50.0
+style = "bite"
+
+[sub_resource type="Resource" id="a1"]
+script = ExtResource("2_action")
+id = "klorsveip"
+display_name = "Klørsveip"
+message = "%s river to ganger med klørne!"
+power = 0.6
+hits = 2
+accuracy = 0.9
+weight = 30.0
+style = "claws"
+
+[sub_resource type="Resource" id="a2"]
+script = ExtResource("2_action")
+id = "kraftig_bitt"
+display_name = "Kraftig bitt"
+message = "%s setter tennene i deg med et kraftig bitt!"
+power = 1.8
+accuracy = 0.88
+crit_bonus = 0.1
+weight = 20.0
+enrage_weight = 35.0
+cooldown = 2
+style = "heavy_bite"
+
+[resource]
+script = ExtResource("1_monster")
+id = "ulv"
+display_name = "Ulv"
+description = "En rask og sulten gråulv. Den slår til før du rekker å blunke."
+is_boss = false
+model = 1
+base_level = 4
+max_health = 96
+attack = 17
+defense = 7
+speed = 14
+xp_reward = 35
+health_per_level = 12.0
+attack_per_level = 2.0
+defense_per_level = 1.0
+speed_per_level = 0.4
+potion_drop_chance = 0.35
+potion_drop_count = 1
+respawn_seconds = 60.0
+aggro_radius = 3.6
+wander_radius = 4.0
+move_speed = 3.2
+actions = Array[Resource]([SubResource("a0"), SubResource("a1"), SubResource("a2")])

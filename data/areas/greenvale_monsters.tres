@@ -1,0 +1,38 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/spawn_table.gd" id="1_table"]
+
+[resource]
+script = ExtResource("1_table")
+area_name = "Greenvale"
+spawns = [{
+"id": "goblin_vest_1",
+"level": 1,
+"monster": "goblin",
+"position": Vector2(-19.5, 4.5)
+}, {
+"id": "goblin_vest_2",
+"level": 2,
+"monster": "goblin",
+"position": Vector2(-19, -3.5)
+}, {
+"id": "goblin_sor",
+"level": 3,
+"monster": "goblin",
+"position": Vector2(-8, 18.5)
+}, {
+"id": "ulv_ost_1",
+"level": 3,
+"monster": "ulv",
+"position": Vector2(19.5, -3.5)
+}, {
+"id": "ulv_ost_2",
+"level": 5,
+"monster": "ulv",
+"position": Vector2(19.5, 5)
+}, {
+"id": "skogvokter",
+"level": 10,
+"monster": "skogvokter",
+"position": Vector2(4.5, -20)
+}]

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "hellig_lys"
+display_name = "Hellig lys"
+description = "Påkaller hellig lys som gjør magisk skade og helbreder paladinen litt."
+mana_cost = 22
+power = 1.7
+damage_type = 1
+accuracy = 1.0
+crit_bonus = 0.0
+defense_ignore = 0.0
+heal_percent = 0.1
+effect = "holy_light"

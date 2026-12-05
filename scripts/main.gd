@@ -2,6 +2,7 @@ extends Node3D
 ## Entry scene: sets up lighting and connects the player, camera and world.
 
 const EnvironmentBuilder := preload("res://scripts/world/environment_builder.gd")
+const MonsterSpawner := preload("res://scripts/world/monster_spawner.gd")
 
 @onready var _world: Node3D = $Greenvale
 @onready var _player: CharacterBody3D = $Player
@@ -21,3 +22,46 @@ func _ready() -> void:
 	_player.camera = _camera
 	_camera.target = _player
 	_camera.call("snap_to_target")
+
+	var spawner := Node3D.new()
+	spawner.name = "Monsters"
+	spawner.set_script(MonsterSpawner)
+	add_child(spawner)
+
+	if GameState.returning_from_battle:
+		GameState.returning_from_battle = false
+		GameState.fade_in(0.5)
+	else:
+		_check_test_battle()
+
+
+## Test shortcut: start a battle right away with `?kamp=goblin:2` in the web
+## address, or `-- --kamp=ulv:3` on the command line. Used once per session.
+static var _test_battle_used := false
+
+func _check_test_battle() -> void:
+	if _test_battle_used:
+		return
+	_test_battle_used = true
+	var request := ""
+	if OS.has_feature("web"):
+		var value: Variant = JavaScriptBridge.eval(
+			"new URLSearchParams(window.location.search).get('kamp') || ''", true)
+		request = str(value) if value != null else ""
+	else:
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--kamp="):
+				request = arg.substr(7)
+	if request == "":
+		return
+	var parts := request.split(":")
+	var monster_id := parts[0].strip_edges().to_lower()
+	var level := int(parts[1]) if parts.size() > 1 else 0
+	var monster: Resource = preload("res://scripts/data/monster_registry.gd").find(monster_id)
+	if monster == null:
+		push_warning("Ukjent monster i kamp-test: %s" % monster_id)
+		return
+	if level <= 0:
+		level = monster.base_level
+	await get_tree().create_timer(0.6).timeout
+	GameState.start_battle(monster_id, clampi(level, 1, 30), "test", _player.global_position)

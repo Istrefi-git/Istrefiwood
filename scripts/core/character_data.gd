@@ -7,6 +7,8 @@ const ClassRegistry := preload("res://scripts/data/class_registry.gd")
 const MAX_LEVEL := 50
 const BASE_XP := 100
 const XP_GROWTH := 1.5
+const START_POTIONS := 3
+const MAX_POTIONS := 5
 
 var character_name := ""
 var class_id := ""
@@ -20,6 +22,8 @@ var max_mana := 0
 var attack := 0
 var defense := 0
 var speed := 0
+## Health potions carried (usable in battle).
+var potions := START_POTIONS
 
 
 ## Initialises a brand new level 1 character of the given class.
@@ -37,6 +41,7 @@ func setup_new(new_name: String, class_data: Resource) -> void:
 	speed = stats["speed"]
 	health = max_health
 	mana = max_mana
+	potions = START_POTIONS
 
 
 func get_class_data() -> Resource:
@@ -98,6 +103,7 @@ func to_dict() -> Dictionary:
 		"attack": attack,
 		"defense": defense,
 		"speed": speed,
+		"potions": potions,
 	}
 
 
@@ -118,3 +124,11 @@ func load_dict(data: Dictionary) -> void:
 	speed = int(data.get("speed", speed))
 	health = clampi(int(data.get("health", max_health)), 0, max_health)
 	mana = clampi(int(data.get("mana", max_mana)), 0, max_mana)
+	potions = clampi(int(data.get("potions", START_POTIONS)), 0, MAX_POTIONS)
+
+
+## Adds potions up to the limit. Returns how many were actually added.
+func add_potions(amount: int) -> int:
+	var added := clampi(amount, 0, MAX_POTIONS - potions)
+	potions += added
+	return added

@@ -1,0 +1,479 @@
+extends CanvasLayer
+## Battle user interface: fighter cards with health/mana bars, turn banner,
+## battle log, action buttons and the victory / defeat screens.
+## Purely presentational: the battle scene tells it what to show and
+## listens to `action_pressed`.
+
+signal action_pressed(action: String)
+signal continue_pressed
+
+const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const CombatRules := preload("res://scripts/battle/combat_rules.gd")
+
+const ACTIONS := ["attack", "skill", "defend", "potion", "flee"]
+const LOG_LINES := 4
+
+var _root: Control
+var _player_hp: ProgressBar
+var _player_hp_text: Label
+var _player_mana: ProgressBar
+var _player_mana_text: Label
+var _player_potions: Label
+var _enemy_hp: ProgressBar
+var _enemy_hp_text: Label
+var _enemy_name: Label
+var _enemy_level: Label
+var _banner: PanelContainer
+var _banner_label: Label
+var _log_box: VBoxContainer
+var _buttons: Dictionary = {}
+var _button_subtitles: Dictionary = {}
+var _toast: Label
+var _player_sub: Label
+var _class_name := ""
+var _player_max_hp := 1
+var _player_max_mana := 1
+var _enemy_max_hp := 1
+
+
+func _ready() -> void:
+	layer = 5
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+
+
+# -----------------------------------------------------------------------------
+# Building
+# -----------------------------------------------------------------------------
+
+func build(player: RefCounted, cls: Resource, skill: Resource, enemy: RefCounted, monster: Resource) -> void:
+	_build_player_card(player, cls)
+	_build_enemy_card(enemy, monster, player.level)
+	_build_banner()
+	_build_log_and_actions(skill)
+	_build_toast()
+	set_player_stats(player.health, player.max_health, player.mana, player.max_mana, player.potions, false)
+	set_enemy_health(enemy.health, enemy.max_health, false)
+
+
+func _card(anchor_right: bool) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var style := UIStyle.panel()
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 10
+	style.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size = Vector2(340, 0)
+	if anchor_right:
+		panel.anchor_left = 1.0
+		panel.anchor_right = 1.0
+		panel.offset_left = -354
+		panel.offset_right = -14
+	else:
+		panel.offset_left = 14
+		panel.offset_right = 354
+	panel.offset_top = 14
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	panel.add_child(box)
+	return box
+
+
+func _bar_row(parent: Control, tag: String, color: Color, height: float) -> Array:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var label := UIStyle.make_label(tag, 14, color.lightened(0.3), 3)
+	label.custom_minimum_size = Vector2(52, 0)
+	row.add_child(label)
+	var bar := UIStyle.make_bar(color, height)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bar)
+	var text := UIStyle.make_label("", 13, Color.WHITE, 3)
+	text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bar.add_child(text)
+	return [bar, text]
+
+
+func _build_player_card(player: RefCounted, cls: Resource) -> void:
+	var box := _card(false)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	box.add_child(top)
+	var portrait := Panel.new()
+	portrait.custom_minimum_size = Vector2(46, 46)
+	portrait.add_theme_stylebox_override("panel", UIStyle.panel(cls.primary_color.darkened(0.1), cls.aura_color, 24, 3))
+	top.add_child(portrait)
+	var initial := UIStyle.make_label(player.display_name.substr(0, 1).to_upper(), 24, UIStyle.PARCHMENT, 5)
+	initial.set_anchors_preset(Control.PRESET_FULL_RECT)
+	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	portrait.add_child(initial)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	top.add_child(names)
+	names.add_child(UIStyle.make_label(player.display_name, 21, UIStyle.PARCHMENT, 5))
+	_class_name = cls.display_name
+	_player_sub = UIStyle.make_label("Nivå %d  %s" % [player.level, cls.display_name], 14, cls.aura_color.lightened(0.3), 3)
+	names.add_child(_player_sub)
+	var hp := _bar_row(box, "Helse", UIStyle.HP_COLOR, 18)
+	_player_hp = hp[0]
+	_player_hp_text = hp[1]
+	var mana := _bar_row(box, "Mana", UIStyle.MANA_COLOR, 14)
+	_player_mana = mana[0]
+	_player_mana_text = mana[1]
+	_player_potions = UIStyle.make_label("", 14, Color("ff9b9b"), 3)
+	box.add_child(_player_potions)
+
+
+func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) -> void:
+	var box := _card(true)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	box.add_child(top)
+	if monster.is_boss:
+		var badge := PanelContainer.new()
+		var bs := UIStyle.panel(Color("8a1e14"), Color("ffcf6a"), 8, 2)
+		bs.content_margin_left = 8
+		bs.content_margin_right = 8
+		bs.content_margin_top = 2
+		bs.content_margin_bottom = 2
+		badge.add_theme_stylebox_override("panel", bs)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.add_child(UIStyle.make_label("BOSS", 15, Color("ffe08a"), 3))
+		top.add_child(badge)
+	_enemy_name = UIStyle.make_label(monster.display_name.to_upper(), 22, UIStyle.PARCHMENT, 5)
+	top.add_child(_enemy_name)
+	_enemy_level = UIStyle.make_label("-  NIVÅ %d" % enemy.level, 18,
+		CombatRules.difficulty_color(enemy.level, player_level), 4)
+	_enemy_level.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_enemy_level)
+	var hp := _bar_row(box, "Helse", Color("c0392b") if monster.is_boss else UIStyle.HP_COLOR, 20)
+	_enemy_hp = hp[0]
+	_enemy_hp_text = hp[1]
+	var desc := UIStyle.make_label(monster.description, 12, Color(1, 1, 1, 0.7), 2)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(300, 0)
+	box.add_child(desc)
+
+
+func _build_banner() -> void:
+	_banner = PanelContainer.new()
+	var style := UIStyle.panel(Color(0.1, 0.07, 0.05, 0.85), UIStyle.GOLD, 18, 2)
+	style.content_margin_left = 26
+	style.content_margin_right = 26
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	_banner.add_theme_stylebox_override("panel", style)
+	_banner.anchor_left = 0.5
+	_banner.anchor_right = 0.5
+	_banner.offset_top = 18
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_banner)
+	_banner_label = UIStyle.make_label("", 26, UIStyle.GOLD, 5)
+	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_child(_banner_label)
+	_banner.visible = false
+
+
+func _build_log_and_actions(skill: Resource) -> void:
+	var bottom := VBoxContainer.new()
+	bottom.anchor_left = 0.5
+	bottom.anchor_right = 0.5
+	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
+	bottom.offset_left = -430
+	bottom.offset_right = 430
+	bottom.offset_top = -236
+	bottom.offset_bottom = -14
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.add_theme_constant_override("separation", 10)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(bottom)
+
+	var log_panel := PanelContainer.new()
+	var ls := UIStyle.panel(Color(0.08, 0.06, 0.05, 0.78), UIStyle.GOLD_DARK, 12, 2)
+	ls.content_margin_top = 8
+	ls.content_margin_bottom = 8
+	log_panel.add_theme_stylebox_override("panel", ls)
+	log_panel.custom_minimum_size = Vector2(0, 112)
+	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(log_panel)
+	_log_box = VBoxContainer.new()
+	_log_box.add_theme_constant_override("separation", 2)
+	_log_box.alignment = BoxContainer.ALIGNMENT_END
+	log_panel.add_child(_log_box)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	bottom.add_child(row)
+	var titles := {
+		"attack": "Angrep",
+		"skill": skill.display_name if skill else "Ferdighet",
+		"defend": "Forsvar",
+		"potion": "Helsedrikk",
+		"flee": "Flykt",
+	}
+	for i in ACTIONS.size():
+		var id: String = ACTIONS[i]
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(160, 72)
+		UIStyle.style_button(button, id == "attack" or id == "skill", 19)
+		button.text = ""
+		button.pressed.connect(func() -> void: action_pressed.emit(id))
+		row.add_child(button)
+		var vb := VBoxContainer.new()
+		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", -2)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(vb)
+		var dark := id == "attack" or id == "skill"
+		var title_text: String = "%d  %s" % [i + 1, titles[id]]
+		var title := UIStyle.make_label(title_text, 19 if title_text.length() <= 13 else 16, UIStyle.TEXT_DARK if dark else UIStyle.PARCHMENT, 0 if dark else 3)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(title)
+		var subtitle := UIStyle.make_label("", 13, Color(0.25, 0.16, 0.08) if dark else Color(1, 1, 1, 0.75), 0 if dark else 2)
+		subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(subtitle)
+		_buttons[id] = button
+		_button_subtitles[id] = subtitle
+	_button_subtitles["attack"].text = "Ingen kostnad"
+	_button_subtitles["defend"].text = "Demper neste angrep"
+	_button_subtitles["flee"].text = "Forlat kampen"
+
+
+func _build_toast() -> void:
+	_toast = UIStyle.make_label("", 22, Color("ffcf6a"), 6)
+	_toast.anchor_left = 0.5
+	_toast.anchor_right = 0.5
+	_toast.anchor_top = 1.0
+	_toast.anchor_bottom = 1.0
+	_toast.offset_left = -400
+	_toast.offset_right = 400
+	_toast.offset_top = -290
+	_toast.offset_bottom = -250
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.modulate.a = 0.0
+	_root.add_child(_toast)
+
+
+# -----------------------------------------------------------------------------
+# Updates
+# -----------------------------------------------------------------------------
+
+func set_player_stats(hp: int, max_hp: int, mana: int, max_mana: int, potions: int, animated: bool = true) -> void:
+	_player_max_hp = max_hp
+	_player_max_mana = maxi(1, max_mana)
+	_player_hp.max_value = max_hp
+	_player_mana.max_value = _player_max_mana
+	_player_hp_text.text = "%d / %d" % [hp, max_hp]
+	_player_mana_text.text = "%d / %d" % [mana, max_mana]
+	_player_potions.text = "Helsedrikker: %d" % potions
+	_set_bar(_player_hp, hp, animated)
+	_set_bar(_player_mana, mana, animated)
+
+
+func set_player_level(level: int) -> void:
+	_player_sub.text = "Nivå %d  %s" % [level, _class_name]
+
+
+func set_enemy_health(hp: int, max_hp: int, animated: bool = true) -> void:
+	_enemy_max_hp = max_hp
+	_enemy_hp.max_value = max_hp
+	_enemy_hp_text.text = "%d / %d" % [hp, max_hp]
+	_set_bar(_enemy_hp, hp, animated)
+
+
+func _set_bar(bar: ProgressBar, value: float, animated: bool) -> void:
+	if animated:
+		create_tween().tween_property(bar, "value", value, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		bar.value = value
+
+
+func set_turn(player_turn: bool, enemy_name: String) -> void:
+	_banner.visible = true
+	if player_turn:
+		_banner_label.text = "Din tur!"
+		_banner_label.add_theme_color_override("font_color", UIStyle.GOLD)
+	else:
+		_banner_label.text = "%s sin tur" % enemy_name
+		_banner_label.add_theme_color_override("font_color", Color("ff7a6a"))
+	_banner.pivot_offset = _banner.size * 0.5
+	_banner.scale = Vector2(1.15, 1.15)
+	create_tween().tween_property(_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func hide_banner() -> void:
+	_banner.visible = false
+
+
+func add_log(text: String, color: Color = UIStyle.PARCHMENT) -> void:
+	var line := UIStyle.make_label(text, 16, color, 3)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_box.add_child(line)
+	while _log_box.get_child_count() > LOG_LINES:
+		var old := _log_box.get_child(0)
+		_log_box.remove_child(old)
+		old.queue_free()
+	for i in _log_box.get_child_count():
+		var c := _log_box.get_child(i) as Label
+		c.modulate.a = lerpf(0.45, 1.0, float(i + 1) / _log_box.get_child_count())
+	line.modulate.a = 0.0
+	create_tween().tween_property(line, "modulate:a", 1.0, 0.2)
+
+
+## Enables the buttons for the player's turn (with per-action availability).
+## `availability`: action -> "" (allowed) or a short reason.
+func set_actions_enabled(enabled: bool, availability: Dictionary = {}, skill: Resource = null,
+		potions: int = -1) -> void:
+	for id: String in ACTIONS:
+		var button: Button = _buttons[id]
+		var reason: String = availability.get(id, "")
+		# Unavailable actions stay clickable but dimmed: pressing one explains why.
+		button.disabled = not enabled
+		button.modulate = Color(1, 1, 1, 1) if enabled and reason == "" else Color(0.75, 0.75, 0.75, 0.5)
+		button.tooltip_text = reason
+	if skill:
+		var sub: Label = _button_subtitles["skill"]
+		sub.text = "%d mana" % skill.mana_cost if availability.get("skill", "") == "" else "Ikke nok mana"
+	if potions >= 0:
+		var psub: Label = _button_subtitles["potion"]
+		psub.text = "%d igjen" % potions if potions > 0 else "Ingen igjen"
+
+
+func show_toast(text: String) -> void:
+	_toast.text = text
+	var tween := create_tween()
+	tween.tween_property(_toast, "modulate:a", 1.0, 0.15)
+	tween.tween_interval(1.6)
+	tween.tween_property(_toast, "modulate:a", 0.0, 0.4)
+
+
+# -----------------------------------------------------------------------------
+# Result screens
+# -----------------------------------------------------------------------------
+
+func _result_panel(title: String, color: Color) -> VBoxContainer:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.0)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(overlay)
+	create_tween().tween_property(overlay, "color:a", 0.55, 0.4)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var panel := PanelContainer.new()
+	var style := UIStyle.panel(Color(0.1, 0.075, 0.06, 0.95), color, 16, 3)
+	style.content_margin_left = 36
+	style.content_margin_right = 36
+	style.content_margin_top = 22
+	style.content_margin_bottom = 24
+	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size = Vector2(520, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	var heading := UIStyle.make_label(title, 52, color, 8)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(heading)
+	panel.pivot_offset = Vector2(260, 160)
+	panel.scale = Vector2(0.7, 0.7)
+	panel.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
+	return box
+
+
+func _centered(box: VBoxContainer, text: String, size: int, color: Color) -> Label:
+	var label := UIStyle.make_label(text, size, color, 4)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(440, 0)
+	box.add_child(label)
+	return label
+
+
+func _continue_button(box: VBoxContainer) -> void:
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 6)
+	box.add_child(spacer)
+	var button := UIStyle.make_button("Tilbake til Greenvale", true, 22, Vector2(320, 58))
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(func() -> void:
+		button.disabled = true
+		continue_pressed.emit())
+	box.add_child(button)
+
+
+func show_victory(report: Dictionary, monster_name: String, character: RefCounted) -> void:
+	set_actions_enabled(false)
+	hide_banner()
+	var box := _result_panel("SEIER!", UIStyle.GOLD)
+	_centered(box, "Du beseiret %s!" % monster_name, 20, UIStyle.PARCHMENT)
+	_centered(box, "+%d XP" % report["xp"], 34, Color("ffd84a"))
+	var found: int = report["potions_found"]
+	if found > 0:
+		var text := "Funnet: Helsedrikk x%d" % found
+		if int(report["potions_added"]) < found:
+			text += "  (du kan bare bære %d)" % character.MAX_POTIONS
+		_centered(box, text, 18, Color("ff9b9b"))
+	else:
+		_centered(box, "Ingen gjenstander funnet.", 16, Color(1, 1, 1, 0.65))
+	# XP progress towards the next level.
+	var xp_row := HBoxContainer.new()
+	xp_row.add_theme_constant_override("separation", 8)
+	box.add_child(xp_row)
+	xp_row.add_child(UIStyle.make_label("Erfaring", 14, UIStyle.XP_COLOR, 3))
+	var bar := UIStyle.make_bar(UIStyle.XP_COLOR, 16)
+	bar.max_value = character.xp_to_next_level
+	bar.value = 0
+	xp_row.add_child(bar)
+	var xp_text := UIStyle.make_label("%d / %d" % [character.xp, character.xp_to_next_level], 13, Color.WHITE, 3)
+	xp_row.add_child(xp_text)
+	create_tween().tween_property(bar, "value", float(character.xp), 0.9).set_delay(0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	if int(report["levels_gained"]) > 0:
+		var old: Dictionary = report["old_stats"]
+		var new: Dictionary = report["new_stats"]
+		var lvl := _centered(box, "NIVÅ OPP!  Du er nå nivå %d" % new["level"], 28, Color("7dffb2"))
+		lvl.pivot_offset = Vector2(220, 18)
+		var pulse := create_tween().set_loops(3)
+		pulse.tween_property(lvl, "scale", Vector2(1.08, 1.08), 0.25)
+		pulse.tween_property(lvl, "scale", Vector2.ONE, 0.25)
+		var names := {"max_health": "Helse", "max_mana": "Mana", "attack": "Angrep", "defense": "Forsvar", "speed": "Hastighet"}
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 30)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(grid)
+		for key: String in names.keys():
+			if int(new[key]) == int(old[key]):
+				continue
+			grid.add_child(UIStyle.make_label(names[key], 16, UIStyle.PARCHMENT, 3))
+			grid.add_child(UIStyle.make_label("%d  ->  %d" % [old[key], new[key]], 16, Color("7dffb2"), 3))
+		_centered(box, "Helse og mana er fullt gjenopprettet.", 15, Color(1, 1, 1, 0.8))
+	_continue_button(box)
+
+
+func show_defeat() -> void:
+	set_actions_enabled(false)
+	hide_banner()
+	var box := _result_panel("BESEIRET", Color("ff5a4a"))
+	_centered(box, "Du ble slått bevisstløs ...", 20, UIStyle.PARCHMENT)
+	_centered(box, "Eldste Maren fant deg og bar deg tilbake til Greenvale. Du har ikke mistet noe av fremgangen din, og du våkner med halv helse.", 16, Color(1, 1, 1, 0.85))
+	_centered(box, "Ingen XP for denne kampen.", 16, Color("ff9b9b"))
+	_continue_button(box)

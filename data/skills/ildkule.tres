@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "ildkule"
+display_name = "Ildkule"
+description = "Kaster en brennende ildkule som gjør kraftig magisk skade."
+mana_cost = 30
+power = 2.0
+damage_type = 1
+accuracy = 0.97
+crit_bonus = 0.05
+defense_ignore = 0.0
+heal_percent = 0.0
+effect = "fireball"

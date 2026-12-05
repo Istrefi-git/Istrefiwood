@@ -11,7 +11,12 @@ meet Elder Maren by the glowing Heartstone, and talk to her.
 hero (Kriger, Magiker, Jeger or Paladin), and enter Greenvale in that class's
 outfit. Progress is saved automatically.
 
+**Phase 3: turn-based combat.** Goblins, wolves and the boss Skogvokter roam the
+edges of Greenvale. Touch one (or press **KJEMP** next to it) to fight it on a
+separate battle screen.
+
 ![Greenvale](docs/screenshot-village.png)
+![Battle](docs/screenshot-battle.png)
 ![Dialogue](docs/screenshot-dialogue.png)
 
 ## Controls
@@ -23,6 +28,8 @@ outfit. Progress is saved automatically.
 | Next line of dialogue | Click anywhere, or E / Space / Enter | Tap anywhere |
 | Zoom | Mouse wheel | Pinch (trackpad) |
 | Menu (save / main menu) | **Meny** button or **Esc** | **Meny** button |
+| Start a battle | Walk into a monster, or **E** / **KJEMP** near it | Tap the monster, or **KJEMP** |
+| Battle actions | Buttons, or keys **1**–**5** | Tap the buttons |
 
 ## Play it
 
@@ -73,6 +80,38 @@ headers. It is also a **PWA**, so players can "Add to Home Screen" and launch it
   Starting a new game first copies the old save to a backup
   (`everfall_save_backup`).
 
+## Combat (phase 3)
+
+- **Turns:** the faster fighter (Hastighet) acts first; ties go to the player. One action
+  per turn: **Angrep** (free), the class skill (costs mana), **Forsvar** (the next enemy
+  attack does about 45 % of its damage), **Helsedrikk** (heals 35 %, at most 5 carried,
+  3 at the start) or **Flykt** (leave the battle). Buttons only work on your turn; an
+  action you cannot afford is dimmed and explains why.
+- **Class skills** (`data/skills/*.tres`): Kriger *Kraftslag* (12 mana, heavy physical
+  hit), Magiker *Ildkule* (30 mana, strong magic damage), Jeger *Presisjonsskudd*
+  (14 mana, never misses, high crit, ignores some armour), Paladin *Hellig lys*
+  (22 mana, magic damage and heals 10 %).
+- **Monsters** (`data/monsters/*.tres`): name, base level, stats, growth per level, XP,
+  loot chance and a weighted list of actions (`monster_action.gd`). The Goblin sometimes
+  swings wildly, the Wolf bites, claws twice and sometimes bites hard, and Skogvokter
+  hits with branches, drains with roots, and **announces** its *Skogens vrede* one turn
+  early, so you can defend against it. Below 40 % health monsters favour their strongest moves.
+- **Monster levels** are fixed per spawn point (`data/areas/greenvale_monsters.tres`):
+  goblins (level 1–3) west and south, wolves (level 3 and 5) east, Skogvokter (level 10)
+  by the forest road in the north. The level colour compares it with yours: green = lower,
+  yellow = same or +1, orange = +2–3, red = +4 or more.
+- **Damage** (all numbers in `scripts/battle/combat_rules.gd`):
+  attack × power × 30 / (30 + defense), ±10 % variance, crits (×1.6), small evade
+  chance, always at least 1.
+- **Victory:** XP (scaled by monster level), maybe health potions, level-up with full
+  health and mana, autosave. Beaten monsters respawn after a while.
+  **Defeat:** nothing is lost; you wake up in the village with half health. No XP.
+  Outside battle, health and mana slowly regenerate.
+- **Testing shortcut:** add `?kamp=goblin:2` (or `ulv:5`, `skogvokter:10`) to the web
+  address, then continue a saved game: the battle starts at once. On desktop:
+  `godot --path . -- --kamp=ulv:3`. Rules test:
+  `godot --headless --path . --script res://tests/battle_rules_test.gd` (overwrites the local save).
+
 ## Project structure
 
 ```
@@ -87,6 +126,7 @@ scenes/
   npc/npc.tscn           Interactable villager (collider, name label, "!" marker)
   ui/hud.tscn            HUD canvas layer
   ui/dialogue_box.tscn   Dialogue canvas layer
+  battle/battle.tscn     Battle screen (everything is built by battle_scene.gd)
 scripts/
   main.gd                Wires player, camera and lighting together
   core/events.gd         Global signal bus (autoload "Events")
@@ -103,11 +143,26 @@ scripts/
   npc/npc.gd             Dialogue lines, XP reward, faces the player
   npc/elder_model.gd     Elder Maren (reuses the human character model)
   ui/hud.gd, ui/dialogue_box.gd, ui/ui_style.gd
+  battle/battle_controller.gd  Turn state machine; returns events for the scene to play
+  battle/combat_rules.gd Every combat number: damage, crits, potions, scaling, colours
+  battle/enemy_ai.gd     Weighted monster action choice (cooldowns, enrage)
+  battle/combatant.gd    One fighter's battle stats
+  battle/battle_scene.gd Plays the events: movement, attacks, hits, results
+  battle/battle_ui.gd, battle/battle_vfx.gd, battle/battle_arena.gd  UI, effects, backdrop
+  characters/model_builder.gd  Shared helpers + mesh merging for procedural models
+  monsters/monster_model.gd    Goblin, Wolf and Skogvokter models + animation
+  monsters/world_monster.gd    Monster in Greenvale: labels, health bar, wander, chase
+  world/monster_spawner.gd     Spawns monsters from the area's spawn table
+  data/skill_data.gd, data/monster_data.gd, data/monster_action.gd, data/spawn_table.gd
   world/greenvale_builder.gd  Village layout data + building + nav bake
   world/prop_factory.gd  Houses, trees, well, stalls, fences... + mesh merging
   world/heartstone.gd    Animated magic crystal shrine
   world/environment_builder.gd  Sky, sun, fog, glow
 data/classes/            kriger.tres, magiker.tres, jeger.tres, paladin.tres
+data/skills/             One skill per class
+data/monsters/           goblin.tres, ulv.tres, skogvokter.tres
+data/areas/              Monster spawn points per area
+tests/                   Headless rules test
 assets/shaders/          Grass ground and water shaders
 ```
 
@@ -120,4 +175,4 @@ assets/shaders/          Grass ground and water shaders
 - Touches arrive as mouse events (`emulate_mouse_from_touch`), so the same input code
   serves PC and mobile.
 - Layout (houses, lamps, etc.) is data in `greenvale_builder.gd`, so it is easy to tweak.
-- Physics layers: 1 = world, 2 = player, 3 = NPCs.
+- Physics layers: 1 = world, 2 = player, 3 = NPCs and monsters.

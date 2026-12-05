@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "kraftslag"
+display_name = "Kraftslag"
+description = "Et knusende slag med full tyngde som gjør ekstra fysisk skade."
+mana_cost = 12
+power = 1.8
+damage_type = 0
+accuracy = 0.92
+crit_bonus = 0.05
+defense_ignore = 0.0
+heal_percent = 0.0
+effect = "power_strike"
