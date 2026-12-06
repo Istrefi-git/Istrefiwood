@@ -29,9 +29,9 @@ const HOUSES := [
 	{"pos": Vector2(8.5, -9.0), "rot": 0.0, "size": Vector3(6.0, 5.0, 3.6), "wall": "f1dcb5", "roof": "d9822b", "shutter": "2f6b3a",
 		"style": "jetty", "icon": "krus", "sign": "Den gylne kjelen", "balcony": true, "lit": 0.5},
 	{"pos": Vector2(16.0, -9.0), "rot": 0.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "c9bfae", "roof": "2f8f83", "shutter": "c8553d",
-		"style": "stone", "barrel": true},
+		"style": "stone", "icon": "flaske", "sign": "Livs urter", "barrel": true},
 	{"pos": Vector2(8.5, 9.0), "rot": 180.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e6cf", "roof": "8e5bb5", "shutter": "d9822b",
-		"style": "timber", "icon": "brod", "woodpile": true},
+		"style": "timber", "woodpile": true},
 	{"pos": Vector2(-8.5, 9.0), "rot": 180.0, "size": Vector3(4.8, 4.8, 2.8), "wall": "efe2c8", "roof": "5c9e48", "shutter": "8e5bb5",
 		"style": "timber", "dormer": true, "barrel": true},
 	{"pos": Vector2(-16.0, 9.0), "rot": 180.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "f0e4cc", "roof": "b04a3a", "shutter": "3f6fb5",
@@ -219,7 +219,7 @@ func _build_landmarks() -> void:
 	# Torsteins våpen (west).
 	_place(Kit.potion_stall(_rng), Vector2(5.6, -3.7), 0.0, 1.8)
 	_place(Kit.weapon_stall(_rng), Vector2(-5.6, -3.7), 0.0, 1.8)
-	_place(Kit.armour_display(_rng), Vector2(-17.0, -5.3), 0.0, 1.6)
+	_place(Kit.armour_display(_rng), Vector2(-18.6, -5.0), 0.0, 1.6)
 	_place(Kit.smithy(_rng), Vector2(-12.2, -4.75), 0.0, 1.9)
 	_place(PropFactory.create_village_gate("GREENVALE"), Vector2(0, 21.5), 0.0, 0.0)
 	_blockers.append([Vector2(-2.2, 21.5), 0.8])

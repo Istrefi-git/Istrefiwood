@@ -111,13 +111,18 @@ func _test_greenvale_shops() -> void:
 	for id: String in ShopCatalog.wares("frostheim_vapen"):
 		best_north = maxi(best_north, ItemRegistry.find(id).level_required)
 	check(best_north > best_green, "Frostheim selger bedre våpen enn Greenvale (%d > %d)" % [best_north, best_green])
-	# The scene has the four shopkeepers.
+	# Greenvale has the four shopkeepers (in the scene or in their shops).
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	var shops := {}
 	for n in scene.get_children():
 		if n.get("shop_id") != null and str(n.get("shop_id")) != "":
 			shops[str(n.get("shop_id"))] = str(n.get("display_name"))
 	scene.free()
+	# Phase 9: most shopkeepers moved into their own shops round the plaza.
+	for house: Resource in preload("res://scripts/data/area_registry.gd").children_of(""):
+		for n: Dictionary in house.npcs:
+			if str(n.get("shop", "")) != "":
+				shops[str(n["shop"])] = str(n.get("name", ""))
 	for id: String in ["greenvale_vapen", "greenvale_rustning", "greenvale_alkymist", "greenvale_smed"]:
 		check(shops.has(id), "Greenvale: %s har en handelsmann (%s)" % [id, str(shops.get(id, "-"))])
 

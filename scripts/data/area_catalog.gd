@@ -37,9 +37,9 @@ const AREAS := {
 					"sign": "Den frosne hjort", "roof": "6b3a2a", "path": 5.8},
 				{"pos": Vector2(12, 7), "rot": 180.0, "size": Vector3(8, 6.5, 3.2), "area": "frostheim_smie",
 					"sign": "Brages smie", "wall": "7d828a", "path": 5.55},
-				{"pos": Vector2(-25, 7), "rot": 180.0, "size": Vector3(6.5, 5.5, 2.8), "path": 6.0},
-				{"pos": Vector2(24, 7), "rot": 180.0, "size": Vector3(6.5, 5.5, 2.8), "path": 6.0, "lit": false},
-				{"pos": Vector2(-11, 19.5), "rot": 90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 6.3},
+				{"pos": Vector2(-25, 7), "rot": 180.0, "size": Vector3(6.5, 5.5, 2.8), "path": 6.0, "area": "frostheim_ylva"},
+				{"pos": Vector2(24, 7), "rot": 180.0, "size": Vector3(6.5, 5.5, 2.8), "path": 6.0, "area": "frostheim_aslak"},
+				{"pos": Vector2(-11, 19.5), "rot": 90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 6.3, "area": "frostheim_gudrun"},
 				{"pos": Vector2(-22, 19.5), "rot": 90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 2.5, "lit": false},
 				{"pos": Vector2(11, 19.5), "rot": -90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 5.8},
 				{"pos": Vector2(22, 19.5), "rot": -90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 2.5},
@@ -68,36 +68,6 @@ const AREAS := {
 					"Nordporten fører til Frostfjellene. Der oppe overlever bare de sterkeste.",
 					"Jarlen holder hoff i langhuset ved torget. Hun lytter til folk som har gjort seg fortjent til det.",
 				]},
-			{"id": "ylva", "name": "Jeger Ylva", "look": "ylva", "position": Vector2(-26.2, -1.0), "rot": 120.0, "xp": 60,
-				"first": [
-					"Stille ... hører du det? Ingenting. Ikke en fugl. Slik har skogen vært i tre måner nå.",
-					"Jeg heter Ylva. Jeg har jaktet i Skyggenes skog siden jeg var en jentunge, men nå kjenner jeg den ikke igjen.",
-					"Trærne står svartere, tåken ligger tyngre, og dyrene ... de har blitt noe annet.",
-				],
-				"lines": [
-					"Vestporten fører rett inn i Skyggenes skog. Gå aldri dit uten en helsedrikk i beltet.",
-					"Frostulvene oppe i fjellet jakter i flokk. Ta dem én om gangen.",
-				]},
-			{"id": "aslak", "name": "Lærde Aslak", "look": "laerd", "position": Vector2(25.8, -1.2), "rot": -120.0, "xp": 60,
-				"first": [
-					"Ah! En som ikke ser på meg som en gal gammel mann. Velkommen, velkommen!",
-					"Aslak, lærd og samler av gamle skrifter. Jeg studerer ruinene øst for byen - restene av et rike som var gammelt da Frostheim var ung.",
-					"Runene der borte har begynt å lyse om natten, {navn}. Noe våkner under steinene. Noe som har sovet i tusen år.",
-				],
-				"lines": [
-					"Østporten fører til De gamle ruinene. Vær forsiktig med statuene - ikke alle er bare stein.",
-					"Det sies at Skyggetempelet under ruinene ble bygget for å holde noe inne, ikke ute.",
-				]},
-			{"id": "gudrun", "name": "Gudrun", "look": "bybo", "position": Vector2(-3.8, 3.6), "rot": 160.0, "xp": 40,
-				"first": [
-					"Unnskyld ... du er ikke fra Frostheim, er du? Du har sett mye, kanskje?",
-					"Mannen min, Håkon, arbeider i den gamle gruven i skogen. Han skulle vært hjemme for åtte dager siden.",
-					"Ingen vil gå og lete. Alle sier at skogen er forbannet nå.",
-				],
-				"lines": [
-					"Hver kveld setter jeg et lys i vinduet til Håkon.",
-					"Den gamle gruven ligger dypt inne i Skyggenes skog. Det sies at noe har tatt den over.",
-				]},
 			{"id": "eivind", "name": "Vakt Eivind", "look": "nordvakt", "position": Vector2(3.8, -25.6), "rot": 200.0, "xp": 30,
 				"first": [
 					"Nordporten er åpen, men jeg anbefaler den ikke. Frostfjellene er ingen søndagstur.",
@@ -110,7 +80,148 @@ const AREAS := {
 		],
 	},
 
+	# =====================================================================
+	# GREENVALE - shops and homes round the plaza (phase 9: the villagers
+	# moved indoors). Door circles stand just in front of each house door.
+	# =====================================================================
+	"greenvale_vapen": {
+		"display_name": "Torsteins våpen", "subtitle": "~ gode klinger for skogens farer ~",
+		"kind": "house", "theme": "green_interior", "interior": "vapen", "door": true,
+		"parent": "", "entrance_position": Vector2(-8.0, -4.15), "return_position": Vector2(-8.0, -2.75),
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "torstein", "name": "Våpenhandler Torstein", "look": "kjopmann", "position": Vector2(-0.5, -2.4), "shop": "greenvale_vapen", "xp": 0,
+				"first": [],
+				"lines": [
+					"Et godt våpen er en god venn, {navn}. Ta en titt.",
+					"Bedre klinger finner du nok i nord, men for skogen er dette det beste.",
+				]},
+		],
+	},
+	"greenvale_rustning": {
+		"display_name": "Ragnas rustninger", "subtitle": "~ hjelmer, brynjer og skjold fra dalen ~",
+		"kind": "house", "theme": "green_interior", "interior": "rustning", "door": true,
+		"parent": "", "entrance_position": Vector2(-15.5, -4.65), "return_position": Vector2(-15.5, -3.25),
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "ragna", "name": "Rustningsmaker Ragna", "look": "rustningsmaker", "position": Vector2(0.5, -2.4), "shop": "greenvale_rustning", "xp": 0,
+				"first": [],
+				"lines": [
+					"En goblinkniv stopper ikke ved en skjorte, {navn}. Kjøp noe solid.",
+					"Hjelmer, brynjer, skjold. Alt sydd og smidd her i dalen.",
+				]},
+		],
+	},
+	"greenvale_alkymist": {
+		"display_name": "Livs urter", "subtitle": "~ drikker, urter og eliksirer ~",
+		"kind": "house", "theme": "green_interior", "interior": "alkymist", "door": true,
+		"parent": "", "entrance_position": Vector2(16.0, -5.3), "return_position": Vector2(16.0, -3.9),
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "liv", "name": "Urtekone Liv", "look": "alkymist", "position": Vector2(0.0, -2.4), "shop": "greenvale_alkymist", "xp": 0,
+				"first": [],
+				"lines": [
+					"Drikker for sår og tretthet, og eliksirer for de modige.",
+					"Har du materialer, kan jeg brygge noe sterkere til deg, {navn}.",
+				]},
+		],
+	},
+	"greenvale_vertshus": {
+		"display_name": "Den gylne kjelen", "subtitle": "~ honningte, stuing og varme rykter ~",
+		"kind": "house", "theme": "green_interior", "interior": "vertshus", "door": true,
+		"parent": "", "entrance_position": Vector2(8.5, -4.9), "return_position": Vector2(8.5, -3.5),
+		"size": Vector2(14, 11), "camera_distance": 17.0,
+		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
+		"npcs": [
+			{"id": "hilde", "name": "Vertinne Hilde", "look": "vert", "position": Vector2(2.0, -3.4), "xp": 0,
+				"first": [],
+				"lines": [
+					"Velkommen til Den gylne kjelen! Sett deg ned og hvil beina.",
+					"Honningteen er laget på blomstene fra engene rundt Greenvale.",
+					"Eventyrere som deg forteller de beste historiene, {navn}.",
+				]},
+			{"id": "ingrid", "name": "Landsbyboer Ingrid", "look": "bonde", "position": Vector2(-1.6, 0.4), "rot": 200.0, "xp": 0,
+				"first": [],
+				"lines": [
+					"Det er så fint her i Greenvale når sola skinner.",
+					"Har du smakt honningteen her på Den gylne kjelen? Den er himmelsk.",
+				]},
+		],
+	},
+	"greenvale_jakt": {
+		"display_name": "Sigrids jakthytte", "subtitle": "~ skinn, buer og spor fra skogen ~",
+		"kind": "house", "theme": "green_interior", "interior": "jakt", "door": true,
+		"parent": "", "entrance_position": Vector2(8.5, 5.15), "return_position": Vector2(8.5, 3.75),
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "jeger", "name": "Jeger Sigrid", "look": "jeger", "position": Vector2(0.8, -1.0), "rot": 20.0, "xp": 0,
+				"first": [],
+				"lines": [
+					"Fersk ulvespor ved hiet i øst. De blir dristigere.",
+					"En god jeger lytter mer enn hun snakker, {navn}.",
+				]},
+		],
+	},
+
 	# --- Houses in Frostheim (door circles are linked from the layout) ---
+	"frostheim_gudrun": {
+		"display_name": "Gudruns hus", "subtitle": "~ et lys i vinduet for den som er borte ~",
+		"kind": "house", "theme": "frost_interior", "interior": "hjem",
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "gudrun", "name": "Gudrun", "look": "bybo", "position": Vector2(1.6, -1.6), "rot": 200.0, "xp": 40,
+				"first": [
+					"Unnskyld ... du er ikke fra Frostheim, er du? Du har sett mye, kanskje?",
+					"Mannen min, Håkon, arbeider i den gamle gruven i skogen. Han skulle vært hjemme for åtte dager siden.",
+					"Ingen vil gå og lete. Alle sier at skogen er forbannet nå.",
+				],
+				"lines": [
+					"Hver kveld setter jeg et lys i vinduet til Håkon.",
+					"Den gamle gruven ligger dypt inne i Skyggenes skog. Det sies at noe har tatt den over.",
+				]},
+		],
+	},
+	"frostheim_ylva": {
+		"display_name": "Ylvas jakthytte", "subtitle": "~ skinn og buer ved skogens port ~",
+		"kind": "house", "theme": "frost_interior", "interior": "jakt",
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "ylva", "name": "Jeger Ylva", "look": "ylva", "position": Vector2(0.8, -1.0), "rot": 20.0, "xp": 60,
+				"first": [
+					"Stille ... hører du det? Ingenting. Ikke en fugl. Slik har skogen vært i tre måner nå.",
+					"Jeg heter Ylva. Jeg har jaktet i Skyggenes skog siden jeg var en jentunge, men nå kjenner jeg den ikke igjen.",
+					"Trærne står svartere, tåken ligger tyngre, og dyrene ... de har blitt noe annet.",
+				],
+				"lines": [
+					"Vestporten fører rett inn i Skyggenes skog. Gå aldri dit uten en helsedrikk i beltet.",
+					"Frostulvene oppe i fjellet jakter i flokk. Ta dem én om gangen.",
+				]},
+		],
+	},
+	"frostheim_aslak": {
+		"display_name": "Aslaks studerkammer", "subtitle": "~ gamle skrifter og runer fra ruinene ~",
+		"kind": "house", "theme": "frost_interior", "interior": "studie",
+		"size": Vector2(12, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "aslak", "name": "Lærde Aslak", "look": "laerd", "position": Vector2(0.8, 0.0), "rot": 200.0, "xp": 60,
+				"first": [
+					"Ah! En som ikke ser på meg som en gal gammel mann. Velkommen, velkommen!",
+					"Aslak, lærd og samler av gamle skrifter. Jeg studerer ruinene øst for byen - restene av et rike som var gammelt da Frostheim var ung.",
+					"Runene der borte har begynt å lyse om natten, {navn}. Noe våkner under steinene. Noe som har sovet i tusen år.",
+				],
+				"lines": [
+					"Østporten fører til De gamle ruinene. Vær forsiktig med statuene - ikke alle er bare stein.",
+					"Det sies at Skyggetempelet under ruinene ble bygget for å holde noe inne, ikke ute.",
+				]},
+		],
+	},
 	"frostheim_vapen": {
 		"display_name": "Ulfs våpen", "subtitle": "~ stål for alle som tør å bruke det ~",
 		"kind": "house", "theme": "frost_interior", "interior": "vapen",

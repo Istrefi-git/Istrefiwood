@@ -12,6 +12,7 @@ const TutorialCatalog := preload("res://scripts/data/tutorial_catalog.gd")
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const NpcScene := preload("res://scenes/npc/npc.tscn")
 const GuideScript := preload("res://scripts/npc/guide.gd")
+const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 
 var guide: Node3D = null
 var _hint: PanelContainer
@@ -317,9 +318,24 @@ func _point_at(npc_id: String) -> void:
 	_arrow = null
 	if npc_id == "" or not is_inside_tree():
 		return
+	var holder: Node3D = null
 	for npc in get_tree().get_nodes_in_group("npc"):
-		if str(npc.get("npc_id")) != npc_id:
-			continue
+		if str(npc.get("npc_id")) == npc_id:
+			holder = npc
+			break
+	if holder == null:
+		# Phase 9: the villager is inside a house: point at its door circle.
+		for a: Resource in AreaRegistry.get_all():
+			for n: Dictionary in a.npcs:
+				if str(n.get("id", "")) == npc_id and get_tree().current_scene != null:
+					holder = get_tree().current_scene.find_child("Entrance_" + str(a.id), true, false) as Node3D
+		if holder == null:
+			# The door circles are made a moment after the scene loads: look again.
+			_arrow_target = ""
+			if _in_greenvale():
+				get_tree().create_timer(0.5).timeout.connect(_refresh_hint)
+			return
+	for npc: Node3D in [holder]:
 		_arrow = Node3D.new()
 		_arrow.name = "TutorialArrow"
 		var mesh := MeshInstance3D.new()

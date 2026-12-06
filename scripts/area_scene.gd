@@ -22,6 +22,7 @@ const BUILDERS := {
 	"ruiner": "res://scripts/world/wilds_builder.gd",
 	"utmark": "res://scripts/world/wilds_builder.gd",
 	"frost_interior": "res://scripts/world/interior_builder.gd",
+	"green_interior": "res://scripts/world/interior_builder.gd",
 	"gruve": "res://scripts/world/dungeon_builder.gd",
 	"tempel": "res://scripts/world/dungeon_builder.gd",
 	"isgrotte": "res://scripts/world/dungeon_builder.gd",

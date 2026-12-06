@@ -49,7 +49,7 @@ const GREENVALE := {
 	"name": "Greenvale",
 	"type": "Landsby",
 	"desc": "En fredelig landsby under Hjertesteinen. Her bor handelsfolk, smeden og Eldste Maren, og her starter alle eventyr.",
-	"important": ["Hjertesteinen på torget", "Torstein, Ragna og Liv på torget", "Smed Halvard", "Eventyrer Rune ved porten"],
+	"important": ["Hjertesteinen på torget", "Eldste Maren på torget", "Smed Halvard ved essa", "Eventyrer Rune ved porten"],
 }
 
 ## The land itself, drawn under the places.

@@ -370,12 +370,12 @@ func _test_tutorial() -> void:
 # -----------------------------------------------------------------------------
 
 func _test_world_map() -> void:
-	# Every place of the game is on the map (the Frostheim houses are listed
-	# in the town's box instead), and the map invents no places.
+	# Every place of the game is on the map (houses with a door are listed
+	# in their town's box instead), and the map invents no places.
 	var missing: Array = []
 	for area: Resource in AreaRegistry.get_all():
 		var id := str(area.id)
-		if not MapCatalog.PLACES.has(id) and str(area.parent) != "frostheim":
+		if not MapCatalog.PLACES.has(id) and str(area.parent) != "frostheim" and not area.door:
 			missing.append(id)
 	check(missing.is_empty(), "Kart: alle områder, kampområder og dungeons har en plass på kartet %s" % [missing])
 	var invented: Array = []
