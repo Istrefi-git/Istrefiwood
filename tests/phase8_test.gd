@@ -9,6 +9,8 @@ const AreaData := preload("res://scripts/data/area_data.gd")
 const TutorialState := preload("res://scripts/core/tutorial_state.gd")
 const TutorialCatalog := preload("res://scripts/data/tutorial_catalog.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
+const Discovery := preload("res://scripts/core/discovery.gd")
+const MapCatalog := preload("res://scripts/data/world_map_catalog.gd")
 
 ## Every battle circle that stood in the open before phase 8:
 ## id -> [monster, level]. They must all still exist, unchanged, indoors.
@@ -68,6 +70,7 @@ func _run() -> void:
 	_test_bosses()
 	_test_travel()
 	_test_tutorial()
+	await _test_world_map()
 	print("\nOK: %d checks passed" % _count_ok)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -360,3 +363,87 @@ func _test_tutorial() -> void:
 	gs.save_game()
 	gs.load_saved_game()
 	check(not TutorialState.is_active(gs.flags), "Opplæring: en gammel lagring starter ikke opplæringen etter lasting")
+
+
+# -----------------------------------------------------------------------------
+# Del 3: the world map
+# -----------------------------------------------------------------------------
+
+func _test_world_map() -> void:
+	# Every place of the game is on the map (the Frostheim houses are listed
+	# in the town's box instead), and the map invents no places.
+	var missing: Array = []
+	for area: Resource in AreaRegistry.get_all():
+		var id := str(area.id)
+		if not MapCatalog.PLACES.has(id) and str(area.parent) != "frostheim":
+			missing.append(id)
+	check(missing.is_empty(), "Kart: alle områder, kampområder og dungeons har en plass på kartet %s" % [missing])
+	var invented: Array = []
+	var outside: Array = []
+	for id: String in MapCatalog.PLACES:
+		if id != "" and AreaRegistry.find(id) == null:
+			invented.append(id)
+		var p: Vector2 = MapCatalog.PLACES[id]
+		if p.x < 0 or p.y < 0 or p.x > MapCatalog.SIZE.x or p.y > MapCatalog.SIZE.y:
+			outside.append(id)
+	check(invented.is_empty(), "Kart: ingen oppdiktede steder %s" % [invented])
+	check(outside.is_empty(), "Kart: alle steder ligger innenfor kartet %s" % [outside])
+	# Geography follows the game: the north lies up, Greenvale in the south.
+	var gv: Vector2 = MapCatalog.PLACES[""]
+	check(MapCatalog.PLACES["frostheim"].y < gv.y and MapCatalog.PLACES["frostfjell"].y < MapCatalog.PLACES["frostheim"].y
+		and MapCatalog.PLACES["skyggeskog"].x < MapCatalog.PLACES["frostheim"].x and MapCatalog.PLACES["ruiner"].x > MapCatalog.PLACES["frostheim"].x,
+		"Kart: geografien stemmer (Frostheim nord, fjellet nordligst, skogen vest, ruinene øst)")
+	# Discovery from the flags the game already saves.
+	var flags := {}
+	check(Discovery.is_discovered("", flags, ""), "Kart: Greenvale er alltid kjent")
+	check(not Discovery.is_discovered("ravnedalen", flags, ""), "Kart: Ravnedalen er ukjent før besøk")
+	flags["visited_goblinleiren"] = true
+	check(Discovery.is_discovered("goblinleiren", flags, "") and Discovery.is_discovered("ravnedalen", flags, ""),
+		"Kart: et besøkt kampområde og landet rundt vises som oppdaget")
+	check(not Discovery.is_discovered("grimtanns_hall", flags, ""), "Kart: bossrommet innerst er fortsatt ukjent")
+	check(Discovery.is_discovered("isdragens_reir", {}, "isdragens_reir") and Discovery.is_discovered("frostfjell", {}, "isdragens_reir"),
+		"Kart: stedet du står i (og landet rundt) regnes som oppdaget")
+	check(Discovery.is_discovered("ulvehulen", {"unlocked_ulvehulen": true}, ""), "Kart: gamle «unlocked_»-flagg teller som oppdaget")
+	check(Discovery.path_to("grimtanns_hall") == ["ravnedalen", "goblinleiren", "grimtanns_hall"], "Kart: stien ned til et bossrom")
+	# Nothing the player can reach is locked.
+	var c: RefCounted = _new("kriger", 1)
+	var locked: Array = []
+	for area: Resource in AreaRegistry.get_all():
+		if Discovery.lock_reason(str(area.id), c, gs.flags) != "":
+			locked.append(str(area.id))
+	check(locked.is_empty(), "Kart: ingen tilgjengelige områder er låst %s" % [locked])
+	# The window: opens over the game, pauses walking, marks the player and
+	# tells the tutorial; closes cleanly.
+	TutorialState.begin(gs.flags)
+	gs.current_area = "grimtanns_hall"
+	gs.flags["visited_ravnedalen"] = true
+	var win := CanvasLayer.new()
+	win.set_script(load("res://scripts/ui/world_map.gd"))
+	root.add_child(win)
+	await process_frame
+	var view: Control = win.get("view")
+	check(gs.in_dialogue, "Kart: bevegelse er satt på pause mens kartet er åpent")
+	check(gs.flags.has("tut_ev_map"), "Kart: opplæringen får vite at kartet ble åpnet")
+	check(str(view.call("here_marker")) == "grimtanns_hall" and "goblinleiren" in view.get("here_path"),
+		"Kart: spillermarkøren står på dungeonen spilleren er i")
+	check(str(view.get("selected")) == "grimtanns_hall", "Kart: stedet du er i er valgt når kartet åpnes")
+	var z: float = view.get("zoom")
+	view.call("set_zoom", z * 2.0)
+	check(float(view.get("zoom")) > z, "Kart: zoom inn virker")
+	view.call("set_zoom", 100.0)
+	check(float(view.get("zoom")) <= 3.2 + 0.001, "Kart: zoom har en øvre grense")
+	var c0: Vector2 = view.get("center")
+	view.call("pan_by_screen", Vector2(40, 0))
+	check((view.get("center") as Vector2) != c0, "Kart: kartet kan flyttes (panorering)")
+	win.call("_select", "ravnedalen")
+	var texts: Array = []
+	for l in (win.get("_info") as Node).get_children():
+		if l is Label:
+			texts.append((l as Label).text)
+	var all := "\n".join(PackedStringArray(texts))
+	check(all.contains("Ravnedalen") and all.contains("Anbefalt nivå") and all.contains("Kampområder"),
+		"Kart: infoboksen viser navn, anbefalt nivå og kampområder")
+	win.call("close")
+	await process_frame
+	check(not gs.in_dialogue and not is_instance_valid(win), "Kart: «Lukk» lukker kartet og gir kontrollen tilbake")
+	gs.current_area = ""

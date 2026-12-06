@@ -40,6 +40,7 @@ See "Frostheim, dungeons and bosses (phase 6)" below.
 | Change attacks | **Meny** > **Mine angrep** | Same |
 | Inventory and equipment | **Inventar** button or **I** | **Inventar** button |
 | Quest log | **Oppdrag** button, **J**, or tap the quest tracker | **Oppdrag** button or the tracker |
+| World map | **Kart** button or **M**; mouse wheel / **+** **−** zoom, drag or arrow keys pan, **Esc** / **M** closes | **Kart** button; pinch to zoom, drag to pan, tap a place |
 | Accept a quest | Answer button, or **1** / **2** | Tap the answer button |
 
 ## Phones and tablets
@@ -324,6 +325,40 @@ player trading, no auction house, no servers.
   Elixirs raise attack, defense or speed for the next 3 (strong: 5) battles; they
   are saved and shown in the inventory and the battle log.
 - **Tests:** `godot --headless --path . --script res://tests/phase7_test.gd`
+  (overwrites the local save).
+
+## Combat areas, tutorial and world map (phase 8)
+
+- **Monsters indoors.** Villages, roads and the open land have no battle circles any
+  more. Every monster, level, loot table and XP reward from before still exists: they
+  were moved, not removed, into themed combat areas entered like houses (gold circle,
+  name and levels on the entrance, fade, exit back out):
+  *Goblinleiren* and *Grimtanns hall*, *Ulvehulen* and *Gråpels' hi*, *Røverskjulet*
+  (Ravnedalen); *Skyggehulen* and *Det glemte tempelet* (Skyggenes skog); *Isgrotten*,
+  *Trollgruven* and *Isdragens reir* (Frostfjellene); *Ruinhallen* and *Runekrypten*
+  (De gamle ruinene); *Vokterens kammer* (Skogvokterens lund). Data:
+  `scripts/data/combat_area_catalog.gd`, built by `dungeon_builder.gd` with new themes
+  (camp, den, shadow cave, ruin, root chamber). Bosses live only in their own boss
+  rooms (marked BOSSROM) and greet the player with a short intro line on entry.
+- **Tutorial** (`scripts/core/tutorial.gd`, `tutorial_state.gd`,
+  `scripts/data/tutorial_catalog.gd`, `scripts/npc/guide.gd`): a new character is met
+  by *Eventyrer Rune* in Greenvale, who walks over and offers "Fortsett opplæringen" or
+  "Hopp over". Ten short steps (walking, talking, quests, combat, inventory, shops,
+  crafting, map) each let the player try the feature, with a hint box and an arrow
+  over the right person. Progress is saved in the character's flags; it is shown
+  once, old characters are never forced through it, and it can be restarted from the
+  menu or by talking to Rune.
+- **World map** (`scripts/ui/world_map.gd`, `world_map_view.gd`,
+  `scripts/data/world_map_catalog.gd`, `scripts/core/discovery.gd`): an illustrated map
+  of every place in the game (towns, wilds, groves, houses, combat areas, boss rooms)
+  with coast, mountains, forests, rivers, lakes and roads. Tap a place for its name,
+  type, description, recommended level, difficulty for your hero, important places,
+  combat areas and monsters, all read from the area data. Undiscovered places are
+  under fog ("Ukjent land" / "???"); discovery uses the flags the game already saves,
+  so old saves show where they have been. A pulsing marker shows where the player is,
+  down to the dungeon. Nothing is locked (a lock icon exists if a place is ever
+  closed).
+- **Tests:** `godot --headless --path . --script res://tests/phase8_test.gd`
   (overwrites the local save).
 
 ## Project structure

@@ -9,6 +9,7 @@ const InventoryPanel := preload("res://scripts/ui/inventory_panel.gd")
 const QuestLogPanel := preload("res://scripts/ui/quest_log_panel.gd")
 const ShopPanel := preload("res://scripts/ui/shop_panel.gd")
 const RewardPanel := preload("res://scripts/ui/reward_panel.gd")
+const WorldMap := preload("res://scripts/ui/world_map.gd")
 const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
 const QuestLog := preload("res://scripts/core/quest_log.gd")
 const Tutorial := preload("res://scripts/core/tutorial.gd")
@@ -252,7 +253,7 @@ func _build_menu_button(root: Control) -> void:
 	row.name = "TopButtons"
 	row.anchor_left = 1.0
 	row.anchor_right = 1.0
-	row.offset_left = -330
+	row.offset_left = -440
 	row.offset_right = -14
 	row.offset_top = 14
 	row.offset_bottom = 54
@@ -261,6 +262,10 @@ func _build_menu_button(root: Control) -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
+	var map_button := UIStyle.make_button("Kart", false, 16, Vector2(80, 40))
+	map_button.name = "MapButton"
+	map_button.pressed.connect(open_map)
+	row.add_child(map_button)
 	var quests := UIStyle.make_button("Oppdrag", false, 16, Vector2(100, 40))
 	quests.pressed.connect(open_quest_log)
 	row.add_child(quests)
@@ -345,6 +350,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_inventory()
 		KEY_J:
 			open_quest_log()
+		KEY_M:
+			open_map()
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -369,6 +376,12 @@ func open_quest_log() -> void:
 	if _can_open_window():
 		_open_window(QuestLogPanel)
 		GameState.note_tutorial("quests")
+
+
+## The world map (phase 8). It tells the tutorial itself that it was opened.
+func open_map() -> void:
+	if _can_open_window():
+		_open_window(WorldMap)
 
 
 func _open_window(script: GDScript) -> CanvasLayer:
@@ -549,7 +562,7 @@ func show_toast(text: String) -> void:
 
 func _build_controls_hint(root: Control) -> void:
 	var text := "Trykk på bakken for å gå  -  Trykk på noen for å snakke  -  To fingre: zoom" if _is_touch() \
-		else "WASD / piltaster: Gå    Klikk: Gå dit    E / Mellomrom: Snakk    I: Inventar    J: Oppdrag    Musehjul: Zoom"
+		else "WASD / piltaster: Gå    Klikk: Gå dit    E / Mellomrom: Snakk    I: Inventar    J: Oppdrag    M: Kart    Musehjul: Zoom"
 	var hint := UIStyle.make_label(text, 14, Color(1, 1, 1, 0.85), 4)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
