@@ -326,49 +326,146 @@ static func _nordic_window(house: Node3D, at: Vector3, rot_y: float, trim: Color
 	PF.add_box(w, Vector3(1.0, 0.08, 0.22), SNOW, Vector3(0, 0.62, 0.11))
 
 
-## Stone wall segment along local X (centred). Snow on top.
+## Phase 9: stone city wall along local X (centred). Hewn blocks standing
+## out of the faces, a snow cap with a rounded rim and icicles, and on tall
+## walls crenellations, buttresses and hanging shields on the town side
+## (local +Z).
 static func create_wall(length: float, height: float, thickness: float = 0.9) -> Node3D:
 	var wall := Node3D.new()
 	wall.name = "Wall"
-	PF.add_box(wall, Vector3(length, height, thickness), STONE_COLD, Vector3(0, height * 0.5, 0))
-	PF.add_box(wall, Vector3(length + 0.1, 0.25, thickness + 0.15), STONE_COLD_DARK, Vector3(0, 0.12, 0))
-	PF.add_box(wall, Vector3(length + 0.05, 0.18, thickness + 0.2), SNOW, Vector3(0, height + 0.09, 0))
-	# Crenellations on tall walls.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(length * 97.0 + height * 13.0)
+	PF.add_box(wall, Vector3(length, height, thickness), STONE_COLD.darkened(0.08), Vector3(0, height * 0.5, 0))
+	PF.add_box(wall, Vector3(length + 0.1, 0.3, thickness + 0.25), STONE_COLD_DARK, Vector3(0, 0.15, 0))
+	# Hewn blocks on both faces (staggered courses, some missing).
+	var course := 0.42
+	var rows := int(height / course)
+	for row in rows:
+		var y := 0.3 + course * (row + 0.5)
+		if y > height - 0.1:
+			break
+		for sz: float in [-1.0, 1.0]:
+			var x := -length * 0.5 + (0.0 if row % 2 == 0 else 0.35)
+			while x < length * 0.5 - 0.2:
+				var bl := rng.randf_range(0.55, 0.95)
+				if rng.randf() < 0.7:
+					var c := STONE_COLD.darkened(rng.randf_range(-0.06, 0.14))
+					PF.add_box(wall, Vector3(minf(bl, length * 0.5 - x) - 0.05, course - 0.05, 0.08), c,
+						Vector3(x + minf(bl, length * 0.5 - x) * 0.5, y, sz * (thickness * 0.5 + 0.03)))
+				x += bl
+	# Snow cap with a soft rounded rim and a few icicles on both faces.
+	PF.add_box(wall, Vector3(length + 0.05, 0.2, thickness + 0.2), SNOW, Vector3(0, height + 0.1, 0))
+	for sz2: float in [-1.0, 1.0]:
+		PF.add_cylinder(wall, 0.12, 0.12, length + 0.05, SNOW_SHADE.lightened(0.3), Vector3(0, height + 0.06, sz2 * (thickness * 0.5 + 0.08)), 6, Vector3(0, 0, 90))
+		for k in int(length / 1.1):
+			if rng.randf() < 0.45:
+				var il := rng.randf_range(0.15, 0.45)
+				PF.add_cylinder(wall, 0.04, 0.0, il, ICE, Vector3(-length * 0.5 + 0.5 + k * 1.1, height - il * 0.5, sz2 * (thickness * 0.5 + 0.12)), 4)
 	if height > 2.0:
 		var n := int(length / 1.4)
 		for i in n:
-			var x := -length * 0.5 + 0.7 + i * 1.4
-			PF.add_box(wall, Vector3(0.7, 0.55, thickness), STONE_COLD, Vector3(x, height + 0.27, 0))
-			PF.add_box(wall, Vector3(0.74, 0.12, thickness + 0.06), SNOW, Vector3(x, height + 0.6, 0))
-	for i in int(length / 2.2):
-		var x2 := -length * 0.5 + 1.1 + i * 2.2
-		PF.add_box(wall, Vector3(0.05, height * 0.9, thickness + 0.02), STONE_COLD_DARK, Vector3(x2, height * 0.5, 0))
+			var x2 := -length * 0.5 + 0.7 + i * 1.4
+			PF.add_box(wall, Vector3(0.7, 0.55, thickness), STONE_COLD, Vector3(x2, height + 0.27, 0))
+			PF.add_box(wall, Vector3(0.78, 0.14, thickness + 0.08), SNOW, Vector3(x2, height + 0.61, 0))
+		# Buttresses and hanging shields on the town side.
+		var bn := int(length / 6.0)
+		for b in bn:
+			var bx := -length * 0.5 + 3.0 + b * 6.0
+			PF.add_box(wall, Vector3(0.8, height * 0.75, 0.6), STONE_COLD.darkened(0.05), Vector3(bx, height * 0.375, thickness * 0.5 + 0.3))
+			PF.add_prism(wall, Vector3(0.8, 0.6, 0.6), STONE_COLD.darkened(0.05), Vector3(bx, height * 0.75 + 0.3, thickness * 0.5 + 0.3))
+			PF.add_box(wall, Vector3(0.84, 0.12, 0.66), SNOW, Vector3(bx, height * 0.75 + 0.1, thickness * 0.5 + 0.32))
+			var sx := bx + 3.0
+			if sx < length * 0.5 - 1.0:
+				var col: Color = [Color("2f5a8a"), Color("8a2f2f"), Color("c9a24a"), Color("3f6e4c")][(b + int(length)) % 4]
+				PF.add_cylinder(wall, 0.42, 0.42, 0.08, col, Vector3(sx, height * 0.6, thickness * 0.5 + 0.06), 10, Vector3(90, 0, 0))
+				PF.add_cylinder(wall, 0.44, 0.44, 0.05, IRON, Vector3(sx, height * 0.6, thickness * 0.5 + 0.04), 10, Vector3(90, 0, 0))
+				PF.add_sphere(wall, 0.1, GOLD, Vector3(sx, height * 0.6, thickness * 0.5 + 0.12), Vector3(1, 1, 0.6), 6)
 	PF.add_box_collider(wall, Vector3(length, maxf(height, 2.0), thickness), Vector3(0, maxf(height, 2.0) * 0.5, 0))
 	return wall
 
 
-## City gate: two square towers and a timber arch with the city's name.
-## The opening (along local X) is `opening` metres wide.
+## Stone tower block with hewn blocks and corner quoins (centre at x).
+static func _tower(gate: Node3D, rng: RandomNumberGenerator, at: Vector3, w: float, h: float) -> void:
+	PF.add_box(gate, Vector3(w, h, w), STONE_COLD.darkened(0.06), at + Vector3(0, h * 0.5, 0))
+	PF.add_box(gate, Vector3(w + 0.35, 0.45, w + 0.35), STONE_COLD_DARK, at + Vector3(0, 0.22, 0))
+	var rows := int(h / 0.45)
+	for row in rows:
+		var y := 0.45 + row * 0.45 + 0.2
+		if y > h - 0.2:
+			break
+		for side in 4:
+			if rng.randf() < 0.35:
+				continue
+			var off := rng.randf_range(-w * 0.3, w * 0.3)
+			var bl := rng.randf_range(0.5, 0.9)
+			var c := STONE_COLD.darkened(rng.randf_range(-0.06, 0.14))
+			match side:
+				0: PF.add_box(gate, Vector3(bl, 0.4, 0.08), c, at + Vector3(off, y, w * 0.5 + 0.03))
+				1: PF.add_box(gate, Vector3(bl, 0.4, 0.08), c, at + Vector3(off, y, -w * 0.5 - 0.03))
+				2: PF.add_box(gate, Vector3(0.08, 0.4, bl), c, at + Vector3(w * 0.5 + 0.03, y, off))
+				3: PF.add_box(gate, Vector3(0.08, 0.4, bl), c, at + Vector3(-w * 0.5 - 0.03, y, off))
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var big := row % 2 == 0
+				PF.add_box(gate, Vector3(0.5 if big else 0.3, 0.4, 0.3 if big else 0.5), STONE_COLD.lightened(0.06),
+					at + Vector3(sx * (w * 0.5 + 0.02), y, sz * (w * 0.5 + 0.02)))
+
+
+## City gate: two stone towers with a timber upper storey under snowy
+## pyramid roofs, a carved gate beam with dragon heads, open iron-banded
+## doors, torches and banners. The opening (along local X) is `opening`
+## metres wide.
 static func create_city_gate(title: String, opening: float = 4.6, low: bool = false) -> Node3D:
 	if low:
 		return _create_low_gate(title, opening)
 	var gate := Node3D.new()
 	gate.name = "CityGate"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = title.hash()
 	var tx := opening * 0.5 + 1.0
+	var wood := Color("6c4a30")
 	for sx: float in [-1.0, 1.0]:
-		PF.add_box(gate, Vector3(2.0, 5.2, 2.0), STONE_COLD, Vector3(sx * tx, 2.6, 0))
-		PF.add_box(gate, Vector3(2.3, 0.4, 2.3), STONE_COLD_DARK, Vector3(sx * tx, 0.2, 0))
-		PF.add_prism(gate, Vector3(2.5, 1.6, 2.5), Color("4d3626"), Vector3(sx * tx, 6.0, 0))
-		PF.add_prism(gate, Vector3(2.1, 0.7, 2.6), SNOW, Vector3(sx * tx, 6.35, 0))
-		PF.add_box(gate, Vector3(0.3, 0.8, 0.06), Color("ffcf7a"), Vector3(sx * tx, 3.8, 1.03), Vector3.ZERO, 1.1)
-		var flame := PF.add_sphere(gate, 0.18, FLAME, Vector3(sx * (opening * 0.5 - 0.1), 3.0, 0.9), Vector3(1, 1.6, 1), 6, 2.6)
+		var c := Vector3(sx * tx, 0, 0)
+		_tower(gate, rng, c, 2.0, 4.4)
+		# Timber upper storey: logs round the top, overhanging a little.
+		for i in 3:
+			var y := 4.55 + i * 0.3
+			for sz: float in [-1.0, 1.0]:
+				PF.add_cylinder(gate, 0.15, 0.15, 2.6, wood.darkened(0.05 * float(i % 2)), c + Vector3(0, y, sz * 1.15), 6, Vector3(0, 0, 90))
+			for sx2: float in [-1.0, 1.0]:
+				PF.add_cylinder(gate, 0.15, 0.15, 2.6, wood.darkened(0.08), c + Vector3(sx2 * 1.15, y + 0.15, 0), 6, Vector3(90, 0, 0))
+		PF.add_box(gate, Vector3(2.2, 0.9, 2.2), wood.darkened(0.3), c + Vector3(0, 4.85, 0))
+		PF.add_box(gate, Vector3(0.45, 0.4, 0.08), Color("ffc86e"), c + Vector3(0, 4.9, 1.32), Vector3.ZERO, 1.4)
+		# Snowy pyramid roof with a finial.
+		PF.add_cylinder(gate, 0.0, 2.1, 1.8, Color("4a3428"), c + Vector3(0, 6.35, 0), 4, Vector3(0, 45, 0))
+		PF.add_cylinder(gate, 0.0, 1.75, 1.5, SNOW, c + Vector3(0, 6.55, 0), 4, Vector3(0, 45, 0))
+		PF.add_cylinder(gate, 0.04, 0.04, 0.7, IRON, c + Vector3(0, 7.55, 0), 4)
+		PF.add_sphere(gate, 0.1, GOLD, c + Vector3(0, 7.9, 0), Vector3.ONE, 6)
+		# Banner and torch on the town side.
+		PF.add_box(gate, Vector3(1.0, 0.08, 0.1), wood, c + Vector3(0, 3.65, 1.1))
+		PF.add_box(gate, Vector3(0.9, 2.2, 0.05), Color("2f5a8a"), c + Vector3(0, 2.5, 1.08))
+		PF.add_prism(gate, Vector3(0.9, 0.35, 0.05), Color("2f5a8a"), c + Vector3(0, 1.22, 1.08), Vector3(0, 0, 180))
+		PF.add_box(gate, Vector3(0.32, 0.32, 0.07), GOLD, c + Vector3(0, 2.8, 1.12), Vector3(0, 0, 45))
+		var tz := sx * (opening * 0.5 - 0.1)
+		PF.add_box(gate, Vector3(0.1, 0.6, 0.1), IRON, Vector3(tz, 2.6, 0.9))
+		PF.add_cylinder(gate, 0.14, 0.08, 0.2, IRON, Vector3(tz, 2.95, 0.9), 6)
+		var flame := PF.add_sphere(gate, 0.18, FLAME, Vector3(tz, 3.15, 0.9), Vector3(1, 1.6, 1), 6, 2.6)
 		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		PF.add_box(gate, Vector3(0.1, 0.6, 0.1), IRON, Vector3(sx * (opening * 0.5 - 0.1), 2.6, 0.9))
-		PF.add_box(gate, Vector3(0.9, 2.2, 0.06), Color("2f5a8a"), Vector3(sx * tx, 2.2, 1.04))
-		PF.add_box(gate, Vector3(0.3, 0.3, 0.07), GOLD, Vector3(sx * tx, 2.6, 1.07), Vector3(0, 0, 45))
+		# An open door leaf swung against the tower.
+		var leaf := Vector3(sx * (opening * 0.5 - 0.05), 1.6, 0.75)
+		PF.add_box(gate, Vector3(0.12, 3.1, 1.4), Color("5e4029"), leaf)
+		for y2: float in [-1.0, 0.0, 1.0]:
+			PF.add_box(gate, Vector3(0.14, 0.1, 1.42), IRON, leaf + Vector3(0, y2, 0))
 		PF.add_box_collider(gate, Vector3(2.0, 5.0, 2.0), Vector3(sx * tx, 2.5, 0))
-	PF.add_box(gate, Vector3(opening + 1.2, 0.8, 1.2), TIMBER, Vector3(0, 4.6, 0))
-	PF.add_box(gate, Vector3(opening + 1.3, 0.22, 1.35), SNOW, Vector3(0, 5.1, 0))
+	# Gate beam with carved dragon heads and a snowy top.
+	PF.add_box(gate, Vector3(opening + 1.2, 0.7, 1.2), TIMBER, Vector3(0, 3.9, 0))
+	PF.add_box(gate, Vector3(opening + 0.6, 0.12, 1.25), Color("9a3a30"), Vector3(0, 3.65, 0))
+	for k in int(opening / 0.6):
+		PF.add_box(gate, Vector3(0.08, 0.3, 0.06), GOLD, Vector3(-opening * 0.5 + 0.3 + k * 0.6, 3.9, 0.62))
+	PF.add_box(gate, Vector3(opening + 1.3, 0.22, 1.35), SNOW, Vector3(0, 4.35, 0))
+	for sz3: float in [-1.0, 1.0]:
+		PF.add_box(gate, Vector3(0.18, 0.18, 0.8), TIMBER, Vector3(0, 4.1, sz3 * 0.85), Vector3(sz3 * 20.0, 0, 0))
+		PF.add_box(gate, Vector3(0.22, 0.3, 0.3), TIMBER, Vector3(0, 4.3, sz3 * 1.25), Vector3(sz3 * 30.0, 0, 0))
 	var label := Label3D.new()
 	label.text = title
 	label.font_size = 72
@@ -385,16 +482,21 @@ static func create_city_gate(title: String, opening: float = 4.6, low: bool = fa
 
 
 ## Gate on the near side of a town (towards the camera): low stone posts
-## with torches, so the way out is never hidden behind tall towers.
+## with snow caps, carved wooden finials and fire baskets, so the way out is
+## never hidden behind tall towers.
 static func _create_low_gate(title: String, opening: float) -> Node3D:
 	var gate := Node3D.new()
 	gate.name = "LowGate"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(opening * 31.0) + title.hash()
 	var tx := opening * 0.5 + 0.6
 	for sx: float in [-1.0, 1.0]:
-		PF.add_box(gate, Vector3(1.2, 1.6, 1.2), STONE_COLD, Vector3(sx * tx, 0.8, 0))
-		PF.add_box(gate, Vector3(1.35, 0.2, 1.35), SNOW, Vector3(sx * tx, 1.7, 0))
+		_tower(gate, rng, Vector3(sx * tx, 0, 0), 1.2, 1.6)
+		PF.add_box(gate, Vector3(1.4, 0.16, 1.4), STONE_COLD_DARK, Vector3(sx * tx, 1.66, 0))
+		PF.add_sphere(gate, 0.7, SNOW, Vector3(sx * tx, 1.74, 0), Vector3(1.05, 0.28, 1.05), 7)
 		PF.add_cylinder(gate, 0.07, 0.07, 0.6, IRON, Vector3(sx * tx, 2.1, 0), 6)
-		var flame := PF.add_sphere(gate, 0.18, FLAME, Vector3(sx * tx, 2.5, 0), Vector3(1, 1.6, 1), 6, 2.6)
+		PF.add_cylinder(gate, 0.2, 0.1, 0.22, IRON, Vector3(sx * tx, 2.4, 0), 8)
+		var flame := PF.add_sphere(gate, 0.18, FLAME, Vector3(sx * tx, 2.6, 0), Vector3(1, 1.6, 1), 6, 2.6)
 		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		PF.add_box_collider(gate, Vector3(1.2, 2.0, 1.2), Vector3(sx * tx, 1.0, 0))
 	if title == "":
@@ -412,30 +514,62 @@ static func _create_low_gate(title: String, opening: float) -> Node3D:
 	return gate
 
 
-## Large warrior statue on a plinth for the plaza (does not merge its runes).
+## Plaza statue: a cloaked warrior with a horned helm, a braided beard, a
+## raised axe and a painted round shield, on a stepped octagonal plinth with
+## a band of softly glowing runes. Snow on the shoulders, helm and plinth.
 static func create_statue() -> Node3D:
 	var s := Node3D.new()
 	s.name = "Statue"
-	PF.add_cylinder(s, 2.2, 2.4, 0.4, STONE_COLD_DARK, Vector3(0, 0.2, 0), 16)
-	PF.add_cylinder(s, 1.5, 1.7, 1.2, STONE_COLD, Vector3(0, 1.0, 0), 8)
-	PF.add_cylinder(s, 1.75, 1.75, 0.15, SNOW, Vector3(0, 1.65, 0), 16)
-	var stone := Color("a6acb5")
-	# Legs, body, cloak, head with horned helm, raised axe and round shield.
+	var stone := Color("a9b0ba")
+	PF.add_cylinder(s, 2.3, 2.45, 0.3, STONE_COLD_DARK, Vector3(0, 0.15, 0), 8, Vector3(0, 22.5, 0))
+	PF.add_cylinder(s, 1.95, 2.05, 0.3, STONE_COLD.darkened(0.08), Vector3(0, 0.45, 0), 8, Vector3(0, 22.5, 0))
+	PF.add_cylinder(s, 1.5, 1.6, 1.0, STONE_COLD, Vector3(0, 1.1, 0), 8, Vector3(0, 22.5, 0))
+	var runes := PF.add_cylinder(s, 1.56, 1.56, 0.07, Color("7fb8e0"), Vector3(0, 1.1, 0), 8, Vector3(0, 22.5, 0), 0.5)
+	runes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	PF.add_cylinder(s, 1.7, 1.65, 0.14, STONE_COLD.lightened(0.05), Vector3(0, 1.66, 0), 8, Vector3(0, 22.5, 0))
+	PF.add_cylinder(s, 1.6, 1.7, 0.1, SNOW, Vector3(0, 1.77, 0), 8, Vector3(0, 22.5, 0))
+	for k in 4:
+		var a := k * TAU / 4.0 + 0.4
+		PF.add_sphere(s, 0.5, SNOW, Vector3(cos(a) * 2.1, 0.32, sin(a) * 2.1), Vector3(1.4, 0.4, 1.0), 6)
+	# Boots, legs and the hem of the tunic.
 	for sx: float in [-1.0, 1.0]:
-		PF.add_box(s, Vector3(0.45, 1.6, 0.5), stone, Vector3(sx * 0.3, 2.5, 0))
-	PF.add_box(s, Vector3(1.2, 1.6, 0.75), stone, Vector3(0, 3.95, 0))
-	PF.add_box(s, Vector3(1.35, 1.9, 0.2), stone.darkened(0.08), Vector3(0, 3.6, -0.45))
-	PF.add_box(s, Vector3(1.55, 0.45, 0.85), stone.lightened(0.05), Vector3(0, 4.7, 0))
-	PF.add_sphere(s, 0.42, stone, Vector3(0, 5.25, 0), Vector3(1, 1.05, 1), 10)
-	PF.add_sphere(s, 0.46, stone.darkened(0.06), Vector3(0, 5.38, 0), Vector3(1, 0.7, 1), 10)
-	for sx: float in [-1.0, 1.0]:
-		PF.add_cylinder(s, 0.0, 0.11, 0.7, Color("e9e2d2"), Vector3(sx * 0.55, 5.65, 0), 6, Vector3(0, 0, -sx * 50.0))
-	PF.add_box(s, Vector3(0.32, 1.3, 0.32), stone, Vector3(0.82, 5.0, 0.1), Vector3(0, 0, -20))
-	PF.add_cylinder(s, 0.07, 0.07, 2.4, stone.darkened(0.12), Vector3(1.1, 6.0, 0.1), 6, Vector3(0, 0, -10))
-	PF.add_box(s, Vector3(0.12, 0.9, 0.7), stone.lightened(0.08), Vector3(1.3, 7.0, 0.1), Vector3(0, 0, -10))
-	PF.add_cylinder(s, 0.75, 0.75, 0.16, stone.darkened(0.04), Vector3(-0.85, 3.9, 0.35), 14, Vector3(90, 0, 15))
-	PF.add_sphere(s, 0.16, stone.lightened(0.1), Vector3(-0.85, 3.9, 0.45), Vector3(1, 1, 0.5), 8)
-	PF.add_box(s, Vector3(1.2, 0.1, 0.5), SNOW, Vector3(0, 4.95, 0))
+		PF.add_box(s, Vector3(0.48, 0.3, 0.7), stone.darkened(0.1), Vector3(sx * 0.32, 1.97, 0.08))
+		PF.add_box(s, Vector3(0.42, 1.2, 0.46), stone, Vector3(sx * 0.32, 2.65, 0))
+		PF.add_box(s, Vector3(0.46, 0.08, 0.5), stone.darkened(0.12), Vector3(sx * 0.32, 2.5, 0))
+	PF.add_cylinder(s, 0.62, 0.72, 0.6, stone.darkened(0.04), Vector3(0, 3.4, 0), 8)
+	# Body, belt, cloak and shoulders.
+	PF.add_box(s, Vector3(1.15, 1.25, 0.72), stone, Vector3(0, 4.25, 0))
+	PF.add_box(s, Vector3(1.2, 0.16, 0.76), stone.darkened(0.18), Vector3(0, 3.72, 0))
+	PF.add_box(s, Vector3(0.26, 0.22, 0.06), GOLD.darkened(0.3), Vector3(0, 3.72, 0.4))
+	PF.add_box(s, Vector3(1.4, 2.3, 0.2), stone.darkened(0.1), Vector3(0, 3.6, -0.46), Vector3(-6, 0, 0))
+	PF.add_box(s, Vector3(1.6, 0.14, 0.3), stone.darkened(0.12), Vector3(0, 2.45, -0.62), Vector3(-6, 0, 0))
+	for sx2: float in [-1.0, 1.0]:
+		PF.add_sphere(s, 0.34, stone.lightened(0.04), Vector3(sx2 * 0.66, 4.8, 0), Vector3(1.1, 0.8, 1.1), 8)
+		PF.add_sphere(s, 0.3, SNOW, Vector3(sx2 * 0.66, 5.02, -0.05), Vector3(1.1, 0.35, 1.1), 7)
+	# Head: face, braided beard, horned helm with a nose guard.
+	PF.add_sphere(s, 0.36, stone.lightened(0.06), Vector3(0, 5.3, 0.04), Vector3(0.95, 1.05, 1), 10)
+	PF.add_box(s, Vector3(0.44, 0.5, 0.25), stone.darkened(0.06), Vector3(0, 5.0, 0.24))
+	PF.add_box(s, Vector3(0.14, 0.4, 0.14), stone.darkened(0.06), Vector3(0, 4.62, 0.3))
+	PF.add_sphere(s, 0.42, stone.darkened(0.1), Vector3(0, 5.48, 0), Vector3(1, 0.72, 1), 10)
+	PF.add_box(s, Vector3(0.08, 0.32, 0.08), stone.darkened(0.1), Vector3(0, 5.3, 0.4))
+	PF.add_sphere(s, 0.32, SNOW, Vector3(0, 5.72, 0), Vector3(1, 0.3, 1), 7)
+	for sx3: float in [-1.0, 1.0]:
+		PF.add_cylinder(s, 0.11, 0.14, 0.4, Color("e9e2d2"), Vector3(sx3 * 0.5, 5.6, 0), 6, Vector3(0, 0, -sx3 * 70.0))
+		PF.add_cylinder(s, 0.0, 0.11, 0.45, Color("e9e2d2"), Vector3(sx3 * 0.72, 5.95, 0), 6, Vector3(0, 0, -sx3 * 15.0))
+	# Right arm raising a bearded axe.
+	PF.add_box(s, Vector3(0.32, 1.1, 0.32), stone, Vector3(0.82, 5.2, 0.1), Vector3(0, 0, -25))
+	PF.add_sphere(s, 0.17, stone.lightened(0.05), Vector3(1.02, 5.75, 0.1), Vector3.ONE, 6)
+	PF.add_cylinder(s, 0.06, 0.06, 2.4, Color("6c4a30").lightened(0.15), Vector3(1.1, 6.05, 0.1), 6, Vector3(0, 0, -10))
+	PF.add_box(s, Vector3(0.1, 0.85, 0.55), stone.lightened(0.14), Vector3(1.25, 7.0, 0.32), Vector3(0, 0, -10))
+	PF.add_prism(s, Vector3(0.1, 0.35, 0.55), stone.lightened(0.14), Vector3(1.2, 6.5, 0.32), Vector3(180, 0, -10))
+	# Left arm with a painted round shield: boss, rim and quartered paint.
+	PF.add_box(s, Vector3(0.3, 0.95, 0.3), stone, Vector3(-0.75, 4.25, 0.25), Vector3(20, 0, 15))
+	var sc := Vector3(-0.92, 4.05, 0.55)
+	PF.add_cylinder(s, 0.8, 0.8, 0.12, Color("8a4a3a"), sc, 14, Vector3(80, 0, 12))
+	PF.add_cylinder(s, 0.82, 0.82, 0.08, IRON, sc + Vector3(0, 0, -0.03), 14, Vector3(80, 0, 12))
+	for k2 in 2:
+		PF.add_box(s, Vector3(1.5, 0.22, 0.03), Color("d8cfb8"), sc + Vector3(0, 0.0, 0.08), Vector3(80, 0, 12 + k2 * 90))
+	PF.add_sphere(s, 0.18, GOLD, sc + Vector3(0.02, 0.0, 0.12), Vector3(1, 1, 0.6), 8)
 	PF.add_cylinder_collider(s, 1.9, 3.0, Vector3(0, 1.5, 0))
 	return s
 
@@ -572,9 +706,54 @@ static func create_banner_pole(color: Color) -> Node3D:
 	return pole
 
 
+## Phase 9: Nordic market stall: a log frame with carved post tops, a
+## striped canopy under thick snow with icicles, furs hanging at the side,
+## a plank counter with baskets of goods, crates and a lantern.
 static func create_stall(cloth: Color, goods: Array) -> Node3D:
-	var stall := PF.create_market_stall(cloth, Color("e8dcc0"), goods)
-	PF.add_box(stall, Vector3(2.7, 0.12, 1.9), SNOW, Vector3(0, 2.42, 0))
+	var stall := Node3D.new()
+	stall.name = "MarketStall"
+	var wood := Color("6c4a30")
+	var light := Color("e8dcc0")
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var ph := 2.45 if sz < 0 else 2.05
+			PF.add_cylinder(stall, 0.09, 0.1, ph, wood, Vector3(sx * 1.3, ph * 0.5, sz * 0.65), 6)
+			PF.add_sphere(stall, 0.12, wood.lightened(0.1), Vector3(sx * 1.3, ph + 0.05, sz * 0.65), Vector3(1, 1.3, 1), 6)
+	# Counter of planks with a front panel in the stall's colour.
+	for k in 4:
+		PF.add_box(stall, Vector3(2.75, 0.05, 0.32), wood.lightened(0.12 + 0.04 * float(k % 2)), Vector3(0, 0.97, -0.45 + k * 0.32))
+	PF.add_box(stall, Vector3(2.6, 0.85, 0.08), cloth, Vector3(0, 0.45, 0.62))
+	PF.add_box(stall, Vector3(2.62, 0.1, 0.1), wood, Vector3(0, 0.88, 0.64))
+	for x: float in [-0.9, 0.0, 0.9]:
+		PF.add_box(stall, Vector3(0.36, 0.36, 0.04), light, Vector3(x, 0.47, 0.67), Vector3(0, 0, 45))
+	# Striped canopy sloping to the front, snow on top, icicles at the edge.
+	var stripes := 6
+	for i in stripes:
+		var x2 := -1.45 + (2.9 / stripes) * (i + 0.5)
+		PF.add_box(stall, Vector3(2.9 / stripes, 0.06, 1.8), cloth if i % 2 == 0 else light, Vector3(x2, 2.3, 0.05), Vector3(13, 0, 0))
+		PF.add_box(stall, Vector3(2.9 / stripes, 0.22, 0.05), light if i % 2 == 0 else cloth, Vector3(x2, 1.98, 0.93))
+	PF.add_box(stall, Vector3(2.85, 0.16, 1.6), SNOW, Vector3(0, 2.43, 0.0), Vector3(13, 0, 0))
+	PF.add_cylinder(stall, 0.1, 0.1, 2.85, SNOW, Vector3(0, 2.2, 0.83), 6, Vector3(0, 0, 90))
+	for k2 in 5:
+		PF.add_cylinder(stall, 0.035, 0.0, 0.18 + 0.1 * float(k2 % 2), ICE, Vector3(-1.2 + k2 * 0.6, 1.8, 0.95), 4)
+	# Furs hanging on the side rail.
+	PF.add_box(stall, Vector3(0.06, 0.06, 1.3), wood, Vector3(1.38, 1.8, 0))
+	for k3 in 2:
+		var fur: Color = [Color("8a6a4a"), Color("d8d2c4"), Color("5a4a3a")][(k3 + goods.size()) % 3]
+		PF.add_box(stall, Vector3(0.05, 0.8, 0.45), fur, Vector3(1.42, 1.38, -0.3 + k3 * 0.55), Vector3(0, 0, 4))
+	# Goods in baskets.
+	for i in goods.size():
+		var gx := -0.9 + i * 0.9
+		PF.add_cylinder(stall, 0.32, 0.26, 0.2, Color("c49a5c"), Vector3(gx, 1.1, 0.05), 10)
+		var col: Color = goods[i]
+		for j in 5:
+			PF.add_sphere(stall, 0.1, col.lightened(j * 0.03), Vector3(gx + (j % 3 - 1) * 0.14, 1.26 + (j / 3) * 0.08, (j % 2) * 0.1), Vector3.ONE, 6)
+	# Crates behind, a lantern on the front post.
+	PF.add_box(stall, Vector3(0.6, 0.5, 0.5), wood.lightened(0.15), Vector3(-0.8, 0.25, -1.0))
+	PF.add_box(stall, Vector3(0.62, 0.08, 0.52), SNOW, Vector3(-0.8, 0.54, -1.0))
+	PF.add_box(stall, Vector3(0.18, 0.24, 0.18), IRON, Vector3(-1.3, 1.75, 0.82))
+	PF.add_box(stall, Vector3(0.12, 0.16, 0.2), FLAME, Vector3(-1.3, 1.75, 0.82), Vector3.ZERO, 2.2)
+	PF.add_box_collider(stall, Vector3(2.9, 2.0, 1.6), Vector3(0, 1.0, 0))
 	return stall
 
 

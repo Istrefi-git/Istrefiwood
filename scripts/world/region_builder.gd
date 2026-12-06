@@ -239,6 +239,24 @@ func _build_frostheim() -> void:
 	PropFactory.add_cylinder(_nav_region, plaza_r + 0.4, plaza_r + 0.4, 0.05, street_edge, Vector3(plaza.x, 0.035, plaza.y), 40)
 	PropFactory.add_cylinder(_nav_region, plaza_r, plaza_r, 0.06, Color("b3bac4"), Vector3(plaza.x, 0.05, plaza.y), 40)
 	PropFactory.add_cylinder(_nav_region, plaza_r * 0.55, plaza_r * 0.55, 0.065, Color("a2a9b3"), Vector3(plaza.x, 0.06, plaza.y), 32)
+	# Phase 9: rings of flagstones (each a little different) and snow
+	# drifted along the rim.
+	var ring_r := 2.9
+	while ring_r < plaza_r - 0.3:
+		var n_slabs := int(TAU * ring_r / 1.05)
+		var turn := _rng.randf() * TAU
+		for k in n_slabs:
+			var a := turn + k * TAU / n_slabs
+			var sp := plaza + Vector2(cos(a), sin(a)) * ring_r
+			var shade := Color("b3bac4").darkened(_rng.randf_range(-0.06, 0.14))
+			PropFactory.add_box(_nav_region, Vector3(0.9, 0.04, TAU * ring_r / n_slabs - 0.08), shade,
+				Vector3(sp.x, 0.09, sp.y), Vector3(0, -rad_to_deg(a), 0))
+		ring_r += 1.0
+	for k2 in 14:
+		var a2 := _rng.randf() * TAU
+		var dp := plaza + Vector2(cos(a2), sin(a2)) * (plaza_r + 0.2)
+		if _distance_to_streets(dp) > 0.8:
+			PropFactory.add_sphere(_nav_region, _rng.randf_range(0.5, 0.9), NP.SNOW, Vector3(dp.x, 0.0, dp.y), Vector3(1.5, 0.4, 1.0), 6)
 	_reserved.append([plaza, 2.6])
 	_place(NP.create_statue(), plaza, 20.0)
 	for i in 4:
