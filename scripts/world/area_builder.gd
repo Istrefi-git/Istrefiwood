@@ -90,18 +90,19 @@ func _environment(bg: Color, ambient: Color, ambient_energy: float, fog: Color, 
 		env.fog_light_color = fog
 		env.fog_density = fog_density
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.15
-	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.1
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-58.0, -35.0, 0.0)
+	sun.rotation_degrees = Vector3(-50.0, -36.0, 0.0)
 	sun.light_color = sun_color
 	sun.light_energy = sun_energy
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.2
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 

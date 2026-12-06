@@ -314,17 +314,21 @@ static func create_snowy_pine(rng: RandomNumberGenerator, dark: bool = false) ->
 	tree.name = "SnowPine"
 	var s := rng.randf_range(0.95, 1.5)
 	var trunk_h := 1.0 * s
-	PF.add_cylinder(tree, 0.14 * s, 0.24 * s, trunk_h, Color("4a3020"), Vector3(0, trunk_h * 0.5, 0), 6)
+	PF.add_cylinder(tree, 0.13 * s, 0.24 * s, trunk_h + 1.6 * s, Color("4a3020"), Vector3(0, (trunk_h + 1.6 * s) * 0.5, 0), 6)
 	var green := Color("24503a") if not dark else Color("1b2e2a")
-	for i in 4:
-		var r := (1.35 - i * 0.28) * s
-		var h := 1.2 * s
-		var y := trunk_h * 0.7 + i * 0.72 * s + h * 0.5
-		PF.add_cylinder(tree, 0.0, r, h, green.lightened(i * 0.03), Vector3(0, y, 0), 8)
-		PF.add_cylinder(tree, 0.0, r * 0.78, h * 0.45, SNOW, Vector3(0, y + h * 0.22, 0), 8)
+	# Phase 9: drooping tiers, each with a thick cap of snow and a snowy rim.
+	for i in 5:
+		var r := (1.4 - i * 0.25) * s
+		var h := (1.05 - i * 0.05) * s
+		var y := trunk_h * 0.7 + i * 0.66 * s + h * 0.5
+		PF.add_cylinder(tree, r * 0.9, r * 0.96, 0.12 * s, green.darkened(0.25), Vector3(0, y - h * 0.5 + 0.05, 0), 8)
+		PF.add_cylinder(tree, 0.0, r, h, green.lightened(i * 0.03), Vector3(0, y, 0), 8, Vector3(0, i * 20.0, 0))
+		PF.add_cylinder(tree, 0.0, r * 0.82, h * 0.42, SNOW, Vector3(0, y + h * 0.24, 0), 8, Vector3(0, i * 20.0 + 10.0, 0))
+		PF.add_cylinder(tree, r * 0.86, r * 0.92, 0.06 * s, SNOW_SHADE, Vector3(0, y - h * 0.5 + 0.12, 0), 8)
+	PF.add_cylinder(tree, 0.0, 0.2 * s, 0.5 * s, SNOW, Vector3(0, trunk_h * 0.7 + 5 * 0.66 * s + 0.2 * s, 0), 6)
 	PF.add_cylinder(tree, 1.1 * s, 1.3 * s, 0.08, SNOW_SHADE, Vector3(0, 0.03, 0), 10)
 	PF.add_cylinder_collider(tree, 0.4 * s, 2.2, Vector3(0, 1.1, 0))
-	return tree
+	return PF.mark_sway(tree, trunk_h + 4.0 * s)
 
 
 ## Flat patch of glossy ice (kept separate: not merged, it shines).

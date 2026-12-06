@@ -13,6 +13,8 @@ extends "res://scripts/world/region_builder.gd"
 
 const GrassShader := preload("res://assets/shaders/grass_ground.gdshader")
 const WaterShader := preload("res://assets/shaders/water.gdshader")
+const Foliage := preload("res://scripts/world/foliage.gd")
+const Kit := preload("res://scripts/world/village_kit.gd")
 
 ## Look per theme: ground colours (dark, mid, light, patch), path colours,
 ## environment (background, ambient, ambient energy, fog, fog density, sun,
@@ -20,15 +22,15 @@ const WaterShader := preload("res://assets/shaders/water.gdshader")
 const THEMES := {
 	"utmark": {"path": Color("c9a874"), "path_edge": Color("9c7f55")},
 	"skyggeskog": {
-		"ground": [Color("1d2a24"), Color("27362c"), Color("34463a"), Color("3a3048")], "patch": 0.5, "sparkle": 0.0,
-		"path": Color("4a4038"), "path_edge": Color("2e2822"),
-		"env": [Color("1a1c26"), Color("5a5a7a"), 0.75, Color("2a2c3c"), 0.009, Color("c8b8ff"), 0.55]},
+		"ground": [Color("2b4034"), Color("38523f"), Color("4a6650"), Color("4a3e62")], "patch": 0.5, "sparkle": 0.0,
+		"path": Color("574a3e"), "path_edge": Color("352d26"),
+		"env": [Color("222838"), Color("7a7cac"), 1.0, Color("38405a"), 0.007, Color("dcd0ff"), 0.92]},
 	"frostfjell": {
 		"ground": [Color("97a6ba"), Color("b0bdcd"), Color("ccd6e3"), Color("6f7a8a")], "patch": 0.4, "sparkle": 0.8,
 		"path": Color("8e98a6"), "path_edge": Color("6a7380"),
-		"env": [Color("aabdd4"), Color("8098bc"), 0.5, Color("c4d4e8"), 0.004, Color("e8f0ff"), 0.7]},
+		"env": [Color("a4bad6"), Color("7890c4"), 0.52, Color("c4d4e8"), 0.0045, Color("fff2e0"), 0.88]},
 	"ruiner": {
-		"ground": [Color("6e6858"), Color("857e6a"), Color("9c957e"), Color("5a6a4a")], "patch": 0.5, "sparkle": 0.0,
+		"ground": [Color("6a6a52"), Color("7f7d62"), Color("98947a"), Color("566b44")], "patch": 0.6, "sparkle": 0.0,
 		"path": Color("b9b09a"), "path_edge": Color("8a8370"),
 		"env": [Color("6a5a70"), Color("8a7a98"), 0.55, Color("9a8aa0"), 0.004, Color("ffd2a0"), 0.8]},
 }
@@ -51,6 +53,7 @@ func build(area_data: Resource) -> void:
 	_scatter_nature(int(layout.get("trees", 60)), int(layout.get("rocks", 20)), int(layout.get("props", 12)))
 	_border()
 	_atmosphere()
+	_ground_foliage()
 	_finish()
 
 
@@ -60,17 +63,17 @@ func build(area_data: Resource) -> void:
 
 func _ground_for_theme() -> void:
 	if str(area.theme) == "utmark":
-		_environment(Color("a8d0f0"), Color("b8c8d8"), 0.7, Color("dfe8d0"), 0.004, Color("fff0d8"), 1.0)
+		_environment(Color("a8d0f0"), Color("c0d0f0"), 0.6, Color("d8e4d0"), 0.0035, Color("ffe8c4"), 1.08)
 		var ground := MeshInstance3D.new()
 		var plane := PlaneMesh.new()
 		plane.size = area.size + Vector2(90, 90)
 		ground.mesh = plane
 		var mat := ShaderMaterial.new()
 		mat.shader = GrassShader
-		mat.set_shader_parameter("color_dark", Color(0.27, 0.48, 0.19))
-		mat.set_shader_parameter("color_mid", Color(0.35, 0.58, 0.22))
-		mat.set_shader_parameter("color_light", Color(0.48, 0.68, 0.28))
-		mat.set_shader_parameter("color_dry", Color(0.66, 0.66, 0.32))
+		mat.set_shader_parameter("color_dark", Color(0.22, 0.42, 0.16))
+		mat.set_shader_parameter("color_mid", Color(0.31, 0.53, 0.2))
+		mat.set_shader_parameter("color_light", Color(0.43, 0.61, 0.25))
+		mat.set_shader_parameter("color_dry", Color(0.62, 0.6, 0.3))
 		ground.material_override = mat
 		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ground)
@@ -116,12 +119,15 @@ func _atmosphere() -> void:
 		"skyggeskog":
 			_motes(Color(0.65, 0.5, 1.0, 0.6), 60)
 			_fog_sheets(Color(0.55, 0.58, 0.75, 0.09), 14)
+			_light_shafts(Color(0.8, 0.75, 1.0, 0.13), 10)
 		"frostfjell":
 			_snowfall(700, Color(1, 1, 1, 0.95), 0.1, 2.2)
 		"ruiner":
 			_motes(Color(0.75, 0.6, 1.0, 0.55), 50)
+			_light_shafts(Color(1.0, 0.85, 0.6, 0.08), 5)
 		_:
 			_motes(Color(1.0, 0.95, 0.6, 0.6), 40)
+			_falling_leaves()
 
 
 ## Low drifting fog: big soft transparent discs just above the ground.
@@ -151,6 +157,182 @@ func _fog_sheets(color: Color, count: int) -> void:
 		tw.tween_property(mi, "position", mi.position, _rng.randf_range(8.0, 14.0)).set_trans(Tween.TRANS_SINE)
 
 
+## Phase 9: slanted beams of soft light falling through the canopy
+## (transparent, unshaded, no shadows; a few per place).
+func _light_shafts(color: Color, count: int) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = color
+	for i in count:
+		var spot: Variant = _clear_spot(3.0, 0.5, 30)
+		if spot == null:
+			continue
+		var p: Vector2 = spot
+		var mi := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = _rng.randf_range(0.5, 0.9)
+		mesh.bottom_radius = mesh.top_radius * 2.2
+		mesh.height = 9.0
+		mesh.radial_segments = 8
+		mesh.rings = 1
+		mesh.cap_top = false
+		mesh.cap_bottom = false
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(p.x - 1.5, 4.3, p.y - 1.0)
+		mi.rotation_degrees = Vector3(14, 0, -12)
+		add_child(mi)
+
+
+## Leaves drifting down over the green wilds.
+func _falling_leaves() -> void:
+	var leaves := CPUParticles3D.new()
+	leaves.name = "FallingLeaves"
+	leaves.amount = 30
+	leaves.lifetime = 11.0
+	leaves.preprocess = 11.0
+	leaves.position = Vector3(0, 8, 0)
+	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	leaves.emission_box_extents = Vector3(_half.x, 0.5, _half.y)
+	leaves.direction = Vector3(1, -0.2, 0.3)
+	leaves.spread = 30.0
+	leaves.gravity = Vector3(0.25, -0.75, 0.15)
+	leaves.initial_velocity_min = 0.2
+	leaves.initial_velocity_max = 0.5
+	leaves.angular_velocity_min = -120.0
+	leaves.angular_velocity_max = 120.0
+	leaves.angle_max = 360.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color("9cc94f"))
+	ramp.add_point(0.5, Color("e0b84a"))
+	ramp.set_color(ramp.get_point_count() - 1, Color("d9822b"))
+	leaves.color_initial_ramp = ramp
+	var leaf := QuadMesh.new()
+	leaf.size = Vector2(0.18, 0.11)
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	lm.vertex_color_use_as_albedo = true
+	leaf.material = lm
+	leaves.mesh = leaf
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(leaves)
+
+
+## Phase 9: ground plants for each theme (foliage.gd, instanced, wind).
+func _ground_foliage() -> void:
+	var hx := _half.x + 7.0
+	var hz := _half.y + 7.0
+	var keep := func(p: Vector2) -> bool: return _clear(p, 0.3)
+	var keep_loose := func(p: Vector2) -> bool: return _is_free(p, 0.1) and _distance_to_streets(p) >= 0.0
+	var anywhere := func() -> Variant: return Vector2(_rng.randf_range(-hx, hx), _rng.randf_range(-hz, hz))
+	var inside := func() -> Variant: return Vector2(_rng.randf_range(-_half.x, _half.x), _rng.randf_range(-_half.y, _half.y))
+	var many := func(n: int) -> Array:
+		var out: Array = []
+		for i in n:
+			var p: Vector2 = anywhere.call()
+			if keep.call(p):
+				out.append(p)
+		return out
+	var area_m2 := (hx * 2.0) * (hz * 2.0)
+	var fringe: Array = []
+	for st: Array in _streets:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		var w: float = st[2]
+		if a.distance_to(b) < 0.5:
+			continue
+		var dir := (b - a).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		for k in int(a.distance_to(b) / 0.4):
+			for sd: float in [-1.0, 1.0]:
+				var p := a + dir * (k * 0.4 + _rng.randf() * 0.3) + side * sd * (w * 0.5 + 0.2 + _rng.randf_range(0.0, 0.5))
+				if _is_free(p, 0.2) and _rng.randf() < 0.7:
+					fringe.append(p)
+	match str(area.theme):
+		"utmark":
+			Foliage.scatter(_decor_root(), "grass", many.call(int(area_m2 * 1.6)), _rng, Foliage.GRASS_GREEN, Vector2(0.7, 1.3))
+			Foliage.scatter(_decor_root(), "tall_grass", Foliage.clumps(anywhere, 90, Vector2i(6, 14), 1.6, _rng, keep), _rng,
+				[Color("6aa848"), Color("7fb552"), Color("8fbf5a"), Color("5e9a40"), Color("a3b85a")], Vector2(0.8, 1.4))
+			Foliage.scatter(_decor_root(), "grass", fringe, _rng, [Color("6dbb4e"), Color("86c95a")], Vector2(0.8, 1.3))
+			Foliage.scatter(_decor_root(), "fern", Foliage.clumps(anywhere, 70, Vector2i(2, 6), 1.2, _rng, keep), _rng,
+				[Color("4c8f3a"), Color("5a9e44"), Color("3f7d32")], Vector2(0.8, 1.5))
+			Foliage.scatter(_decor_root(), "flower", Foliage.clumps(inside, 55, Vector2i(5, 10), 0.9, _rng, keep), _rng, Foliage.FLOWERS, Vector2(0.8, 1.2))
+			Foliage.scatter(_decor_root(), "clover", Foliage.clumps(inside, 40, Vector2i(6, 12), 0.9, _rng, keep_loose), _rng,
+				[Color("4f9a3a"), Color("5fae45")], Vector2(0.9, 1.4))
+			Foliage.scatter(_decor_root(), "mushroom", Foliage.clumps(inside, 30, Vector2i(2, 5), 0.5, _rng, keep_loose), _rng, Foliage.MUSHROOMS, Vector2(0.8, 1.4))
+			Foliage.scatter(_decor_root(), "twig", Foliage.clumps(inside, 40, Vector2i(1, 2), 1.0, _rng, keep_loose), _rng, [Color.WHITE], Vector2(0.8, 1.3))
+			Foliage.scatter(_decor_root(), "pebble", Foliage.clumps(inside, 50, Vector2i(2, 5), 0.8, _rng, keep_loose), _rng, Foliage.PEBBLES, Vector2(0.8, 1.8))
+		"skyggeskog":
+			var dark := [Color("2f4a3a"), Color("3a5a48"), Color("2a4040"), Color("40584a")]
+			Foliage.scatter(_decor_root(), "grass", many.call(int(area_m2 * 0.9)), _rng, dark, Vector2(0.7, 1.3))
+			Foliage.scatter(_decor_root(), "fern", Foliage.clumps(anywhere, 140, Vector2i(3, 7), 1.4, _rng, keep), _rng,
+				[Color("2e5a48"), Color("365e4e"), Color("2a4a48"), Color("3d5a3a")], Vector2(1.0, 1.8))
+			Foliage.scatter(_decor_root(), "mushroom", Foliage.clumps(inside, 45, Vector2i(2, 6), 0.6, _rng, keep_loose), _rng,
+				[Color("7a5aa8"), Color("4a7ab8"), Color("a85a8a"), Color("c8c0d8")], Vector2(0.8, 1.6))
+			Foliage.scatter(_decor_root(), "twig", Foliage.clumps(inside, 60, Vector2i(1, 3), 1.0, _rng, keep_loose), _rng, [Color("8a8a8a")], Vector2(0.8, 1.4))
+			Foliage.scatter(_decor_root(), "tall_grass", Foliage.clumps(anywhere, 40, Vector2i(4, 9), 1.2, _rng, keep), _rng, dark, Vector2(0.8, 1.3))
+		"frostfjell":
+			Foliage.scatter(_decor_root(), "snow_grass", Foliage.clumps(anywhere, 90, Vector2i(3, 8), 1.2, _rng, keep), _rng,
+				[Color("b8b08a"), Color("a8a68a"), Color("c8c0a0"), Color("9aa08a")], Vector2(0.8, 1.3))
+			Foliage.scatter(_decor_root(), "pebble", Foliage.clumps(inside, 60, Vector2i(2, 6), 1.0, _rng, keep_loose), _rng,
+				[Color("8f98a4"), Color("7a828e"), Color("a6aeb8")], Vector2(1.0, 2.2))
+		"ruiner":
+			var dry := [Color("8a8a5a"), Color("9a9a62"), Color("7a8650"), Color("a8a070")]
+			Foliage.scatter(_decor_root(), "grass", many.call(int(area_m2 * 1.0)), _rng, dry, Vector2(0.7, 1.3))
+			Foliage.scatter(_decor_root(), "tall_grass", Foliage.clumps(anywhere, 70, Vector2i(5, 12), 1.4, _rng, keep), _rng, dry, Vector2(0.8, 1.4))
+			Foliage.scatter(_decor_root(), "heather", Foliage.clumps(inside, 50, Vector2i(4, 10), 1.0, _rng, keep), _rng,
+				[Color("9a6ab0"), Color("b07ac0"), Color("8a5aa0")], Vector2(0.9, 1.4))
+			Foliage.scatter(_decor_root(), "fern", Foliage.clumps(anywhere, 30, Vector2i(2, 4), 1.0, _rng, keep), _rng, [Color("5a7a3a"), Color("6a8a42")], Vector2(0.8, 1.3))
+			Foliage.scatter(_decor_root(), "pebble", Foliage.clumps(inside, 70, Vector2i(2, 6), 1.0, _rng, keep_loose), _rng,
+				[Color("b9b09a"), Color("a59e88"), Color("8a8370")], Vector2(1.0, 2.0))
+
+
+func _decor_root() -> Node3D:
+	if _foliage_root == null:
+		_foliage_root = Node3D.new()
+		_foliage_root.name = "Foliage"
+		add_child(_foliage_root)
+	return _foliage_root
+
+
+var _foliage_root: Node3D = null
+
+
+## Fallen log with moss (Ravnedalen and the dark forest).
+func _fallen_log(dark: bool) -> Node3D:
+	var n := Node3D.new()
+	n.name = "FallenLog"
+	var bark := Color("4a3a32") if dark else Color("6e4b2f")
+	var length := _rng.randf_range(2.0, 3.2)
+	PropFactory.add_cylinder(n, 0.26, 0.3, length, bark, Vector3(0, 0.26, 0), 7, Vector3(0, 0, 90))
+	PropFactory.add_cylinder(n, 0.22, 0.22, 0.03, Color("c9a06a") if not dark else Color("7a6a5a"), Vector3(length * 0.5 + 0.01, 0.26, 0), 7, Vector3(0, 0, 90))
+	PropFactory.add_cylinder(n, 0.25, 0.25, 0.03, Color("b88f5a") if not dark else Color("6a5a4a"), Vector3(-length * 0.5 - 0.01, 0.26, 0), 7, Vector3(0, 0, 90))
+	for i in 3:
+		PropFactory.add_sphere(n, _rng.randf_range(0.16, 0.24), Color("4f8a3a") if not dark else Color("2e5a48"),
+			Vector3(_rng.randf_range(-length * 0.4, length * 0.4), 0.48, _rng.randf_range(-0.08, 0.08)), Vector3(1.6, 0.45, 1.1), 6)
+	PropFactory.add_cylinder(n, 0.04, 0.06, 0.6, bark, Vector3(length * 0.2, 0.55, 0.15), 5, Vector3(40, 0, 20))
+	PropFactory.add_box_collider(n, Vector3(length, 0.6, 0.6), Vector3(0, 0.3, 0))
+	return n
+
+
+func _stump() -> Node3D:
+	var n := Node3D.new()
+	n.name = "Stump"
+	PropFactory.add_cylinder(n, 0.32, 0.4, 0.45, Color("6e4b2f"), Vector3(0, 0.22, 0), 8)
+	PropFactory.add_cylinder(n, 0.3, 0.3, 0.03, Color("d1aa74"), Vector3(0, 0.46, 0), 8)
+	PropFactory.add_cylinder(n, 0.12, 0.12, 0.035, Color("b08a55"), Vector3(0, 0.47, 0), 8)
+	for i in 3:
+		var a := _rng.randf() * TAU
+		PropFactory.add_cylinder(n, 0.02, 0.12, 0.45, Color("5e3f28"), Vector3(cos(a) * 0.38, 0.08, sin(a) * 0.38), 5, Vector3(cos(a) * 60.0, 0, -sin(a) * 60.0))
+	PropFactory.add_cylinder_collider(n, 0.45, 0.6, Vector3(0, 0.3, 0))
+	return n
+
+
 # -----------------------------------------------------------------------------
 # Nature for each theme
 # -----------------------------------------------------------------------------
@@ -171,7 +353,7 @@ func _dark_tree() -> Node3D:
 	var tree := Node3D.new()
 	tree.name = "DarkTree"
 	var s := _rng.randf_range(0.9, 1.4)
-	var trunk := Color("2a2226")
+	var trunk := Color("3a2e30")
 	var h := 2.4 * s
 	PropFactory.add_cylinder(tree, 0.16 * s, 0.32 * s, h, trunk, Vector3(0, h * 0.5, 0), 6, Vector3(0, 0, _rng.randf_range(-6, 6)))
 	for k in 3:
@@ -181,13 +363,22 @@ func _dark_tree() -> Node3D:
 	for k in 3:
 		var a := cos(k * 2.1) * s
 		PropFactory.add_cylinder(tree, 0.0, 0.14 * s, 0.9 * s, trunk, Vector3(a * 0.3, 0.15, sin(k * 2.1) * 0.3 * s), 5, Vector3(60 * sin(k * 2.1), 0, -60 * cos(k * 2.1)))
-	var canopy := [Color("2a4a44"), Color("2e3c50"), Color("3a3454"), Color("26443e")]
-	for k in _rng.randi_range(3, 4):
+	var canopy := [Color("3c6a5c"), Color("405a7a"), Color("564c7e"), Color("36645a"), Color("4a6a4a")]
+	var blobs: Array = []
+	for k in _rng.randi_range(4, 5):
 		var c: Color = canopy[_rng.randi() % canopy.size()]
-		PropFactory.add_sphere(tree, _rng.randf_range(0.65, 0.95) * s, c,
-			Vector3(_rng.randf_range(-0.6, 0.6) * s, h + _rng.randf_range(0.0, 0.9) * s, _rng.randf_range(-0.6, 0.6) * s), Vector3(1.2, 0.75, 1.1), 7)
+		var at := Vector3(_rng.randf_range(-0.7, 0.7) * s, h + _rng.randf_range(0.0, 0.9) * s, _rng.randf_range(-0.7, 0.7) * s)
+		blobs.append(at)
+		PropFactory.add_sphere(tree, _rng.randf_range(0.65, 0.95) * s, c if at.y > h + 0.4 * s else c.darkened(0.15), at, Vector3(1.2, 0.75, 1.1), 7)
+	# Phase 9: grey-green moss hanging from the canopy.
+	for k in 6:
+		var b: Vector3 = blobs[k % blobs.size()]
+		var a := _rng.randf() * TAU
+		var len := _rng.randf_range(0.6, 1.2) * s
+		PropFactory.add_box(tree, Vector3(0.06, len, 0.06), Color("5a7a6a").darkened(_rng.randf_range(0, 0.2)),
+			b + Vector3(cos(a) * 0.7 * s, -0.35 * s - len * 0.5, sin(a) * 0.7 * s))
 	PropFactory.add_cylinder_collider(tree, 0.45 * s, 2.2, Vector3(0, 1.1, 0))
-	return tree
+	return PropFactory.mark_sway(tree, h + 1.6 * s)
 
 
 func _dead_tree() -> Node3D:
@@ -253,8 +444,8 @@ func _scatter_nature(trees: int, rocks: int, props: int) -> void:
 		var node: Node3D
 		match str(area.theme):
 			"skyggeskog":
-				node = _glow_mushrooms() if i % 2 == 0 else PropFactory.create_bush(_rng)
-				if i % 2 == 1:
+				node = _glow_mushrooms() if i % 2 == 0 else (_fallen_log(true) if i % 6 == 1 and _clear(p3, 1.9) else PropFactory.create_bush(_rng))
+				if i % 2 == 1 and node.name == "Bush":
 					for child in node.get_children():
 						if child is MeshInstance3D:
 							(child as MeshInstance3D).material_override = PropFactory.material(Color("23362f"))
@@ -263,7 +454,10 @@ func _scatter_nature(trees: int, rocks: int, props: int) -> void:
 			"ruiner":
 				node = _rubble()
 			_:
-				node = PropFactory.create_bush(_rng)
+				match i % 5:
+					1: node = _fallen_log(false) if _clear(p3, 1.9) else _stump()
+					3: node = _stump()
+					_: node = PropFactory.create_bush(_rng)
 		node.position = Vector3(p3.x, 0, p3.y)
 		node.rotation_degrees.y = _rng.randf() * 360.0
 		if node.name == "GlowShrooms":

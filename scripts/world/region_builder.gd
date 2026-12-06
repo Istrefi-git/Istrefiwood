@@ -46,16 +46,38 @@ func _ground(colors: Array, patch_amount: float, sparkle: float) -> void:
 	_ground_collider()
 
 
-## A paved street (two layers: border and surface).
+## A street or path: border, surface and (phase 9) soft irregular edges.
+## In the snow (Frostheim, Frostfjellene) old cobbles show through the
+## trodden snow; elsewhere the edges are worn earth.
 func _street(from: Vector2, to: Vector2, width: float, color: Color, border: Color) -> void:
 	_streets.append([from, to, width])
 	var delta := to - from
+	var length := delta.length()
 	var mid := (from + to) * 0.5
 	var rot_y := rad_to_deg(atan2(-delta.y, delta.x))
-	PropFactory.add_box(_nav_region, Vector3(delta.length() + 0.3, 0.02, width + 0.4), border,
+	PropFactory.add_box(_nav_region, Vector3(length + 0.3, 0.02, width + 0.4), border,
 		Vector3(mid.x, 0.01, mid.y), Vector3(0, rot_y, 0))
-	PropFactory.add_box(_nav_region, Vector3(delta.length(), 0.02, width), color,
+	PropFactory.add_box(_nav_region, Vector3(length, 0.02, width), color,
 		Vector3(mid.x, 0.03, mid.y), Vector3(0, rot_y, 0))
+	if length < 0.5:
+		return
+	var snowy := str(area.theme) in ["frostheim", "frostfjell"]
+	var dir := delta / length
+	var side := Vector2(-dir.y, dir.x)
+	var edge_col := border.lerp(color, 0.45)
+	for i in int(length / 0.9) + 1:
+		var along := from + dir * minf(length, i * 0.9 + _rng.randf() * 0.4)
+		for sd: float in [-1.0, 1.0]:
+			var p := along + side * sd * (width * 0.5 + _rng.randf_range(-0.1, 0.15))
+			if _is_free(p, 0.2) or not snowy:
+				var r := _rng.randf_range(0.3, 0.55)
+				PropFactory.add_cylinder(_nav_region, r, r + 0.1, 0.02, edge_col, Vector3(p.x, 0.016, p.y), 8)
+	if snowy:
+		# Old cobbles showing through the trodden snow.
+		for i in int(length * width * 0.35):
+			var p := from + dir * _rng.randf() * length + side * _rng.randf_range(-0.42, 0.42) * width
+			var c := Color("8a8f98").lerp(Color("a9aeb6"), _rng.randf())
+			PropFactory.add_cylinder(_nav_region, _rng.randf_range(0.14, 0.24), 0.26, 0.03, c, Vector3(p.x, 0.04, p.y), 6, Vector3(0, _rng.randf() * 60.0, 0))
 
 
 func _distance_to_streets(p: Vector2) -> float:
