@@ -14,7 +14,6 @@ extends "res://scripts/world/region_builder.gd"
 const GrassShader := preload("res://assets/shaders/grass_ground.gdshader")
 const WaterShader := preload("res://assets/shaders/water.gdshader")
 const Foliage := preload("res://scripts/world/foliage.gd")
-const Kit := preload("res://scripts/world/village_kit.gd")
 
 ## Look per theme: ground colours (dark, mid, light, patch), path colours,
 ## environment (background, ambient, ambient energy, fog, fog density, sun,

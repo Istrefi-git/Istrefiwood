@@ -7,12 +7,19 @@ shader_type spatial;
 //  - a little warmth on surfaces facing the sky and a cool tint underneath,
 //  - wind: leaves and grass sway (UV2.x = how much a vertex sways),
 //  - glow: windows, lanterns and embers shine (UV2.y = emission strength),
-//    so they no longer need meshes of their own.
+//    so they no longer need meshes of their own,
+//  - see-through: whatever stands between the camera and the player (a
+//    roof, a wall, a tree top) is cut away in a soft dithered circle, so
+//    the player never disappears behind a building. Only in the camera's
+//    own pass (shadows keep the full shapes).
 
 uniform float grain = 0.075;
 uniform float wind = 1.0;
 uniform vec3 sky_tint : source_color = vec3(1.0, 0.97, 0.9);
 uniform vec3 under_tint : source_color = vec3(0.86, 0.9, 1.0);
+uniform float see_radius = 1.4;
+global uniform vec3 see_cam;
+global uniform vec3 see_target;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -50,6 +57,21 @@ void vertex() {
 }
 
 void fragment() {
+	if (see_target.y > -100.0 && distance(CAMERA_POSITION_WORLD, see_cam) < 0.5 && world_pos.y > see_target.y + 0.3) {
+		vec3 aim = see_target + vec3(0.0, 0.9, 0.0);
+		vec3 seg = aim - see_cam;
+		float len = length(seg);
+		vec3 dir = seg / len;
+		float along = dot(world_pos - see_cam, dir);
+		if (along > 0.0 && along < len - 0.7) {
+			float d = length(world_pos - (see_cam + dir * along));
+			float cut = smoothstep(see_radius, see_radius - 0.35, d);
+			float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+			if (cut > ign) {
+				discard;
+			}
+		}
+	}
 	vec3 c = COLOR.rgb;
 	// Large soft blotches plus fine grain, so big faces never look flat.
 	float n = noise3(world_pos * 0.9) * 0.55 + noise3(world_pos * 4.3) * 0.3 + noise3(world_pos * 13.0) * 0.15;

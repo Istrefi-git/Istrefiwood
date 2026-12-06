@@ -5,6 +5,7 @@ extends "res://scripts/world/area_builder.gd"
 ## `layout` in area_catalog.gd; everything else is scattered with a fixed seed
 ## so a place always looks the same.
 
+const Kit := preload("res://scripts/world/village_kit.gd")
 const NP := preload("res://scripts/world/nordic_props.gd")
 const SnowShader := preload("res://assets/shaders/snow_ground.gdshader")
 
@@ -152,6 +153,18 @@ func _house_from(data: Dictionary) -> void:
 		options["wall"] = Color(str(data["wall"]))
 	if data.has("roof"):
 		options["roof"] = Color(str(data["roof"]))
+	# Phase 9: shop icons on the signs, per-house variation, stone ground
+	# floors on the hall and the smithy.
+	var icons := {"frostheim_vapen": "sverd", "frostheim_rustning": "skjold", "frostheim_alkymist": "flaske",
+		"frostheim_vertshus": "krus", "frostheim_smie": "hammer"}
+	var target := str(data.get("area", ""))
+	options["sign_icon"] = icons.get(target, "")
+	var at: Vector2 = data["pos"]
+	options["seed"] = int(at.x * 37.0 + at.y * 101.0 + 5000.0)
+	if target in ["frostheim_hall", "frostheim_smie", "frostheim_rustning"]:
+		options["style"] = "stone"
+	elif not data.has("wall"):
+		options["style"] = "log"
 	var house := NP.create_longhouse(size.x, size.y, size.z, options)
 	var pos: Vector2 = data["pos"]
 	_place(house, pos, float(data.get("rot", 0.0)), Vector2(size.x, size.y).length() * 0.5 + 0.8)
@@ -161,6 +174,45 @@ func _house_from(data: Dictionary) -> void:
 	var door := pos + out * (size.y * 0.5 + 0.5)
 	var reach := float(data.get("path", 3.0))
 	_street(door, door + out * reach, 1.6, Color("858b94"), Color("5c626b"))
+	_shop_front(target, pos, float(data.get("rot", 0.0)), size)
+
+
+## Phase 9: each Frostheim shop shows its trade outside the door, beside
+## the path so the entrance stays clear.
+func _shop_front(target: String, pos: Vector2, rot: float, size: Vector3) -> void:
+	var hw := size.x * 0.5
+	var front := size.y * 0.5 + 1.5
+	var r := deg_to_rad(rot)
+	var to_world := func(local: Vector2) -> Vector2:
+		return pos + Vector2(local.x * cos(r) + local.y * sin(r), -local.x * sin(r) + local.y * cos(r))
+	match target:
+		"frostheim_vapen":
+			_place(NP.create_weapon_rack(), to_world.call(Vector2(-(hw - 1.3), front)), rot, 1.3)
+			var barrel := PropFactory.create_barrel()
+			_place(barrel, to_world.call(Vector2(hw - 1.0, front - 0.3)), rot, 0.5)
+			PropFactory.add_cylinder_collider(barrel, 0.4, 1.0, Vector3(0, 0.5, 0))
+			Kit.sword(barrel, Vector3(0.1, 1.1, 0), Vector3(0, 0, 12))
+			Kit.axe(barrel, Vector3(-0.12, 1.0, 0.05), Vector3(0, 30, -10))
+		"frostheim_rustning":
+			_place(Kit.armour_stand(NP.STEEL, Color("2f5a8a")), to_world.call(Vector2(-(hw - 1.0), front)), rot, 0.6)
+			_place(Kit.armour_stand(Color("8a8f98"), Color("8a2f2f")), to_world.call(Vector2(-(hw - 2.1), front)), rot, 0.6)
+		"frostheim_alkymist":
+			var pot := NP.create_cauldron(Color("7dff9a"))
+			pot.add_child(Kit._steam(Vector3(0, 1.1, 0), Color(0.75, 1.0, 0.8, 0.5)))
+			_place(pot, to_world.call(Vector2(-(hw - 1.2), front)), rot, 0.9)
+		"frostheim_smie":
+			var hearth := NP.create_brazier()
+			hearth.add_child(Kit.sparks(Vector3(0, 1.3, 0)))
+			var hp: Vector2 = to_world.call(Vector2(-(hw - 1.1), front))
+			_place(hearth, hp, rot, 0.8)
+			_flicker(_light(Vector3(hp.x, 1.6, hp.y), Color(1.0, 0.55, 0.25), 1.4, 6.0), 1.4)
+			_place(NP.create_anvil(), to_world.call(Vector2(-(hw - 2.5), front + 0.2)), rot + 20.0, 0.7)
+		"frostheim_vertshus":
+			for sx: float in [-1.0, 1.0]:
+				_place(Kit.inn_table(_rng), to_world.call(Vector2(sx * (hw - 1.6), front + 0.3)), rot, 1.1)
+		"frostheim_hall":
+			for sx2: float in [-1.0, 1.0]:
+				_place(NP.create_brazier(), to_world.call(Vector2(sx2 * 2.3, front + 0.2)), 0.0, 0.7)
 
 
 # -----------------------------------------------------------------------------
@@ -168,8 +220,10 @@ func _house_from(data: Dictionary) -> void:
 # -----------------------------------------------------------------------------
 
 func _build_frostheim() -> void:
-	_environment(Color("9fb4cc"), Color("8fa6c8"), 0.6, Color("c9d8ea"), 0.004, Color("e4ecff"), 0.78)
-	_ground([Color("aab7c9"), Color("c3cedd"), Color("dde5f0"), Color("8d99a8")], 0.3, 0.8)
+	# Phase 9: cold, clear winter light. A low warm-white sun, blue sky
+	# light in the shadows; the warm windows and fires stand out against it.
+	_environment(Color("a6c0dc"), Color("7f9cd0"), 0.62, Color("cfdcec"), 0.0032, Color("fff0dc"), 0.98)
+	_ground([Color("b9c7da"), Color("d0dbe8"), Color("e8eef6"), Color("9fb0c6")], 0.3, 0.8)
 	var h := _half
 	var layout: Dictionary = area.layout
 	var plaza: Vector2 = layout.get("plaza", Vector2(0, -4))
@@ -253,6 +307,29 @@ func _build_frostheim() -> void:
 		if props % 6 == 4:
 			PropFactory.add_cylinder_collider(node, 0.4, 1.0, Vector3(0, 0.5, 0))
 		props += 1
+	# Phase 9: winter life: sleds and snowmen, dry grass, twigs and stones
+	# poking out of the snow along the walls and streets.
+	var extras := 0
+	tries = 0
+	while extras < 7 and tries < 300:
+		tries += 1
+		var spot3: Variant = _clear_spot(2.5, 1.4, 1)
+		if spot3 == null:
+			continue
+		var p3: Vector2 = spot3
+		var thing: Node3D = NP.create_snowman(_rng) if extras % 3 == 0 else NP.create_sled(_rng)
+		_place(thing, p3, _rng.randf_range(-40.0, 40.0) if extras % 3 == 0 else _rng.randf() * 360.0, 1.2)
+		extras += 1
+	var Foliage := preload("res://scripts/world/foliage.gd")
+	var keep := func(q: Vector2) -> bool:
+		return absf(q.x) < h.x - 1.0 and absf(q.y) < h.y - 1.0 and _clear(q, 0.3)
+	var pick := func() -> Variant:
+		return Vector2(_rng.randf_range(-h.x + 2, h.x - 2), _rng.randf_range(-h.y + 2, h.y - 2))
+	var dry := Foliage.clumps(pick, 70, Vector2i(3, 7), 0.9, _rng, keep)
+	Foliage.scatter(self, "snow_grass", dry, _rng, [Color("b8a878"), Color("a6996a"), Color("c9bb8a"), Color("8f9a6a")], Vector2(0.8, 1.3))
+	var bits := Foliage.clumps(pick, 50, Vector2i(1, 3), 1.2, _rng, keep)
+	Foliage.scatter(self, "twig", bits.slice(0, bits.size() / 2), _rng, [Color.WHITE], Vector2(0.7, 1.1), 0.0)
+	Foliage.scatter(self, "pebble", bits.slice(bits.size() / 2), _rng, [Color("8d939c"), Color("6f7782"), Color("a2a8b1")], Vector2(0.8, 1.6), 0.0)
 	# Snowy pines in the gaps between houses.
 	var pines := 0
 	tries = 0

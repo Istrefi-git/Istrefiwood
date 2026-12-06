@@ -77,6 +77,15 @@ func _apply_transform() -> void:
 	offset = offset.rotated(Vector3.UP, deg_to_rad(yaw_degrees))
 	global_position = _focus + offset
 	look_at(_focus, Vector3.UP)
+	# Phase 9: tell the world shader where the camera and the player are, so
+	# roofs, walls and tree tops between them are cut away (see-through).
+	if target:
+		RenderingServer.global_shader_parameter_set("see_cam", global_position)
+		RenderingServer.global_shader_parameter_set("see_target", target.global_position)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("see_target", Vector3(0, -1000, 0))
 
 
 func zoom_by(amount: float) -> void:

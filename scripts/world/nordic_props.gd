@@ -6,6 +6,7 @@ extends RefCounted
 ## the ground, colliders on the world layer, plain parts merged later.
 
 const PF := preload("res://scripts/world/prop_factory.gd")
+const HB := preload("res://scripts/world/house_builder.gd")
 
 const SNOW := Color("eef3fa")
 const SNOW_SHADE := Color("cfdbea")
@@ -24,129 +25,305 @@ const GOLD := Color("d9a943")
 # Buildings
 # -----------------------------------------------------------------------------
 
-## Nordic stone longhouse with a steep, snow-covered roof, carved gable
-## heads and a heavy timber door. The door faces local +Z.
-## `options`: wall (Color), roof (Color), trim (Color), sign_text (String),
-## banner (Color), chimney (bool), lit (bool: glowing windows).
+## Phase 9: Nordic longhouse. Log walls with crossed corner ends (or a stone
+## ground floor for `style` "stone"), a steep shingle roof under a thick
+## snow blanket with a soft rounded rim and icicles, carved crossed gable
+## heads, a board-clad gable with a small lit window, deep-set windows with
+## painted shutters and snowy sills, a porch over the door, snow drifts round
+## the base, a woodpile and chimney smoke. The door faces local +Z.
+## `options`: wall (Color: stone tone), roof (Color), trim (Color),
+## sign_text (String), sign_icon (String, see house_builder icons),
+## banner (Color), chimney (bool), lit (bool), style ("log" / "stone"),
+## seed (int: per-house variation).
 static func create_longhouse(width: float, depth: float, wall_height: float, options: Dictionary = {}) -> Node3D:
 	var house := Node3D.new()
 	house.name = "Longhouse"
-	var wall: Color = options.get("wall", STONE_COLD)
-	var roof: Color = options.get("roof", Color("5a3e2c"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(options.get("seed", int(width * 131.0 + depth * 17.0 + wall_height * 7.0)))
+	var stone: Color = options.get("wall", STONE_COLD)
+	var roof: Color = options.get("roof", [Color("4a3428"), Color("3e3230"), Color("54392a")][rng.randi() % 3])
 	var trim: Color = options.get("trim", TIMBER)
+	var style: String = options.get("style", "stone" if options.has("wall") else "log")
+	var paint: Color = [Color("9a3a30"), Color("33608f"), Color("3f6e4c"), Color("b8913f")][rng.randi() % 4]
+	var wood: Color = [Color("7a5638"), Color("6c4a30"), Color("86603e")][rng.randi() % 3]
+	var lit: bool = options.get("lit", true)
+	var glow := 1.4 if lit else 0.0
+	var glass := Color("ffc86e") if lit else Color("34404c")
 	var half_w := width * 0.5
 	var half_d := depth * 0.5
-	var base_h := 0.5
+	var base_h := 0.45
 	var top := base_h + wall_height
 
-	# Rough stone base and walls with darker block courses.
-	PF.add_box(house, Vector3(width + 0.4, base_h, depth + 0.4), STONE_COLD_DARK, Vector3(0, base_h * 0.5, 0))
-	PF.add_box(house, Vector3(width, wall_height, depth), wall, Vector3(0, base_h + wall_height * 0.5, 0))
-	var courses := int(wall_height / 0.55)
-	for c in courses:
-		var y := base_h + 0.3 + c * 0.55
-		var shade := wall.darkened(0.08 + 0.04 * (c % 2))
-		PF.add_box(house, Vector3(width + 0.03, 0.05, depth + 0.03), shade, Vector3(0, y, 0))
-	# Timber corner posts.
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			PF.add_box(house, Vector3(0.24, wall_height + 0.2, 0.24), trim, Vector3(sx * half_w, base_h + wall_height * 0.5, sz * half_d))
-	PF.add_box(house, Vector3(width + 0.3, 0.22, 0.22), trim, Vector3(0, top, half_d))
-	PF.add_box(house, Vector3(width + 0.3, 0.22, 0.22), trim, Vector3(0, top, -half_d))
+	# Plinth of big rounded field stones.
+	PF.add_box(house, Vector3(width + 0.3, base_h, depth + 0.3), STONE_COLD_DARK, Vector3(0, base_h * 0.5, 0))
+	for side in 4:
+		var length := width + 0.3 if side < 2 else depth + 0.3
+		var x := -length * 0.5 + 0.25
+		while x < length * 0.5 - 0.2:
+			var r := rng.randf_range(0.2, 0.3)
+			var c := STONE_COLD.darkened(rng.randf_range(0.05, 0.3))
+			var p := Vector3(x, base_h * 0.45, 0)
+			match side:
+				0: p = Vector3(x, p.y, half_d + 0.12)
+				1: p = Vector3(x, p.y, -half_d - 0.12)
+				2: p = Vector3(half_w + 0.12, p.y, x)
+				3: p = Vector3(-half_w - 0.12, p.y, x)
+			var bs := Vector3(r * 2.4, r * 1.3, r * 1.1) if side < 2 else Vector3(r * 1.1, r * 1.3, r * 2.4)
+			PF.add_box(house, bs, c, p, Vector3(rng.randf_range(-8, 8), rng.randf_range(-12, 12), rng.randf_range(-8, 8)))
+			x += r * 2.2
 
-	# Steep roof: ridge along Z, slabs with a thick snow layer on top.
-	var roof_h := width * 0.62
-	PF.add_prism(house, Vector3(width, roof_h, depth), trim.darkened(0.1), Vector3(0, top + roof_h * 0.5, 0))
+	# Walls: a core block, then logs (or a stone ground floor with logs above).
+	PF.add_box(house, Vector3(width - 0.2, wall_height, depth - 0.2), wood.darkened(0.25), Vector3(0, base_h + wall_height * 0.5, 0))
+	var log_from := base_h
+	if style == "stone":
+		var stone_h := minf(wall_height * 0.55, 1.9)
+		PF.add_box(house, Vector3(width + 0.1, stone_h, depth + 0.1), stone, Vector3(0, base_h + stone_h * 0.5, 0))
+		var rows := int(stone_h / 0.32)
+		for row in rows:
+			var y := base_h + 0.18 + row * 0.32
+			for side in 2:
+				var x2 := -half_w + rng.randf_range(0.0, 0.4)
+				while x2 < half_w - 0.3:
+					var bl := rng.randf_range(0.45, 0.85)
+					var sz := (half_d + 0.07) * (1.0 if side == 0 else -1.0)
+					PF.add_box(house, Vector3(bl - 0.05, 0.27, 0.1), stone.darkened(rng.randf_range(-0.08, 0.16)), Vector3(x2 + bl * 0.5, y, sz))
+					x2 += bl
+		# Quoins.
+		for sx: float in [-1.0, 1.0]:
+			for sz2: float in [-1.0, 1.0]:
+				for row2 in rows:
+					var big := row2 % 2 == 0
+					PF.add_box(house, Vector3(0.5 if big else 0.3, 0.28, 0.3 if big else 0.5), stone.lightened(0.08),
+						Vector3(sx * (half_w + 0.02), base_h + 0.18 + row2 * 0.32, sz2 * (half_d + 0.02)))
+		log_from = base_h + stone_h
+	var log_r := 0.17
+	var step := log_r * 2.0
+	var count := int((top - log_from) / step)
+	for i in count:
+		var y := log_from + log_r + i * step
+		var c1 := wood.darkened(0.06 * float(i % 3)) if i % 2 == 0 else wood.lightened(0.04)
+		for sz: float in [-1.0, 1.0]:
+			PF.add_cylinder(house, log_r, log_r, width + 0.55, c1, Vector3(0, y, sz * half_d), 6, Vector3(0, 0, 90))
+		var c2 := wood.darkened(0.04 + 0.05 * float((i + 1) % 3))
+		for sx: float in [-1.0, 1.0]:
+			PF.add_cylinder(house, log_r, log_r, depth + 0.55, c2, Vector3(sx * half_w, y + log_r * 0.5, 0), 6, Vector3(90, 0, 0))
+	# Top plates and the cut log ends at the corners (lighter end grain).
+	for sz3: float in [-1.0, 1.0]:
+		PF.add_box(house, Vector3(width + 0.4, 0.2, 0.36), trim, Vector3(0, top + 0.05, sz3 * half_d))
+	for sx3: float in [-1.0, 1.0]:
+		for sz4: float in [-1.0, 1.0]:
+			PF.add_box(house, Vector3(0.05, top - log_from, 0.05), Color("c9a77a"), Vector3(sx3 * (half_w + 0.28), (top + log_from) * 0.5, sz4 * (half_d + 0.02)))
+
+	# Roof: ridge along Z. Dark shingle slabs, shingle rows at the eaves, a
+	# thick snow blanket with a round rim, lumps of snow and icicles.
+	var pitch := rng.randf_range(0.58, 0.7)
+	var roof_h := width * pitch
 	var angle := atan2(roof_h, half_w)
-	var slope_len := sqrt(half_w * half_w + roof_h * roof_h) + 0.7
-	var ridge := Vector3(0, top + roof_h, 0)
-	var roof_depth := depth + 1.0
+	var slope_len := sqrt(half_w * half_w + roof_h * roof_h) + 0.75
+	var ridge := Vector3(0, top + roof_h + 0.1, 0)
+	var roof_depth := depth + 1.1
+	# Gables: vertical board cladding with a small lit window.
+	PF.add_prism(house, Vector3(width - 0.1, roof_h, depth - 0.1), wood.darkened(0.3), Vector3(0, top + 0.1 + roof_h * 0.5, 0))
+	for sz5: float in [-1.0, 1.0]:
+		var gz := sz5 * (half_d - 0.02)
+		var boards := int(width / 0.42)
+		for b in boards:
+			var bx := -half_w + 0.21 + b * 0.42
+			var bh := roof_h * (1.0 - absf(bx) / half_w) - 0.1
+			if bh > 0.15:
+				PF.add_box(house, Vector3(0.36, bh, 0.06), wood.darkened(0.12 + 0.06 * float(b % 2)), Vector3(bx, top + 0.15 + bh * 0.5, gz + sz5 * 0.03))
+		var gw := Vector3(0, top + 0.2 + roof_h * 0.36, gz + sz5 * 0.08)
+		PF.add_box(house, Vector3(0.62, 0.62, 0.08), trim, gw)
+		PF.add_box(house, Vector3(0.46, 0.46, 0.1), glass, gw, Vector3.ZERO, glow)
+		PF.add_box(house, Vector3(0.06, 0.48, 0.12), trim, gw)
+		PF.add_box(house, Vector3(0.48, 0.06, 0.12), trim, gw)
 	for side: float in [-1.0, 1.0]:
 		var dir := Vector3(side * cos(angle), -sin(angle), 0.0)
 		var normal := Vector3(side * sin(angle), cos(angle), 0.0)
 		var rot := Vector3(0, 0, rad_to_deg(-side * angle))
-		PF.add_box(house, Vector3(slope_len, 0.22, roof_depth), roof, ridge + dir * (slope_len * 0.5) + normal * 0.11, rot)
-		# Snow: a thick white layer, shorter than the slab so the eaves show.
-		PF.add_box(house, Vector3(slope_len * 0.88, 0.2, roof_depth + 0.08), SNOW,
-			ridge + dir * (slope_len * 0.44) + normal * 0.31, rot)
-		# Icicles along the eave.
-		var eave := ridge + dir * slope_len + normal * 0.05
-		for k in int(roof_depth / 0.7):
-			var z := -roof_depth * 0.5 + 0.35 + k * 0.7
-			PF.add_cylinder(house, 0.05, 0.0, 0.3 + (k % 3) * 0.12, ICE, Vector3(eave.x, eave.y - 0.2, z), 4)
-	PF.add_box(house, Vector3(0.5, 0.3, roof_depth + 0.12), SNOW, ridge + Vector3(0, 0.32, 0))
-	# Carved crossed gable heads (front and back).
-	for sz: float in [-1.0, 1.0]:
-		var gz := sz * (roof_depth * 0.5 + 0.02)
-		for sx: float in [-1.0, 1.0]:
-			PF.add_box(house, Vector3(0.16, 1.1, 0.16), trim, ridge + Vector3(sx * 0.3, 0.35, gz), Vector3(0, 0, -sx * 35.0))
-			PF.add_sphere(house, 0.13, trim.lightened(0.1), ridge + Vector3(sx * 0.62, 0.78, gz), Vector3(1.4, 0.8, 0.8), 6)
-		PF.add_box(house, Vector3(0.14, roof_h * 0.7, 0.1), trim, Vector3(0, top + roof_h * 0.36, sz * (half_d + 0.03)))
+		PF.add_box(house, Vector3(slope_len, 0.2, roof_depth), roof, ridge + dir * (slope_len * 0.5) + normal * 0.1, rot)
+		# Shingle rows near the eave (the snow covers the rest).
+		for row3 in 3:
+			var along := slope_len - 0.2 - row3 * 0.32
+			PF.add_box(house, Vector3(0.36, 0.08, roof_depth + 0.02), roof.lightened(0.05 * float(row3 % 2)).darkened(0.05),
+				ridge + dir * along + normal * (0.23 + row3 * 0.02), rot)
+		# Snow blanket and its rounded rim.
+		var snow_len := slope_len * rng.randf_range(0.7, 0.8)
+		PF.add_box(house, Vector3(snow_len, 0.26, roof_depth + 0.1), SNOW, ridge + dir * (snow_len * 0.5) + normal * 0.32, rot)
+		var rim := ridge + dir * snow_len + normal * 0.3
+		PF.add_cylinder(house, 0.2, 0.2, roof_depth + 0.1, SNOW_SHADE.lightened(0.3), rim, 8, Vector3(90, 0, 0))
+		for k2 in int(roof_depth / 1.6):
+			var lz := -roof_depth * 0.5 + 0.8 + k2 * 1.6 + rng.randf_range(-0.3, 0.3)
+			var lump := ridge + dir * (snow_len * rng.randf_range(0.3, 0.8)) + normal * 0.45
+			PF.add_sphere(house, rng.randf_range(0.3, 0.5), SNOW, Vector3(lump.x, lump.y, lz), Vector3(1.6, 0.35, 1.4), 7)
+		# Icicles hanging from the eave, varied lengths.
+		var eave := ridge + dir * slope_len + normal * 0.02
+		var n_ice := int(roof_depth / 0.55)
+		for k in n_ice:
+			if rng.randf() < 0.25:
+				continue
+			var z := -roof_depth * 0.5 + 0.3 + k * 0.55 + rng.randf_range(-0.12, 0.12)
+			var il := rng.randf_range(0.2, 0.65)
+			PF.add_cylinder(house, 0.055, 0.0, il, ICE, Vector3(eave.x, eave.y - il * 0.5, z), 4)
+	PF.add_cylinder(house, 0.3, 0.3, roof_depth + 0.14, SNOW, ridge + Vector3(0, 0.32, 0), 8, Vector3(90, 0, 0))
+	# Carved crossed gable heads, curling at the top.
+	for sz6: float in [-1.0, 1.0]:
+		var gz2 := sz6 * (roof_depth * 0.5 + 0.03)
+		for sx4: float in [-1.0, 1.0]:
+			PF.add_box(house, Vector3(0.18, 1.25, 0.14), trim, ridge + Vector3(sx4 * 0.32, 0.38, gz2), Vector3(0, 0, -sx4 * 34.0))
+			PF.add_box(house, Vector3(0.42, 0.16, 0.14), trim, ridge + Vector3(sx4 * 0.78, 0.95, gz2), Vector3(0, 0, sx4 * 25.0))
+			PF.add_sphere(house, 0.11, paint, ridge + Vector3(sx4 * 0.98, 0.98, gz2 + sz6 * 0.04), Vector3(1, 1, 0.8), 6)
+		# Bargeboards along the gable edges.
+		for sx5: float in [-1.0, 1.0]:
+			var mid := ridge + Vector3(sx5 * cos(angle), -sin(angle), 0) * (slope_len * 0.5)
+			PF.add_box(house, Vector3(slope_len, 0.24, 0.1), trim, Vector3(mid.x, mid.y + 0.12, gz2), Vector3(0, 0, rad_to_deg(-sx5 * angle)))
 
 	if options.get("chimney", true):
-		var chim_h := roof_h * 0.8
-		var chim := Vector3(-half_w * 0.4, top + chim_h * 0.5 + 0.2, -half_d * 0.3)
-		PF.add_box(house, Vector3(0.7, chim_h, 0.7), STONE_COLD_DARK, chim)
-		PF.add_box(house, Vector3(0.82, 0.18, 0.82), SNOW, chim + Vector3(0, chim_h * 0.5 + 0.06, 0))
-		house.add_child(PF.create_chimney_smoke(chim + Vector3(0, chim_h * 0.5 + 0.25, 0)))
+		var chim_h := roof_h * 0.85
+		var cx := half_w * rng.randf_range(-0.45, 0.45)
+		var cz := half_d * (0.3 if rng.randf() < 0.5 else -0.3)
+		var chim := Vector3(cx, top + chim_h * 0.5 + 0.35, cz)
+		PF.add_box(house, Vector3(0.75, chim_h, 0.75), STONE_COLD_DARK, chim)
+		for k3 in 3:
+			PF.add_box(house, Vector3(0.79, 0.06, 0.79), STONE_COLD.darkened(0.1), chim + Vector3(0, -chim_h * 0.5 + 0.4 + k3 * 0.45, 0))
+		PF.add_box(house, Vector3(0.92, 0.14, 0.92), STONE_COLD_DARK.darkened(0.1), chim + Vector3(0, chim_h * 0.5, 0))
+		PF.add_sphere(house, 0.45, SNOW, chim + Vector3(0, chim_h * 0.5 + 0.1, 0), Vector3(1.05, 0.3, 1.05), 7)
+		house.add_child(PF.create_chimney_smoke(chim + Vector3(0, chim_h * 0.5 + 0.3, 0)))
 
-	# Door: heavy planks, iron bands, stone step and two flanking torches.
-	var front := half_d + 0.06
-	PF.add_box(house, Vector3(1.5, 2.3, 0.14), trim, Vector3(0, base_h + 1.1, front))
-	PF.add_box(house, Vector3(1.2, 2.05, 0.16), Color("6b4a30"), Vector3(0, base_h + 1.0, front + 0.02))
-	for y: float in [0.5, 1.5]:
-		PF.add_box(house, Vector3(1.22, 0.08, 0.18), IRON, Vector3(0, base_h + y, front + 0.03))
-	PF.add_sphere(house, 0.07, GOLD, Vector3(0.38, base_h + 1.0, front + 0.14), Vector3.ONE, 6)
-	PF.add_box(house, Vector3(2.0, 0.24, 0.9), STONE_COLD_DARK, Vector3(0, 0.12, half_d + 0.6))
-	for sx: float in [-1.0, 1.0]:
-		PF.add_box(house, Vector3(0.08, 0.5, 0.08), IRON, Vector3(sx * 1.05, base_h + 1.9, front + 0.14))
-		var flame := PF.add_sphere(house, 0.12, FLAME, Vector3(sx * 1.05, base_h + 2.25, front + 0.16), Vector3(1, 1.6, 1), 6, 2.4)
-		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Door: carved frame, plank door with iron bands, stone steps and a porch.
+	var front := half_d + log_r + 0.02
+	PF.add_box(house, Vector3(1.6, 2.4, 0.16), trim, Vector3(0, base_h + 1.15, front))
+	PF.add_box(house, Vector3(1.2, 2.08, 0.12), Color("5e4029"), Vector3(0, base_h + 1.04, front + 0.06))
+	for px: float in [-0.3, 0.0, 0.3]:
+		PF.add_box(house, Vector3(0.02, 2.0, 0.13), Color("3e2a1b"), Vector3(px + 0.15, base_h + 1.04, front + 0.07))
+	for y2: float in [0.45, 1.6]:
+		PF.add_box(house, Vector3(1.22, 0.08, 0.14), IRON, Vector3(0, base_h + y2, front + 0.08))
+	PF.add_cylinder(house, 0.09, 0.09, 0.03, GOLD, Vector3(0.38, base_h + 1.0, front + 0.15), 8, Vector3(90, 0, 0))
+	PF.add_box(house, Vector3(0.38, 0.16, 0.12), paint, Vector3(0, base_h + 2.25, front + 0.1))
+	PF.add_box(house, Vector3(2.0, 0.22, 0.8), STONE_COLD_DARK, Vector3(0, 0.11, front + 0.45))
+	PF.add_box(house, Vector3(1.6, 0.18, 0.4), STONE_COLD, Vector3(0, base_h - 0.05, front + 0.2))
+	# Porch: two carved posts and a small snowy roof over the door.
+	var porch_z := front + 0.95
+	var porch_y := base_h + 2.55
+	for sx6: float in [-1.0, 1.0]:
+		PF.add_box(house, Vector3(0.16, porch_y, 0.16), trim, Vector3(sx6 * 1.05, porch_y * 0.5, porch_z))
+		PF.add_box(house, Vector3(0.1, 0.6, 0.1), trim, Vector3(sx6 * 1.05, porch_y - 0.3, porch_z - 0.45), Vector3(-45, 0, 0))
+		PF.add_box(house, Vector3(0.2, 0.06, 0.2), paint, Vector3(sx6 * 1.05, 1.0, porch_z))
+	for sx7: float in [-1.0, 1.0]:
+		var rot2 := Vector3(0, 0, -sx7 * 30.0)
+		var pc := Vector3(sx7 * 0.62, porch_y + 0.32, front + 0.45)
+		PF.add_box(house, Vector3(1.45, 0.1, 1.25), roof, pc, rot2)
+		PF.add_box(house, Vector3(1.3, 0.14, 1.32), SNOW, pc + Vector3(sx7 * 0.06, 0.11, 0), rot2)
+	for k4 in 4:
+		PF.add_cylinder(house, 0.04, 0.0, 0.25 + 0.1 * float(k4 % 2), ICE, Vector3(-1.2 + k4 * 0.8, porch_y - 0.05, porch_z + 0.25), 4)
+	# A lantern hanging under the porch.
+	PF.add_box(house, Vector3(0.03, 0.3, 0.03), IRON, Vector3(0.7, porch_y - 0.15, porch_z - 0.1))
+	PF.add_box(house, Vector3(0.2, 0.26, 0.2), IRON, Vector3(0.7, porch_y - 0.42, porch_z - 0.1))
+	PF.add_box(house, Vector3(0.14, 0.18, 0.22), FLAME, Vector3(0.7, porch_y - 0.42, porch_z - 0.1), Vector3.ZERO, 2.2)
 
-	# Small warm windows with shutters.
-	var lit: bool = options.get("lit", true)
-	var win_color := Color("ffcf7a") if lit else Color("3b4a5a")
-	for wx: float in [-1.0, 1.0]:
-		if half_w < 2.6:
-			break
-		var p := Vector3(wx * (half_w - 1.2), base_h + 1.5, front)
-		PF.add_box(house, Vector3(0.8, 0.7, 0.06), win_color, p, Vector3.ZERO, 1.2 if lit else 0.0)
-		PF.add_box(house, Vector3(0.95, 0.1, 0.16), trim, p + Vector3(0, -0.4, 0.04))
-		PF.add_box(house, Vector3(0.95, 0.12, 0.2), SNOW, p + Vector3(0, -0.34, 0.06))
-	for sx: float in [-1.0, 1.0]:
-		var p2 := Vector3(sx * (half_w + 0.05), base_h + 1.5, 0)
-		PF.add_box(house, Vector3(0.06, 0.7, 0.8), win_color, p2, Vector3.ZERO, 1.2 if lit else 0.0)
+	# Windows: deep frames, cross bars, painted shutters and snowy sills.
+	var win_y := base_h + 1.45
+	var spots: Array = []
+	var per_side := int((half_w - 1.2) / 1.6)
+	for k5 in per_side:
+		var wx := 1.6 + k5 * 1.7
+		if wx < half_w - 0.6:
+			spots.append([Vector3(wx, win_y, front - 0.02), 0.0])
+			spots.append([Vector3(-wx, win_y, front - 0.02), 0.0])
+	var back_n := maxi(1, int(width / 3.2))
+	for k6 in back_n:
+		var bx2 := -half_w + width * (float(k6) + 0.5) / float(back_n)
+		spots.append([Vector3(bx2, win_y, -front + 0.02), 180.0])
+	var side_n := maxi(1, int(depth / 3.0))
+	for k7 in side_n:
+		var sz7 := -half_d + depth * (float(k7) + 0.5) / float(side_n)
+		spots.append([Vector3(half_w + log_r, win_y, sz7), 90.0])
+		spots.append([Vector3(-half_w - log_r, win_y, sz7), -90.0])
+	for s: Array in spots:
+		_nordic_window(house, s[0], s[1], trim, paint, glass, glow if rng.randf() < 0.85 else 0.0)
+
+	# Snow drifts against the walls and on the corners of the plinth.
+	for k8 in int((width + depth) * 0.45):
+		var t := rng.randf()
+		var dp := Vector3.ZERO
+		if t < 0.35:
+			dp = Vector3(rng.randf_range(-half_w, half_w), 0, -half_d - 0.35)
+		elif t < 0.65:
+			dp = Vector3((half_w + 0.35) * (1.0 if rng.randf() < 0.5 else -1.0), 0, rng.randf_range(-half_d, half_d))
+		else:
+			var fx := rng.randf_range(1.6, half_w + 0.2) * (1.0 if rng.randf() < 0.5 else -1.0)
+			dp = Vector3(fx, 0, half_d + 0.4)
+		var dr := rng.randf_range(0.4, 0.8)
+		PF.add_sphere(house, dr, SNOW if k8 % 3 else SNOW_SHADE, dp, Vector3(1.4, 0.45, 1.0), 6)
+
+	# A woodpile against one side wall.
+	var wp_side := 1.0 if rng.randf() < 0.5 else -1.0
+	var wp_x := wp_side * (half_w + 0.55)
+	for row4 in 3:
+		for k9 in 5 - row4:
+			var lz2 := -0.9 + k9 * 0.36 + row4 * 0.18
+			PF.add_cylinder(house, 0.16, 0.16, 0.7, wood.lightened(0.1).darkened(0.08 * float((k9 + row4) % 3)),
+				Vector3(wp_x, 0.17 + row4 * 0.3, lz2), 6, Vector3(0, 0, 90))
+	PF.add_box(house, Vector3(0.9, 0.12, 1.9), SNOW, Vector3(wp_x, 1.0, -0.2))
 
 	# Shield and banner decorations.
 	var banner: Color = options.get("banner", Color(0, 0, 0, 0))
 	if banner.a > 0.0:
-		for sx: float in [-1.0, 1.0]:
-			PF.add_box(house, Vector3(0.6, 1.4, 0.05), banner, Vector3(sx * (half_w - 0.55), base_h + 1.6, front + 0.04))
-			PF.add_prism(house, Vector3(0.6, 0.3, 0.05), banner, Vector3(sx * (half_w - 0.55), base_h + 0.75, front + 0.04), Vector3(0, 0, 180))
-			PF.add_box(house, Vector3(0.22, 0.22, 0.06), GOLD, Vector3(sx * (half_w - 0.55), base_h + 1.8, front + 0.07), Vector3(0, 0, 45))
+		for sx8: float in [-1.0, 1.0]:
+			var bxp := sx8 * (half_w - 0.55)
+			PF.add_box(house, Vector3(0.75, 0.08, 0.08), trim, Vector3(bxp, base_h + 2.45, front + 0.08))
+			PF.add_box(house, Vector3(0.6, 1.5, 0.05), banner, Vector3(bxp, base_h + 1.65, front + 0.08))
+			PF.add_prism(house, Vector3(0.6, 0.3, 0.05), banner, Vector3(bxp, base_h + 0.75, front + 0.08), Vector3(0, 0, 180))
+			PF.add_box(house, Vector3(0.24, 0.24, 0.06), GOLD, Vector3(bxp, base_h + 1.85, front + 0.12), Vector3(0, 0, 45))
 
 	var sign_text: String = options.get("sign_text", "")
+	var sign_icon: String = options.get("sign_icon", "")
 	if sign_text != "":
-		var arm_y := base_h + 2.7
-		PF.add_box(house, Vector3(0.1, 0.1, 1.2), IRON, Vector3(half_w - 0.7, arm_y, front + 0.55))
-		var board := Vector3(half_w - 0.7, arm_y - 0.48, front + 0.95)
-		PF.add_box(house, Vector3(1.9, 0.62, 0.1), Color("8a6440"), board)
-		PF.add_box(house, Vector3(1.95, 0.1, 0.14), SNOW, board + Vector3(0, 0.34, 0))
+		var arm_y := base_h + 2.75
+		var sx9 := half_w - 0.8
+		PF.add_box(house, Vector3(0.1, 0.1, 1.3), IRON, Vector3(sx9, arm_y, front + 0.6))
+		PF.add_box(house, Vector3(0.06, 0.55, 0.06), IRON, Vector3(sx9, arm_y - 0.22, front + 0.2), Vector3(-45, 0, 0))
+		var board := Vector3(sx9, arm_y - 0.55, front + 1.05)
+		PF.add_box(house, Vector3(2.0, 0.8, 0.1), trim, board)
+		PF.add_box(house, Vector3(1.86, 0.66, 0.12), Color("9a7448"), board)
+		PF.add_box(house, Vector3(2.05, 0.12, 0.16), SNOW, board + Vector3(0, 0.44, 0))
+		if sign_icon != "":
+			HB.create_icon(house, sign_icon, board + Vector3(-0.68, 0.0, 0.08), 0.9)
 		var label := Label3D.new()
 		label.text = sign_text
 		label.font_size = 40
-		label.pixel_size = 0.006
+		label.pixel_size = 0.0055
 		label.outline_size = 8
 		label.modulate = Color("2a1a0e")
 		label.outline_modulate = Color("f0dcb0")
-		label.position = board + Vector3(0, 0, 0.06)
-		label.width = 300
+		label.position = board + Vector3(0.18 if sign_icon != "" else 0.0, 0, 0.08)
+		label.width = 250 if sign_icon != "" else 310
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		house.add_child(label)
 
 	var total_h := top + roof_h
 	PF.add_box_collider(house, Vector3(width + 0.6, total_h, depth + 0.6), Vector3(0, total_h * 0.5, 0))
 	return house
+
+
+## Small deep-set window facing local +Z turned by `rot_y`: thick frame,
+## cross bars, painted shutters and a sill with snow on it.
+static func _nordic_window(house: Node3D, at: Vector3, rot_y: float, trim: Color, paint: Color, glass: Color, glow: float) -> void:
+	var w := Node3D.new()
+	w.position = at
+	w.rotation_degrees.y = rot_y
+	house.add_child(w)
+	PF.add_box(w, Vector3(0.95, 0.95, 0.14), trim, Vector3(0, 0, 0.04))
+	PF.add_box(w, Vector3(0.7, 0.72, 0.1), glass if glow > 0.0 else Color("34404c"), Vector3(0, 0, 0.08), Vector3.ZERO, glow)
+	PF.add_box(w, Vector3(0.06, 0.74, 0.14), trim, Vector3(0, 0, 0.1))
+	PF.add_box(w, Vector3(0.72, 0.06, 0.14), trim, Vector3(0, 0.04, 0.1))
+	for sx: float in [-1.0, 1.0]:
+		PF.add_box(w, Vector3(0.36, 0.86, 0.05), paint, Vector3(sx * 0.68, 0, 0.1), Vector3(0, sx * -18.0, 0))
+		PF.add_box(w, Vector3(0.3, 0.05, 0.06), paint.lightened(0.25), Vector3(sx * 0.68, 0.0, 0.13), Vector3(0, sx * -18.0, 0))
+	PF.add_box(w, Vector3(1.1, 0.09, 0.26), trim, Vector3(0, -0.5, 0.12))
+	PF.add_box(w, Vector3(1.0, 0.1, 0.24), SNOW, Vector3(0, -0.42, 0.14))
+	PF.add_box(w, Vector3(1.05, 0.12, 0.2), trim.darkened(0.1), Vector3(0, 0.52, 0.1))
+	PF.add_box(w, Vector3(1.0, 0.08, 0.22), SNOW, Vector3(0, 0.62, 0.11))
 
 
 ## Stone wall segment along local X (centred). Snow on top.
@@ -566,3 +743,43 @@ static func create_bed() -> Node3D:
 	PF.add_box(b, Vector3(1.2, 1.0, 0.12), TIMBER_DARK, Vector3(0, 0.5, -1.05))
 	PF.add_box_collider(b, Vector3(1.3, 0.8, 2.3), Vector3(0, 0.4, 0))
 	return b
+
+
+## Phase 9: a wooden sled with curled runners and a bundle on it.
+static func create_sled(rng: RandomNumberGenerator) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Sled"
+	var wood := Color("7a5236")
+	for sx: float in [-1.0, 1.0]:
+		PF.add_box(n, Vector3(0.06, 0.06, 1.6), IRON, Vector3(sx * 0.32, 0.04, 0))
+		PF.add_box(n, Vector3(0.06, 0.06, 0.35), IRON, Vector3(sx * 0.32, 0.15, 0.9), Vector3(-45, 0, 0))
+		for z: float in [-0.5, 0.0, 0.5]:
+			PF.add_box(n, Vector3(0.05, 0.22, 0.05), wood.darkened(0.2), Vector3(sx * 0.32, 0.16, z))
+	for k in 6:
+		PF.add_box(n, Vector3(0.78, 0.05, 0.22), wood.lightened(0.04 * float(k % 2)), Vector3(0, 0.29, -0.6 + k * 0.24))
+	PF.add_box(n, Vector3(0.6, 0.35, 0.7), [Color("8a6a48"), Color("6e7a5a"), Color("8a4a3a")][rng.randi() % 3], Vector3(0, 0.48, -0.15))
+	PF.add_box(n, Vector3(0.62, 0.08, 0.72), SNOW, Vector3(0, 0.68, -0.15))
+	PF.add_box_collider(n, Vector3(0.9, 0.8, 1.8), Vector3(0, 0.4, 0))
+	return n
+
+
+## Phase 9: a snowman with a carrot nose, coal eyes and a scarf.
+static func create_snowman(rng: RandomNumberGenerator) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Snowman"
+	PF.add_sphere(n, 0.5, SNOW, Vector3(0, 0.42, 0), Vector3(1, 0.9, 1), 10)
+	PF.add_sphere(n, 0.36, SNOW, Vector3(0, 1.05, 0), Vector3.ONE, 10)
+	PF.add_sphere(n, 0.26, SNOW, Vector3(0, 1.55, 0), Vector3.ONE, 10)
+	var scarf: Color = [Color("c0392b"), Color("2f6fb0"), Color("3f8a4c")][rng.randi() % 3]
+	PF.add_cylinder(n, 0.27, 0.3, 0.12, scarf, Vector3(0, 1.32, 0), 10)
+	PF.add_box(n, Vector3(0.12, 0.4, 0.05), scarf, Vector3(0.14, 1.12, 0.28), Vector3(0, 0, 12))
+	PF.add_cylinder(n, 0.0, 0.05, 0.26, Color("f08a24"), Vector3(0, 1.56, 0.36), 6, Vector3(90, 0, 0))
+	for sx: float in [-1.0, 1.0]:
+		PF.add_sphere(n, 0.035, Color("1e1e22"), Vector3(sx * 0.09, 1.64, 0.23), Vector3.ONE, 5)
+		PF.add_box(n, Vector3(0.5, 0.04, 0.04), TIMBER, Vector3(sx * 0.55, 1.15, 0), Vector3(0, 0, sx * 30.0))
+	for k in 3:
+		PF.add_sphere(n, 0.035, Color("1e1e22"), Vector3(0, 0.95 + k * 0.13, 0.34), Vector3.ONE, 5)
+	PF.add_cylinder(n, 0.16, 0.16, 0.22, Color("2a2a30"), Vector3(0, 1.84, 0), 8)
+	PF.add_cylinder(n, 0.24, 0.24, 0.03, Color("2a2a30"), Vector3(0, 1.74, 0), 8)
+	PF.add_cylinder_collider(n, 0.45, 1.8, Vector3(0, 0.9, 0))
+	return n

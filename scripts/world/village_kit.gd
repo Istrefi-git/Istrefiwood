@@ -266,35 +266,7 @@ static func smithy(rng: RandomNumberGenerator) -> Node3D:
 	# Bellows.
 	PF.add_box(n, Vector3(0.5, 0.18, 0.7), LEATHER, f + Vector3(-0.85, 0.7, 0), Vector3(0, 0, 10))
 	PF.add_box(n, Vector3(0.08, 0.08, 0.5), PF.WOOD, f + Vector3(-1.15, 0.8, 0))
-	# Sparks.
-	var sparks := CPUParticles3D.new()
-	sparks.add_to_group(PF.DYNAMIC_GROUP)
-	sparks.position = f + Vector3(0, 1.05, 0)
-	sparks.amount = 10
-	sparks.lifetime = 0.9
-	sparks.explosiveness = 0.2
-	sparks.direction = Vector3(0, 1, 0.3)
-	sparks.spread = 35.0
-	sparks.gravity = Vector3(0, -3.0, 0)
-	sparks.initial_velocity_min = 1.0
-	sparks.initial_velocity_max = 2.2
-	sparks.scale_amount_min = 0.5
-	sparks.scale_amount_max = 1.0
-	var smesh := SphereMesh.new()
-	smesh.radius = 0.025
-	smesh.height = 0.05
-	smesh.radial_segments = 4
-	smesh.rings = 2
-	var smat := StandardMaterial3D.new()
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.albedo_color = Color("ffc35a")
-	smat.emission_enabled = true
-	smat.emission = Color("ff9a2a")
-	smat.emission_energy_multiplier = 3.0
-	smesh.material = smat
-	sparks.mesh = smesh
-	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(sparks)
+	n.add_child(sparks(f + Vector3(0, 1.05, 0)))
 	# Quench trough, coal heap and finished blades.
 	PF.add_box(n, Vector3(0.9, 0.45, 0.45), PF.WOOD_DARK, Vector3(-1.0, 0.23, -0.55))
 	PF.add_box(n, Vector3(0.8, 0.04, 0.36), Color("3c6f8f"), Vector3(-1.0, 0.44, -0.55))
@@ -535,3 +507,35 @@ static func creek(points: Array, width: float, water_material: Material, rng: Ra
 				n.add_child(r)
 		PF.add_box_collider(n, Vector3(length, 1.2, width + 0.4), Vector3(mid.x, 0.6, mid.y), rot)
 	return n
+
+
+## Forge sparks (a few hot specks jumping up and falling).
+static func sparks(at: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.add_to_group(PF.DYNAMIC_GROUP)
+	p.position = at
+	p.amount = 10
+	p.lifetime = 0.9
+	p.explosiveness = 0.2
+	p.direction = Vector3(0, 1, 0.3)
+	p.spread = 35.0
+	p.gravity = Vector3(0, -3.0, 0)
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.2
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.0
+	var smesh := SphereMesh.new()
+	smesh.radius = 0.025
+	smesh.height = 0.05
+	smesh.radial_segments = 4
+	smesh.rings = 2
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = Color("ffc35a")
+	smat.emission_enabled = true
+	smat.emission = Color("ff9a2a")
+	smat.emission_energy_multiplier = 3.0
+	smesh.material = smat
+	p.mesh = smesh
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
