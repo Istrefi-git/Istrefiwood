@@ -25,3 +25,7 @@ signal quest_reward_requested(report: Dictionary)
 ## A shopkeeper was asked to trade: open the shop window
 ## (shop_catalog.gd id, the keeper's name).
 signal shop_requested(shop_id: String, keeper: String)
+
+## The player did something the tutorial waits for (phase 8):
+## "quests", "battle", "inventory", "shop", "craft", "map".
+signal tutorial_event(id: String)

@@ -41,6 +41,9 @@ const PRESETS := {
 		"primary": "6a5a48", "secondary": "3a3028", "accent": "e0b04a", "skin": "d09a74", "hair": "3a2a1a", "aura": "ffd27a"},
 	"ylva": {"armor": 2, "headgear": 2, "weapon": 2, "cape": true, "bulk": 0.96,
 		"primary": "d8dde4", "secondary": "6b5a4a", "accent": "9fb8d0", "cape_color": "e8ecf2", "skin": "f2d0b4", "hair": "f0e8d8", "aura": "c8ecff"},
+	# --- Phase 8: the tutorial guide, an experienced adventurer ---
+	"veileder": {"armor": 2, "headgear": 2, "weapon": 3, "cape": true, "bulk": 1.02,
+		"primary": "6a5440", "secondary": "3a4a5a", "accent": "d9a943", "cape_color": "7a2f2a", "skin": "d8a080", "hair": "8a6a4a", "aura": "ffe0a0"},
 	"bybo": {"armor": 1, "headgear": 2, "weapon": 1, "cape": false, "bulk": 0.94,
 		"primary": "7a4a5a", "secondary": "4a2a38", "accent": "d8c8a0", "skin": "f2c8a8", "hair": "c89848", "aura": "ffd0e0"},
 }

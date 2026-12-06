@@ -11,6 +11,8 @@ const ShopPanel := preload("res://scripts/ui/shop_panel.gd")
 const RewardPanel := preload("res://scripts/ui/reward_panel.gd")
 const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
 const QuestLog := preload("res://scripts/core/quest_log.gd")
+const Tutorial := preload("res://scripts/core/tutorial.gd")
+const TutorialState := preload("res://scripts/core/tutorial_state.gd")
 ## The tracker shows at most this many active quests.
 const TRACKER_MAX := 3
 const MENU_SCENE := "res://scenes/menu/main_menu.tscn"
@@ -36,6 +38,8 @@ var _talk_hint: Label
 var _talk_button: Button
 var _toasts: VBoxContainer
 var _banner: Control
+var _tutorial: Node
+var _tutorial_button: Button
 
 
 func _ready() -> void:
@@ -53,6 +57,11 @@ func _ready() -> void:
 	_build_toasts(root)
 	_build_controls_hint(root)
 	_build_location_banner(root)
+	_tutorial = Node.new()
+	_tutorial.name = "Tutorial"
+	_tutorial.set_script(Tutorial)
+	add_child(_tutorial)
+	_tutorial.call("setup", root)
 
 	GameState.stats_changed.connect(_refresh)
 	GameState.character_changed.connect(_refresh.bind(false))
@@ -300,6 +309,17 @@ func _build_menu_button(root: Control) -> void:
 		_menu.visible = false
 		open_skill_panel(false))
 	box.add_child(skills)
+	# Phase 8: skip the tutorial, or start it again.
+	_tutorial_button = UIStyle.make_button("Opplæring", false, 18, Vector2(280, 48))
+	_tutorial_button.pressed.connect(func() -> void:
+		_menu.visible = false
+		if TutorialState.is_active(GameState.flags):
+			_tutorial.call("skip")
+			show_toast("Opplæringen er hoppet over")
+		else:
+			_tutorial.call("restart")
+			show_toast("Opplæringen starter på nytt"))
+	box.add_child(_tutorial_button)
 	var to_menu := UIStyle.make_button("Lagre og gå til hovedmenyen", false, 18, Vector2(280, 48))
 	to_menu.pressed.connect(func() -> void:
 		GameState.save_game()
@@ -311,6 +331,8 @@ func toggle_menu() -> void:
 	if GameState.in_dialogue and not _menu.visible:
 		return
 	_menu.visible = not _menu.visible
+	if _menu.visible and _tutorial_button != null:
+		_tutorial_button.text = "Hopp over opplæringen" if TutorialState.is_active(GameState.flags) else "Start opplæringen på nytt"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -340,11 +362,13 @@ func _can_open_window() -> bool:
 func open_inventory() -> void:
 	if _can_open_window():
 		_open_window(InventoryPanel)
+		GameState.note_tutorial("inventory")
 
 
 func open_quest_log() -> void:
 	if _can_open_window():
 		_open_window(QuestLogPanel)
+		GameState.note_tutorial("quests")
 
 
 func _open_window(script: GDScript) -> CanvasLayer:

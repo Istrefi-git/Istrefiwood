@@ -6,6 +6,8 @@ extends SceneTree
 
 const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const AreaData := preload("res://scripts/data/area_data.gd")
+const TutorialState := preload("res://scripts/core/tutorial_state.gd")
+const TutorialCatalog := preload("res://scripts/data/tutorial_catalog.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 
 ## Every battle circle that stood in the open before phase 8:
@@ -65,6 +67,7 @@ func _run() -> void:
 	_test_combat_places()
 	_test_bosses()
 	_test_travel()
+	_test_tutorial()
 	print("\nOK: %d checks passed" % _count_ok)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -260,3 +263,100 @@ func _test_travel() -> void:
 	check(gs.current_area == "ulvehulen" and gs.spawn_position is Vector3, "Lagring: stedet og posisjonen i en hule lagres")
 	gs.current_area = ""
 	gs.spawn_position = null
+
+
+# -----------------------------------------------------------------------------
+# Del 2: the tutorial
+# -----------------------------------------------------------------------------
+
+func _test_tutorial() -> void:
+	var c := _new("jeger", 1)
+	var f: Dictionary = gs.flags
+	check(TutorialState.is_active(f) and TutorialState.step(f) == 0 and not TutorialState.is_shown(f),
+		"Opplæring: en ny karakter får opplæringen fra første steg")
+	check(TutorialCatalog.STEPS[0].get("choices", []) == ["Fortsett opplæringen", "Hopp over"],
+		"Opplæring: første steg spør «Fortsett opplæringen» / «Hopp over»")
+	var ids := []
+	for st: Dictionary in TutorialCatalog.STEPS:
+		ids.append(st["id"])
+	check(ids == ["velkommen", "bevegelse", "snakke", "oppdrag", "kamp", "inventar", "butikk", "smie", "kart", "ferdig"],
+		"Opplæring: alle stegene er med, i riktig rekkefølge")
+	var long := []
+	for st: Dictionary in TutorialCatalog.STEPS:
+		for line: String in st["lines"]:
+			if line.length() > 110:
+				long.append(line)
+		if (st["lines"] as Array).size() > 8:
+			long.append(st["id"])
+	check(long.is_empty(), "Opplæring: korte setninger og ingen tekstvegger " + str(long))
+	# Each step waits for its task.
+	TutorialState.mark_shown(f)
+	TutorialState.advance(f)  # welcome -> walking
+	check(TutorialState.step(f) == 1 and not TutorialState.is_shown(f), "Opplæring: etter velkomsten kommer gange")
+	TutorialState.mark_shown(f)
+	TutorialState.advance(f)  # walking (measured in the world) -> talking
+	TutorialState.mark_shown(f)
+	check(not TutorialState.task_done(f, c), "Opplæring: «snakk med Maren» er ikke gjort før du har snakket med henne")
+	gs.set_flag("met_maren")
+	check(TutorialState.task_done(f, c), "Opplæring: å snakke med Maren fullfører steget")
+	TutorialState.advance(f)
+	TutorialState.mark_shown(f)
+	gs.note_tutorial("quests")
+	check(not TutorialState.task_done(f, c), "Opplæring: oppdragssteget krever også et godtatt oppdrag")
+	for qid: String in preload("res://scripts/data/quest_registry.gd").quests_for_npc("maren"):
+		if c.quest_status(qid) == "available":
+			gs.accept_quest(qid)
+			break
+	check(TutorialState.task_done(f, c), "Opplæring: godtatt oppdrag + oppdragslogg fullfører steget")
+	TutorialState.advance(f)
+	TutorialState.mark_shown(f)
+	check(not TutorialState.task_done(f, c), "Opplæring: kampsteget venter på en seier")
+	gs.current_area = "ulvehiet"
+	gs.pending_battle = {"monster_id": "ulv", "level": 3, "spawn_id": "hule_ulv_1"}
+	gs.finish_battle("victory", c.health, c.mana, c.potions, {"xp": 20, "gold": 3, "items": []}, c.mana_potions)
+	gs.current_area = ""
+	check(TutorialState.task_done(f, c), "Opplæring: en vunnet kamp fullfører kampsteget")
+	for ev: String in ["inventory", "shop", "craft", "map"]:
+		TutorialState.advance(f)
+		TutorialState.mark_shown(f)
+		var before := TutorialState.task_done(f, c)
+		gs.note_tutorial(ev)
+		check(not before and TutorialState.task_done(f, c), "Opplæring: steget «%s» fullføres når du prøver det" % ev)
+	TutorialState.advance(f)
+	check(TutorialState.step_data(f)["id"] == "ferdig", "Opplæring: til slutt sier veilederen ha det")
+	TutorialState.advance(f)
+	check(not TutorialState.is_active(f) and gs.get_flag("tutorial_done"), "Opplæring: fullført status settes")
+	gs.save_game()
+	gs.load_saved_game()
+	check(gs.get_flag("tutorial_done") and not TutorialState.is_active(gs.flags), "Opplæring: fullført status lagres")
+	# Skip.
+	_new("kriger", 1)
+	TutorialState.mark_shown(gs.flags)
+	TutorialState.skip(gs.flags)
+	gs.save_game()
+	gs.load_saved_game()
+	check(gs.get_flag("tutorial_skipped") and not TutorialState.is_active(gs.flags), "Opplæring: «Hopp over» lagres, og den kommer ikke igjen")
+	# Progress is saved in the middle.
+	_new("magiker", 1)
+	TutorialState.mark_shown(gs.flags)
+	TutorialState.advance(gs.flags)
+	TutorialState.advance(gs.flags)
+	gs.save_game()
+	gs.load_saved_game()
+	check(TutorialState.is_active(gs.flags) and TutorialState.step(gs.flags) == 2, "Opplæring: fremgangen lagres midt i")
+	# Events are only noted while the tutorial runs.
+	TutorialState.skip(gs.flags)
+	gs.note_tutorial("map")
+	check(not gs.flags.has("tut_ev_map"), "Opplæring: ingenting noteres når opplæringen er av")
+	# Restart from the menu or the guide.
+	TutorialState.begin(gs.flags)
+	check(TutorialState.is_active(gs.flags) and TutorialState.step(gs.flags) == 0 and not gs.flags.has("tutorial_skipped"),
+		"Opplæring: kan startes på nytt")
+	# Characters from before phase 8 are not forced through it.
+	var old := {"met_maren": true, "visited_ravnedalen": true}
+	check(not TutorialState.is_active(old), "Opplæring: gamle karakterer (uten opplæringsflagg) tvinges ikke gjennom den")
+	_new("paladin", 1)
+	gs.flags = {"met_maren": true}
+	gs.save_game()
+	gs.load_saved_game()
+	check(not TutorialState.is_active(gs.flags), "Opplæring: en gammel lagring starter ikke opplæringen etter lasting")

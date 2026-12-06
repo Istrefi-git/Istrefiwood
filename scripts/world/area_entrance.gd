@@ -46,9 +46,11 @@ func _ready() -> void:
 		return
 	var title_y := 1.9 if small else 2.6
 	_make_label(_title().to_upper(), 52 if small else 60, title_y, Color("f6e7c8"))
-	var text := AreaRegistry.level_text(area)
+	# A town names its own range ("levels"); other places show the levels
+	# of the monsters inside them (and in the caves inside them).
+	var text := str(area.layout.get("levels", ""))
 	if text == "":
-		text = str(area.layout.get("levels", ""))
+		text = AreaRegistry.level_text(area)
 	if text != "":
 		_level_label = _make_label(text, 50, title_y - 0.9, Color.WHITE)
 	_lock_label = _make_label("", 40, title_y + 0.85, COLOR_LOCKED)
@@ -67,7 +69,7 @@ func _refresh() -> void:
 		circle.call("set_active", not _locked)
 	if _level_label != null:
 		var levels := AreaRegistry.level_range(area)
-		var top := levels.y if levels.y > 0 else int(area.layout.get("level_max", 0))
+		var top := int(area.layout.get("level_max", levels.y))
 		# Coloured by the toughest monster inside.
 		_level_label.modulate = CombatRules.difficulty_color(top, GameState.character.level) if top > 0 else Color.WHITE
 

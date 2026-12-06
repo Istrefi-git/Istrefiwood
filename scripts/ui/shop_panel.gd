@@ -34,6 +34,7 @@ func setup(shop_id: String, keeper: String) -> void:
 	_shop_id = shop_id
 	_keeper = keeper
 	_build()
+	GameState.note_tutorial("shop")
 
 
 func _character() -> RefCounted:
@@ -110,6 +111,8 @@ func _build() -> void:
 
 func _set_tab(tab: String) -> void:
 	_tab = tab
+	if tab != "kjop" and tab != "selg":
+		GameState.note_tutorial("craft")
 	# Rebuilt so the chosen tab gets the bright button style.
 	_build()
 

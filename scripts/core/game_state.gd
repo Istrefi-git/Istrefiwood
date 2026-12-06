@@ -11,6 +11,7 @@ const AUTOSAVE_INTERVAL := 20.0
 ## Exploration gold: x the gold of one monster of the place's level.
 const EXPLORE_GOLD := 5.0
 const Crafting := preload("res://scripts/core/crafting.gd")
+const TutorialState := preload("res://scripts/core/tutorial_state.gd")
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const WORLD_SCENE := "res://scenes/main.tscn"
 const AREA_SCENE := "res://scenes/area.tscn"
@@ -121,6 +122,8 @@ func start_new_character(character_name: String, class_id: String) -> void:
 	data.setup_new(character_name, cls)
 	character = data
 	flags = {}
+	# Phase 8: a new character gets the tutorial (older saves never do).
+	TutorialState.begin(flags)
 	spawn_position = null
 	current_area = ""
 	in_dialogue = false
@@ -438,6 +441,7 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 			var monster_id := str(pending_battle.get("monster_id", ""))
 			_record_boss(monster_id, str(pending_battle.get("spawn_id", "")))
 			report["recipes"] = c.learn_unlocked_by("boss", monster_id)
+			note_tutorial("battle")
 			report["quests_progressed"] = c.quests.record_kill(monster_id)
 			report["xp"] = int(rewards.get("xp", 0))
 			report["potions_found"] = int(rewards.get("potions", 0))
@@ -641,6 +645,12 @@ func fade_in(duration: float = 0.45) -> void:
 	var tween := layer.create_tween()
 	tween.tween_property(rect, "color:a", 0.0, duration).set_delay(0.05)
 	tween.tween_callback(layer.queue_free)
+
+
+## The player did something the tutorial waits for (tutorial_state.gd EVENTS).
+func note_tutorial(event: String) -> void:
+	TutorialState.record_event(flags, event)
+	Events.tutorial_event.emit(event)
 
 
 func set_flag(flag: String, value: Variant = true) -> void:
