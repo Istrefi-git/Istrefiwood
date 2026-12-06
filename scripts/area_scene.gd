@@ -25,6 +25,11 @@ const BUILDERS := {
 	"gruve": "res://scripts/world/dungeon_builder.gd",
 	"tempel": "res://scripts/world/dungeon_builder.gd",
 	"isgrotte": "res://scripts/world/dungeon_builder.gd",
+	"leir": "res://scripts/world/dungeon_builder.gd",
+	"hule": "res://scripts/world/dungeon_builder.gd",
+	"skyggehule": "res://scripts/world/dungeon_builder.gd",
+	"ruin": "res://scripts/world/dungeon_builder.gd",
+	"rotkammer": "res://scripts/world/dungeon_builder.gd",
 }
 const CHEST_SCRIPT := "res://scripts/world/chest.gd"
 
@@ -107,6 +112,27 @@ func _ready() -> void:
 	if GameState.returning_from_battle:
 		GameState.returning_from_battle = false
 		GameState.fade_in(0.5)
+	_boss_intro(area)
+
+
+## A boss room introduces its boss when the hero walks in while it is there
+## (layout "intro", combat_area_catalog.gd). Shown through the normal
+## dialogue box. Not after a battle (the hero is already inside).
+func _boss_intro(area: Resource) -> void:
+	var intro: Dictionary = area.layout.get("intro", {})
+	if intro.is_empty() or GameState.spawn_position is Vector3:
+		return
+	var monster_id := ""
+	for e: Dictionary in area.encounters:
+		if str(e["id"]) == str(intro.get("encounter", "")):
+			monster_id = str(e["monster"])
+	var monster: Resource = MonsterRegistry.find(monster_id)
+	if monster == null or not GameState.is_spawn_available(str(intro["encounter"]), monster.respawn_seconds):
+		return
+	await get_tree().create_timer(0.8).timeout
+	if not is_inside_tree() or GameState.in_dialogue:
+		return
+	Events.dialogue_requested.emit(str(intro.get("speaker", monster.display_name)), PackedStringArray(intro.get("lines", [])), self)
 
 
 func _put(node: Node3D, p: Vector2, rot_deg: float = 0.0) -> void:

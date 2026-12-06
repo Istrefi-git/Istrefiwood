@@ -466,11 +466,10 @@ func _build_grove() -> void:
 			var node := PropFactory.create_bush(_rng, true) if k % 2 else PropFactory.create_rock(_rng, _rng.randf_range(0.7, 1.1))
 			_place(node, spot, _rng.randf() * 360.0, 1.0)
 
-	# Standing stones around the guardian's circle.
-	for e: Dictionary in area.encounters:
-		if str(e["monster"]) != "skogvokter":
-			continue
-		var c: Vector2 = e["position"]
+	# Standing stones around the way down to the guardian's chamber (since
+	# phase 8 the guardian waits below, in its own room).
+	for child: Resource in preload("res://scripts/data/area_registry.gd").children_of(str(area.id)):
+		var c: Vector2 = child.entrance_position
 		for k in 7:
 			var a := TAU * k / 7.0 + 0.3
 			var sp := c + Vector2(cos(a), sin(a)) * 3.3
@@ -481,6 +480,8 @@ func _build_grove() -> void:
 			PropFactory.add_box(stone, Vector3(0.1, 0.5, 0.02), Color("7dffb0"), Vector3(0, sh * 0.5, 0.21), Vector3.ZERO, 1.4)
 			PropFactory.add_box_collider(stone, Vector3(0.6, 2, 0.5), Vector3(0, 1, 0))
 			_place(stone, sp, rad_to_deg(-a) + 90.0)
+		# A dark hollow between the roots where the stairs go down.
+		PropFactory.add_cylinder(_nav_region, 1.5, 1.7, 0.04, Color("1a140e"), Vector3(c.x, 0.02, c.y), 14)
 		_light(Vector3(c.x, 2.0, c.y), Color(0.5, 1.0, 0.6), 1.6, 8.0)
 
 	# Glowing mushrooms.

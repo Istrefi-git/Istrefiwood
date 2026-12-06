@@ -1,10 +1,12 @@
 extends RefCounted
 ## Central list of every place behind an entrance circle: the houses and
-## dungeons of Greenvale (.tres files) and the northern lands (area_catalog.gd).
+## dungeons of Greenvale (.tres files), the northern lands (area_catalog.gd)
+## and the indoor combat places of phase 8 (combat_area_catalog.gd).
 ## Places form a tree through their `parent` ("" = Greenvale).
 
 const AreaData := preload("res://scripts/data/area_data.gd")
 const AreaCatalog := preload("res://scripts/data/area_catalog.gd")
+const CombatAreaCatalog := preload("res://scripts/data/combat_area_catalog.gd")
 
 const AREA_PATHS := [
 	"res://data/areas/forlatt_hus.tres",
@@ -25,6 +27,8 @@ static func get_all() -> Array[Resource]:
 			out.append(res)
 	for id: String in AreaCatalog.AREAS:
 		out.append(_from_dict(id, AreaCatalog.AREAS[id]))
+	for id: String in CombatAreaCatalog.AREAS:
+		out.append(_from_dict(id, CombatAreaCatalog.AREAS[id]))
 	_link_doors(out)
 	_cache = out
 	return out
@@ -102,15 +106,43 @@ static func home_town(id: String) -> String:
 	return ""
 
 
-## Lowest and highest monster level in a place, as Vector2i(min, max).
-## Places without battle circles give Vector2i(0, 0).
+## Lowest and highest monster level in a place and every place inside it
+## (its caves, camps and boss rooms), as Vector2i(min, max). Since phase 8
+## the monsters of the wilds live behind entrances, so a wild area shows
+## the levels of its combat places. Places without monsters give (0, 0).
 static func level_range(area: Resource) -> Vector2i:
+	var lo := 999
+	var hi := 0
+	var todo: Array[Resource] = [area]
+	var guard := 0
+	while not todo.is_empty() and guard < 200:
+		guard += 1
+		var a: Resource = todo.pop_back()
+		var r := own_level_range(a)
+		if r.y > 0:
+			lo = mini(lo, r.x)
+			hi = maxi(hi, r.y)
+		todo.append_array(children_of(str(a.id)))
+	return Vector2i(lo, hi) if hi > 0 else Vector2i(0, 0)
+
+
+## Lowest and highest level of the battle circles in this place only.
+static func own_level_range(area: Resource) -> Vector2i:
 	var lo := 999
 	var hi := 0
 	for e: Dictionary in area.encounters:
 		lo = mini(lo, int(e["level"]))
 		hi = maxi(hi, int(e["level"]))
 	return Vector2i(lo, hi) if hi > 0 else Vector2i(0, 0)
+
+
+## The place that owns a battle circle ("" if none).
+static func owner_of_spawn(spawn_id: String) -> String:
+	for a in get_all():
+		for e: Dictionary in a.encounters:
+			if str(e["id"]) == spawn_id:
+				return str(a.id)
+	return ""
 
 
 ## Recommended level range text, e.g. "Nivå 20–30" ("" when no monsters).

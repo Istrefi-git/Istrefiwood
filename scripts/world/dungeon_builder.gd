@@ -1,10 +1,19 @@
 extends "res://scripts/world/area_builder.gd"
-## Dungeons (themes "gruve", "tempel", "isgrotte"): rooms and halls cut out
-## of solid rock on a 1 m grid.
+## Dungeons and indoor combat places: rooms and halls cut out of solid rock
+## on a 1 m grid. Themes (each with its own floor, walls, light and props):
+##   gruve      mine: timber frames, rails, ore
+##   tempel     temple: pillars, violet rune lines, braziers
+##   isgrotte   ice cave: ice spires, blue light
+##   leir       goblin camp in a burrow: tents, torches, crates, totems
+##   hule       wolf cave: bones, straw dens, torches
+##   skyggehule the dark cave of Skyggenes skog: violet glow, bones
+##   ruin       ruined halls: broken columns, statues, coffins, green ghost light
+##   rotkammer  a root chamber under the forest: roots, moss, green light
 ##
 ## area.layout:
 ##   rooms:   [{id, c: centre, s: size, kind}]   kind: "storage", "ore",
-##            "camp", "nest", "boss", "hidden", "hall", "shrine" (decoration)
+##            "camp", "nest", "boss", "hidden", "hall", "shrine", "tents",
+##            "den", "crypt", "statues", "roots", "ice" (decoration)
 ##   halls:   [[from, to, width]]                 walkable corridors
 ##   secrets: [{id, at, axis ("x" = hall runs east-west, "z" = north-south),
 ##            w, hidden: [room ids], text}]
@@ -35,9 +44,34 @@ const THEMES := {
 		"light": "b070ff", "glow": "c070ff", "dark": "040306",
 	},
 	"isgrotte": {
-		"env": ["060a12", "9abcdc", 1.0, "1a2838", 0.0, "bfe4ff", 0.55],
-		"floor": ["8aa8c4", "7e9cba", "94b2cc"], "wall": "6a8aa8", "wall_top": "c8e0f2",
+		"env": ["060a12", "7a96b8", 0.85, "1a2838", 0.0, "a8ccef", 0.45],
+		"floor": ["5e7a96", "56718c", "6884a0"], "wall": "3e5a78", "wall_top": "a8c8e0",
 		"light": "9fe0ff", "glow": "9fe0ff", "dark": "04060a",
+	},
+	"leir": {
+		"env": ["0a0705", "b8a890", 1.05, "1c140c", 0.0, "ffe0b8", 0.55],
+		"floor": ["6a5a44", "5f503c", "736248"], "wall": "5a4836", "wall_top": "3a2c20",
+		"light": "ffb060", "glow": "ffb060", "dark": "050302",
+	},
+	"hule": {
+		"env": ["07080a", "8a8c94", 1.0, "1a1c22", 0.0, "c8d4e6", 0.5],
+		"floor": ["5e5248", "554a40", "665a4e"], "wall": "4e443c", "wall_top": "3a322c",
+		"light": "ffb060", "glow": "8fd0ff", "dark": "040304",
+	},
+	"skyggehule": {
+		"env": ["06050a", "9a90c8", 1.25, "141022", 0.0, "d0c0ff", 0.6],
+		"floor": ["5a5468", "524c60", "625c74"], "wall": "4a4260", "wall_top": "2e5040",
+		"light": "b48cff", "glow": "9a7dff", "dark": "030206",
+	},
+	"ruin": {
+		"env": ["080a0a", "9aa8a0", 1.0, "141c1a", 0.0, "d8ffe8", 0.5],
+		"floor": ["7a7668", "6e6a5c", "847f70"], "wall": "8a8474", "wall_top": "5a6a4a",
+		"light": "9fe8c8", "glow": "7affc8", "dark": "040505",
+	},
+	"rotkammer": {
+		"env": ["050a06", "7a9a80", 1.05, "122016", 0.0, "d0ffd8", 0.5],
+		"floor": ["3e4a2e", "36422a", "465434"], "wall": "4a3a28", "wall_top": "3a6b33",
+		"light": "7dffb0", "glow": "9affc0", "dark": "030503",
 	},
 }
 
@@ -187,9 +221,21 @@ func _floor_and_walls() -> void:
 		if _wall_kind(cx2, cz2) != 2:
 			continue
 		var c := _cell_center(cx2, cz2)
-		var rock := PropFactory.create_rock(_rng, _rng.randf_range(0.6, 1.2), false)
-		rock.position = Vector3(c.x, WALL_TALL - 0.4, c.y)
-		_nav_region.add_child(rock)
+		match str(area.theme):
+			"leir":
+				# Sharpened palisade stakes on top of the earth walls.
+				var hgt := _rng.randf_range(0.8, 1.4)
+				PropFactory.add_cylinder(_nav_region, 0.12, 0.15, hgt, Color("6b4a2e"), Vector3(c.x, WALL_TALL + hgt * 0.5, c.y), 6)
+				PropFactory.add_cylinder(_nav_region, 0.0, 0.12, 0.3, Color("5a3d24"), Vector3(c.x, WALL_TALL + hgt + 0.15, c.y), 6)
+			"isgrotte":
+				PropFactory.add_cylinder(_nav_region, 0.0, _rng.randf_range(0.25, 0.45), _rng.randf_range(0.8, 1.6), NP.ICE,
+					Vector3(c.x, WALL_TALL + 0.5, c.y), 5, Vector3.ZERO, 0.3)
+			"rotkammer":
+				PropFactory.add_sphere(_nav_region, _rng.randf_range(0.5, 0.9), Color("3a6b33"), Vector3(c.x, WALL_TALL, c.y), Vector3(1.3, 0.6, 1.2), 8)
+			_:
+				var rock := PropFactory.create_rock(_rng, _rng.randf_range(0.6, 1.2), false)
+				rock.position = Vector3(c.x, WALL_TALL - 0.4, c.y)
+				_nav_region.add_child(rock)
 
 
 ## 0 = floor or deep rock, 1 = low wall (near side), 2 = tall wall.
@@ -217,6 +263,12 @@ func _decorate() -> void:
 			_mine_halls()
 		"tempel":
 			_temple_halls()
+		"leir":
+			_hall_props(func() -> Node3D: return NP.create_torch_post(), 6.0)
+		"ruin":
+			_hall_props(func() -> Node3D: return _broken_column(), 5.0)
+		"rotkammer":
+			_hall_props(func() -> Node3D: return _root_arch(), 4.0)
 
 
 func _room_props(r: Dictionary) -> void:
@@ -271,10 +323,33 @@ func _room_prop(kind: String, i: int) -> Node3D:
 			return _web() if i % 2 == 0 else _bones()
 		"camp":
 			return NP.create_wood_pile(false) if i % 3 == 0 else PropFactory.create_crate(0.7)
-		"boss":
-			return _bones() if theme != "tempel" else _brazier()
 		"shrine":
 			return _brazier() if i % 2 == 0 else NP.create_statue()
+		"tents":
+			return _tent() if i % 3 != 2 else PropFactory.create_storage_pile(_rng)
+		"den":
+			return _straw_den() if i % 2 == 0 else _bones()
+		"crypt":
+			return _coffin() if i % 2 == 0 else _rubble_pile()
+		"statues":
+			return NP.create_statue() if i % 2 == 0 else _broken_column()
+		"roots":
+			return _root_arch() if i % 2 == 0 else _glow_mushrooms()
+		"ice":
+			return _ice_spire() if i % 3 != 2 else _crystals(Color(_theme["glow"]))
+	if kind == "boss":
+		match theme:
+			"leir": return _totem() if i % 3 == 0 else _bones()
+			"ruin", "tempel": return _brazier() if i % 2 == 0 else _broken_column()
+			"rotkammer": return _standing_stone() if i % 2 == 0 else _glow_mushrooms()
+			"isgrotte": return _ice_spire()
+			_: return _bones()
+	match theme:
+		"leir": return PropFactory.create_crate(0.7) if i % 2 == 0 else NP.create_wood_pile(false)
+		"hule", "skyggehule": return PropFactory.create_rock(_rng, _rng.randf_range(0.5, 0.9), true) if i % 2 == 0 else _bones()
+		"ruin": return _broken_column() if i % 2 == 0 else _rubble_pile()
+		"rotkammer": return _root_arch() if i % 2 == 0 else _glow_mushrooms()
+		"isgrotte": return _ice_spire() if i % 2 == 0 else _crystals(Color(_theme["glow"]))
 	if theme == "gruve":
 		return PropFactory.create_rock(_rng, _rng.randf_range(0.4, 0.8), true) if i % 2 == 0 else PropFactory.create_crate(0.6)
 	if theme == "tempel":
@@ -331,6 +406,121 @@ func _rubble_pile() -> Node3D:
 		var s := _rng.randf_range(0.2, 0.45)
 		PropFactory.add_box(n, Vector3(s * 1.4, s, s), Color("6a6284").darkened(_rng.randf_range(0.0, 0.2)),
 			Vector3(_rng.randf_range(-0.5, 0.5), s * 0.5, _rng.randf_range(-0.5, 0.5)), Vector3(0, _rng.randf() * 90.0, 0))
+	return n
+
+
+## A prop every `spacing` metres along both sides of every hall.
+func _hall_props(make: Callable, spacing: float) -> void:
+	for h: Array in area.layout.get("halls", []):
+		var a: Vector2 = h[0]
+		var b: Vector2 = h[1]
+		var w := float(h[2])
+		var length := a.distance_to(b)
+		if length < spacing:
+			continue
+		var dir := (b - a).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		var n := int(length / spacing)
+		for k in range(1, n + 1):
+			var p := a + dir * (k * length / float(n + 1))
+			var s := 1.0 if k % 2 == 0 else -1.0
+			var q := p + side * s * (w * 0.5 - 0.35)
+			if not _is_free(q, 0.3):
+				continue
+			var node: Node3D = make.call()
+			_place(node, q, _rng.randf() * 360.0, 0.5)
+
+
+func _tent() -> Node3D:
+	var tent := Node3D.new()
+	var colors := [Color("8a6a4a"), Color("6a5a3a"), Color("7a4a3a")]
+	PropFactory.add_prism(tent, Vector3(2.0, 1.6, 2.2), colors[_rng.randi() % 3], Vector3(0, 0.8, 0))
+	PropFactory.add_box(tent, Vector3(0.6, 0.9, 0.05), Color("2a1a10"), Vector3(0, 0.45, 1.11))
+	PropFactory.add_cylinder(tent, 0.05, 0.05, 2.0, Color("4a3424"), Vector3(0, 1.0, 0), 5)
+	PropFactory.add_box_collider(tent, Vector3(2.0, 1.6, 2.2), Vector3(0, 0.8, 0))
+	return tent
+
+
+func _totem() -> Node3D:
+	var totem := Node3D.new()
+	PropFactory.add_cylinder(totem, 0.22, 0.26, 3.0, Color("5a3d24"), Vector3(0, 1.5, 0), 7)
+	for k in 3:
+		PropFactory.add_sphere(totem, 0.28, [Color("e8e0cc"), Color("8a2f2f"), Color("4a7a3a")][k], Vector3(0, 1.1 + k * 0.75, 0.18), Vector3(1, 0.9, 0.6), 7)
+	PropFactory.add_box(totem, Vector3(1.3, 0.12, 0.12), Color("5a3d24"), Vector3(0, 2.8, 0))
+	PropFactory.add_cylinder_collider(totem, 0.35, 2.0, Vector3(0, 1.0, 0))
+	return totem
+
+
+func _straw_den() -> Node3D:
+	var n := Node3D.new()
+	PropFactory.add_cylinder(n, 0.9, 1.0, 0.18, Color("a08a50"), Vector3(0, 0.09, 0), 10)
+	PropFactory.add_cylinder(n, 0.55, 0.7, 0.1, Color("6e5a34"), Vector3(0, 0.17, 0), 10)
+	for k in 4:
+		PropFactory.add_cylinder(n, 0.03, 0.03, 0.4, Color("ddd5c2"), Vector3(_rng.randf_range(-0.8, 0.8), 0.06, _rng.randf_range(-0.8, 0.8)), 5, Vector3(90, _rng.randf() * 180.0, 0))
+	return n
+
+
+func _coffin() -> Node3D:
+	var n := Node3D.new()
+	var stone := Color(_theme["wall"]).darkened(0.1)
+	PropFactory.add_box(n, Vector3(0.9, 0.6, 2.0), stone, Vector3(0, 0.3, 0))
+	PropFactory.add_box(n, Vector3(1.0, 0.12, 2.1), stone.lightened(0.1), Vector3(0.12, 0.66, 0.1), Vector3(0, 8, 0))
+	PropFactory.add_box(n, Vector3(0.12, 0.02, 0.8), Color(_theme["glow"]), Vector3(0.12, 0.73, 0.1), Vector3(0, 8, 0), 1.2)
+	PropFactory.add_box_collider(n, Vector3(1.0, 0.8, 2.1), Vector3(0, 0.4, 0))
+	return n
+
+
+func _broken_column() -> Node3D:
+	var n := Node3D.new()
+	var stone := Color(_theme["wall"]).lightened(0.05)
+	var hgt := _rng.randf_range(0.8, 2.4)
+	PropFactory.add_box(n, Vector3(1.0, 0.3, 1.0), stone.darkened(0.15), Vector3(0, 0.15, 0))
+	PropFactory.add_cylinder(n, 0.34, 0.38, hgt, stone, Vector3(0, 0.3 + hgt * 0.5, 0), 9)
+	PropFactory.add_box(n, Vector3(0.5, 0.35, 0.4), stone.darkened(0.1), Vector3(0.7, 0.18, 0.4), Vector3(0, 30, 12))
+	PropFactory.add_box(n, Vector3(0.4, 0.05, 0.3), Color(_theme["wall_top"]), Vector3(0, 0.32 + hgt, 0))
+	PropFactory.add_cylinder_collider(n, 0.5, 2.0, Vector3(0, 1.0, 0))
+	return n
+
+
+func _root_arch() -> Node3D:
+	var n := Node3D.new()
+	var bark := Color("4a3424")
+	for k in 3:
+		var a := _rng.randf_range(-0.6, 0.6)
+		PropFactory.add_cylinder(n, 0.06, 0.16, 2.2, bark.darkened(k * 0.1), Vector3(_rng.randf_range(-0.4, 0.4), 0.9, _rng.randf_range(-0.4, 0.4)), 6,
+			Vector3(_rng.randf_range(-35, 35), 0, rad_to_deg(a)))
+	PropFactory.add_sphere(n, 0.35, Color(_theme["wall_top"]), Vector3(0, 0.15, 0), Vector3(1.4, 0.4, 1.2), 8)
+	PropFactory.add_cylinder_collider(n, 0.45, 1.5, Vector3(0, 0.75, 0))
+	return n
+
+
+func _glow_mushrooms() -> Node3D:
+	var n := Node3D.new()
+	for m in 3:
+		var o := Vector3(_rng.randf_range(-0.3, 0.3), 0, _rng.randf_range(-0.3, 0.3))
+		var mh := _rng.randf_range(0.15, 0.35)
+		PropFactory.add_cylinder(n, 0.03, 0.04, mh, Color("e8e0cc"), Vector3(0, mh * 0.5, 0) + o, 6)
+		PropFactory.add_sphere(n, 0.11, Color(_theme["glow"]), Vector3(0, mh, 0) + o, Vector3(1, 0.55, 1), 8, 1.5)
+	return n
+
+
+func _standing_stone() -> Node3D:
+	var n := Node3D.new()
+	var sh := _rng.randf_range(1.3, 2.1)
+	PropFactory.add_box(n, Vector3(0.55, sh, 0.4), Color("8f9a8c"), Vector3(0, sh * 0.5, 0), Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6)))
+	PropFactory.add_box(n, Vector3(0.58, 0.18, 0.43), Color("4f7a3e"), Vector3(0, sh * 0.85, 0))
+	PropFactory.add_box(n, Vector3(0.1, 0.5, 0.02), Color("7dffb0"), Vector3(0, sh * 0.5, 0.21), Vector3.ZERO, 1.4)
+	PropFactory.add_box_collider(n, Vector3(0.6, 2, 0.5), Vector3(0, 1, 0))
+	return n
+
+
+func _ice_spire() -> Node3D:
+	var n := Node3D.new()
+	for k in _rng.randi_range(2, 4):
+		var h := _rng.randf_range(0.9, 2.2)
+		PropFactory.add_cylinder(n, 0.0, _rng.randf_range(0.2, 0.35), h, NP.ICE, Vector3(_rng.randf_range(-0.35, 0.35), h * 0.5, _rng.randf_range(-0.35, 0.35)), 5,
+			Vector3(_rng.randf_range(-12, 12), 0, _rng.randf_range(-12, 12)), 0.4)
+	PropFactory.add_cylinder_collider(n, 0.5, 1.8, Vector3(0, 0.9, 0))
 	return n
 
 

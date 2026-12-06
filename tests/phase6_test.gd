@@ -176,9 +176,15 @@ func _test_monsters() -> void:
 		"ruiner": ["forbannet_ridder", "ruinvokter", "magisk_konstrukt", "gravand", "eldgammel_vokter"],
 	}
 	for area_id: String in wanted:
+		# Phase 8: the monsters of a wild area live in the caves and ruins
+		# inside it, so its whole tree of places counts.
 		var present := {}
-		for e: Dictionary in AreaRegistry.find(area_id).encounters:
-			present[str(e["monster"])] = true
+		var todo: Array = [AreaRegistry.find(area_id)]
+		while not todo.is_empty():
+			var place: Resource = todo.pop_back()
+			for e: Dictionary in place.encounters:
+				present[str(e["monster"])] = true
+			todo.append_array(AreaRegistry.children_of(str(place.id)))
 		var lacking: Array = wanted[area_id].filter(func(id: String) -> bool: return not present.has(id))
 		check(lacking.is_empty(), "Monstre: %s har alle sine monstre %s" % [area_id, lacking])
 	# Each catalogue monster is complete: name, level stats, XP, gold, loot, look.

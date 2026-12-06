@@ -586,15 +586,25 @@ func _lm_lake(c: Vector2, radius: float) -> void:
 
 
 func _lm_cave_mouth(c: Vector2, rot: float) -> void:
+	var snowy: bool = str(area.theme) == "frostfjell"
 	var m := Node3D.new()
 	PropFactory.add_sphere(m, 1.2, Color("0a0c12"), Vector3(0, 1.0, -0.4), Vector3(1.3, 1.2, 0.6), 10)
 	for spot: Array in [[Vector3(-2.2, 0, -0.8), 2.6], [Vector3(2.2, 0, -0.8), 2.6], [Vector3(0, 1.9, -1.2), 3.0], [Vector3(-3.6, 0, 0.2), 1.8], [Vector3(3.6, 0, 0.2), 1.8]]:
 		var rock := PropFactory.create_rock(_rng, spot[1], false)
-		PropFactory.add_sphere(rock, 0.5, NP.SNOW, Vector3(0, spot[1] * 0.45, 0), Vector3(1.3, 0.35, 1.1), 7)
+		if snowy:
+			PropFactory.add_sphere(rock, 0.5, NP.SNOW, Vector3(0, spot[1] * 0.45, 0), Vector3(1.3, 0.35, 1.1), 7)
+		else:
+			PropFactory.add_sphere(rock, 0.45, Color("2a4a3a"), Vector3(0, spot[1] * 0.45, 0), Vector3(1.3, 0.3, 1.1), 7)
 		rock.position = spot[0]
 		m.add_child(rock)
 	for k in 5:
-		PropFactory.add_cylinder(m, 0.07, 0.0, _rng.randf_range(0.4, 0.9), NP.ICE, Vector3(-1.0 + k * 0.5, 2.2, 0.05), 4)
+		if snowy:
+			PropFactory.add_cylinder(m, 0.07, 0.0, _rng.randf_range(0.4, 0.9), NP.ICE, Vector3(-1.0 + k * 0.5, 2.2, 0.05), 4)
+		else:
+			PropFactory.add_box(m, Vector3(0.1, _rng.randf_range(0.6, 1.2), 0.04), Color("2a4a3a"), Vector3(-1.0 + k * 0.5, 1.9, 0.1))
+	if not snowy:
+		var glow := PropFactory.add_sphere(m, 0.12, Color("b48cff"), Vector3(1.6, 1.6, 0.2), Vector3(1, 1, 1), 8, 2.0)
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	PropFactory.add_box_collider(m, Vector3(8.0, 3.5, 2.4), Vector3(0, 1.75, -1.4))
 	_place(m, c, rot, 0.0)
 

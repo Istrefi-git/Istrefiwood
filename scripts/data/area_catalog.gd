@@ -268,22 +268,8 @@ const AREAS := {
 			],
 		},
 		"signs": [{"text": "Ravnedalen", "position": Vector2(-2.4, 18.0), "rot": 30.0}],
-		"encounters": [
-			{"id": "rd_ulv_1", "monster": "ulv", "level": 10, "position": Vector2(-6, 15)},
-			{"id": "rd_goblin_1", "monster": "goblin", "level": 10, "position": Vector2(6, 16)},
-			{"id": "rd_goblin_2", "monster": "goblin", "level": 11, "position": Vector2(-7, 6)},
-			{"id": "rd_ulv_2", "monster": "ulv", "level": 12, "position": Vector2(8, 6)},
-			{"id": "rd_rover_1", "monster": "rover", "level": 13, "position": Vector2(-15, 1)},
-			{"id": "rd_rover_2", "monster": "rover", "level": 14, "position": Vector2(-22, 13)},
-			{"id": "rd_ulv_3", "monster": "ulv", "level": 13, "position": Vector2(18, 1)},
-			{"id": "rd_rover_3", "monster": "rover", "level": 15, "position": Vector2(-12, 13)},
-			{"id": "rd_sjaman_1", "monster": "goblinsjaman", "level": 15, "position": Vector2(14, -10)},
-			{"id": "rd_kriger_1", "monster": "goblinkriger", "level": 16, "position": Vector2(-14, -8)},
-			{"id": "rd_grapels", "monster": "grapels", "level": 16, "position": Vector2(-20, -13)},
-			{"id": "rd_kriger_2", "monster": "goblinkriger", "level": 17, "position": Vector2(-4, -14.5)},
-			{"id": "rd_sjaman_2", "monster": "goblinsjaman", "level": 18, "position": Vector2(4.5, -14.5)},
-			{"id": "rd_grimtann", "monster": "grimtann", "level": 19, "position": Vector2(0, -20)},
-		],
+		# Phase 8: the monsters live in the caves and ruins behind the
+		# entrances here (combat_area_catalog.gd). The wilds are safe.
 		"chests": [
 			{"id": "rd_kiste_hus", "tier": "vanlig", "position": Vector2(-16.5, 9.5), "rot": 200.0},
 			{"id": "rd_kiste_taarn", "tier": "sjelden", "position": Vector2(17.5, 14.5), "rot": 160.0},
@@ -310,7 +296,7 @@ const AREAS := {
 				[Vector2(30, 0), Vector2(15, 2), 2.6], [Vector2(15, 2), Vector2(3, -4), 2.4],
 				[Vector2(3, -4), Vector2(-10, -1), 2.4], [Vector2(-10, -1), Vector2(-19, 8), 2.2],
 				[Vector2(3, -4), Vector2(-3, -15), 2.2], [Vector2(15, 2), Vector2(15, 14), 2.0],
-				[Vector2(-10, -1), Vector2(-14, -10), 1.8],
+				[Vector2(-10, -1), Vector2(-9, -10.5), 1.8], [Vector2(3, -4), Vector2(11, -9.5), 1.8],
 			],
 			"landmarks": [
 				{"type": "ruin_house", "pos": Vector2(-20, 13), "rot": -20.0},
@@ -322,24 +308,13 @@ const AREAS := {
 				{"type": "wisps", "pos": Vector2(-8, 16), "count": 3},
 				{"type": "wisps", "pos": Vector2(10, -14), "count": 2},
 				{"type": "ruin_house", "pos": Vector2(22, -15), "rot": 40.0},
+				{"type": "cave_mouth", "pos": Vector2(-9, -14), "rot": 0.0},
+				{"type": "arch", "pos": Vector2(12, -11), "rot": -40.0},
 			],
 		},
 		"signs": [{"text": "Til gruven", "position": Vector2(1.0, -17.0), "rot": 20.0}],
-		"encounters": [
-			{"id": "sk_ulv_1", "monster": "skyggeulv", "level": 20, "position": Vector2(19, -4)},
-			{"id": "sk_ulv_2", "monster": "skyggeulv", "level": 21, "position": Vector2(10, 8)},
-			{"id": "sk_gob_1", "monster": "mork_goblin", "level": 21, "position": Vector2(7, -9)},
-			{"id": "sk_gob_2", "monster": "mork_goblin", "level": 22, "position": Vector2(-5, 4)},
-			{"id": "sk_and_1", "monster": "skogsand", "level": 23, "position": Vector2(12, 16)},
-			{"id": "sk_ulv_3", "monster": "skyggeulv", "level": 23, "position": Vector2(-3, 17)},
-			{"id": "sk_and_2", "monster": "skogsand", "level": 24, "position": Vector2(-14, -6)},
-			{"id": "sk_kriger_1", "monster": "skyggekriger", "level": 25, "position": Vector2(-17, 3)},
-			{"id": "sk_gob_3", "monster": "mork_goblin", "level": 25, "position": Vector2(-9, -17)},
-			{"id": "sk_kriger_2", "monster": "skyggekriger", "level": 26, "position": Vector2(-13, 15)},
-			{"id": "sk_jeger_1", "monster": "forbannet_jeger", "level": 27, "position": Vector2(-25, 8)},
-			{"id": "sk_jeger_2", "monster": "forbannet_jeger", "level": 28, "position": Vector2(20, -11)},
-			{"id": "sk_kriger_3", "monster": "skyggekriger", "level": 29, "position": Vector2(-21, -16)},
-		],
+		# Phase 8: the monsters live in the caves and ruins behind the
+		# entrances here (combat_area_catalog.gd). The wilds are safe.
 		"chests": [
 			{"id": "sk_kiste_hus", "tier": "vanlig", "position": Vector2(-17.5, 16.5), "rot": 200.0},
 			{"id": "sk_kiste_ruin", "tier": "sjelden", "position": Vector2(19.5, -17.5), "rot": 220.0},
@@ -367,6 +342,7 @@ const AREAS := {
 				[Vector2(0, 14), Vector2(15, 6), 2.4], [Vector2(-14, 8), Vector2(-12, -2), 2.4],
 				[Vector2(-12, -10), Vector2(-4, -16), 2.4], [Vector2(-4, -16), Vector2(12, -14), 2.2],
 				[Vector2(-4, -16), Vector2(-20, -20), 2.2], [Vector2(12, -14), Vector2(20, -20), 1.6],
+				[Vector2(15, 6), Vector2(14, 3), 2.0],
 			],
 			"landmarks": [
 				{"type": "cliff", "from": Vector2(-32, 15), "to": Vector2(-9, 18), "height": 6.0, "thickness": 3.2},
@@ -379,28 +355,17 @@ const AREAS := {
 				{"type": "cave_mouth", "pos": Vector2(-27, -24), "rot": 30.0},
 				{"type": "cave_mouth", "pos": Vector2(26, -25.5), "rot": -20.0},
 				{"type": "campfire", "pos": Vector2(-6, 21)},
+				{"type": "mine_mouth", "pos": Vector2(14, 0.4), "rot": 0.0},
 			],
 		},
 		"signs": [{"text": "Broen", "position": Vector2(-15.0, 0.0), "rot": 30.0}],
-		"encounters": [
-			{"id": "ff_ulv_1", "monster": "frostulv", "level": 25, "position": Vector2(-6, 16)},
-			{"id": "ff_ulv_2", "monster": "frostulv", "level": 26, "position": Vector2(6, 9)},
-			{"id": "ff_ork_1", "monster": "fjellork", "level": 27, "position": Vector2(-20, 9)},
-			{"id": "ff_ulv_3", "monster": "frostulv", "level": 28, "position": Vector2(22, 6)},
-			{"id": "ff_ork_2", "monster": "fjellork", "level": 29, "position": Vector2(-6, 2)},
-			{"id": "ff_golem_1", "monster": "isgolem", "level": 30, "position": Vector2(-24, 1)},
-			{"id": "ff_ork_3", "monster": "fjellork", "level": 31, "position": Vector2(-10, -12)},
-			{"id": "ff_golem_2", "monster": "isgolem", "level": 32, "position": Vector2(4, -12)},
-			{"id": "ff_troll_1", "monster": "frosttroll", "level": 34, "position": Vector2(-22, -14)},
-			{"id": "ff_golem_3", "monster": "isgolem", "level": 35, "position": Vector2(-12, -22)},
-			{"id": "ff_troll_2", "monster": "frosttroll", "level": 36, "position": Vector2(8, -22)},
-			{"id": "ff_drake", "monster": "isdrageunge", "level": 38, "position": Vector2(23, -18)},
-		],
+		# Phase 8: the monsters live in the caves and ruins behind the
+		# entrances here (combat_area_catalog.gd). The wilds are safe.
 		"chests": [
 			{"id": "ff_kiste_leir", "tier": "vanlig", "position": Vector2(-9.0, 22.0), "rot": 160.0},
 			{"id": "ff_kiste_sjo", "tier": "sjelden", "position": Vector2(19.5, 20.0), "rot": 200.0},
-			{"id": "ff_kiste_reir", "tier": "magisk", "position": Vector2(27.0, -21.5), "rot": 200.0},
-			{"id": "ff_kiste_hule", "tier": "skjult", "position": Vector2(-24.5, -21.5), "rot": 150.0},
+			{"id": "ff_kiste_reir", "tier": "magisk", "position": Vector2(28.8, -19.6), "rot": 200.0},
+			{"id": "ff_kiste_hule", "tier": "skjult", "position": Vector2(-21.5, -23.5), "rot": 150.0},
 		],
 	},
 
@@ -439,18 +404,8 @@ const AREAS := {
 			],
 		},
 		"signs": [{"text": "Skyggetempelet", "position": Vector2(-3.0, -8.0), "rot": 30.0}],
-		"encounters": [
-			{"id": "ru_ridder_1", "monster": "forbannet_ridder", "level": 30, "position": Vector2(-16, 5)},
-			{"id": "ru_ridder_2", "monster": "forbannet_ridder", "level": 31, "position": Vector2(-10, -9)},
-			{"id": "ru_vokter_1", "monster": "ruinvokter", "level": 32, "position": Vector2(6, 7)},
-			{"id": "ru_vokter_2", "monster": "ruinvokter", "level": 33, "position": Vector2(14, -3)},
-			{"id": "ru_konstr_1", "monster": "magisk_konstrukt", "level": 34, "position": Vector2(-22, -11)},
-			{"id": "ru_and_1", "monster": "gravand", "level": 35, "position": Vector2(-4, 16)},
-			{"id": "ru_konstr_2", "monster": "magisk_konstrukt", "level": 35, "position": Vector2(21, -11)},
-			{"id": "ru_and_2", "monster": "gravand", "level": 37, "position": Vector2(10, 18)},
-			{"id": "ru_eld_1", "monster": "eldgammel_vokter", "level": 38, "position": Vector2(-12, -22)},
-			{"id": "ru_eld_2", "monster": "eldgammel_vokter", "level": 40, "position": Vector2(12, -21)},
-		],
+		# Phase 8: the monsters live in the caves and ruins behind the
+		# entrances here (combat_area_catalog.gd). The wilds are safe.
 		"chests": [
 			{"id": "ru_kiste_obelisk", "tier": "vanlig", "position": Vector2(12.5, -7.5), "rot": 200.0},
 			{"id": "ru_kiste_runer", "tier": "sjelden", "position": Vector2(22.5, -18.5), "rot": 200.0},

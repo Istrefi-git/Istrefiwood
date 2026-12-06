@@ -15,22 +15,6 @@ camera_distance = 22.0
 exit_position = Vector2(8, 8)
 start_position = Vector2(6.8, 6.5)
 arena = "forest"
-encounters = [{
-"id": "lund_ulv_1",
-"level": 4,
-"monster": "ulv",
-"position": Vector2(-4, 5)
-}, {
-"id": "lund_ulv_2",
-"level": 5,
-"monster": "ulv",
-"position": Vector2(6, -1.5)
-}, {
-"id": "lund_skogvokter",
-"level": 10,
-"monster": "skogvokter",
-"position": Vector2(-3.5, -5.5)
-}]
 pickups = [{
 "id": "lund_amulett",
 "item": "solvamulett",

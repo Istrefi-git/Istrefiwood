@@ -533,7 +533,8 @@ func _test_elixirs() -> void:
 func _test_exploration() -> void:
 	var c := _new("magiker", 20)
 	var before: int = c.gold
-	gs._exploration_reward(AreaRegistry.find("ravnedalen"))
+	# Phase 8: the monsters of Ravnedalen live in its goblin camp.
+	gs._exploration_reward(AreaRegistry.find("goblinleiren"))
 	check(c.gold > before, "Utforsking: nytt område gir gull (+%d)" % (c.gold - before))
 	before = c.gold
 	gs._exploration_reward(AreaRegistry.find("frostheim"))

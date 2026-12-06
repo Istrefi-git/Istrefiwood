@@ -62,7 +62,7 @@ func _refresh() -> void:
 		return
 	var reason := GameState.area_lock_reason(str(area.id))
 	_locked = reason != ""
-	_lock_label.text = ("LÅST – " + reason.trim_suffix(".")).to_upper() if _locked else ""
+	_lock_label.text = ("LÅST – " + reason.trim_suffix(".")).to_upper() if _locked else ("BOSSROM" if _has_boss() else "")
 	if circle:
 		circle.call("set_active", not _locked)
 	if _level_label != null:
@@ -70,6 +70,15 @@ func _refresh() -> void:
 		var top := levels.y if levels.y > 0 else int(area.layout.get("level_max", 0))
 		# Coloured by the toughest monster inside.
 		_level_label.modulate = CombatRules.difficulty_color(top, GameState.character.level) if top > 0 else Color.WHITE
+
+
+## True if a boss waits in this place (its own battle circles).
+func _has_boss() -> bool:
+	for e: Dictionary in area.encounters:
+		var m: Resource = preload("res://scripts/data/monster_registry.gd").find(str(e["monster"]))
+		if m != null and m.is_boss:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:

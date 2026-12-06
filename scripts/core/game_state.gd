@@ -542,7 +542,7 @@ func _respawn_place(place_id: String) -> void:
 ## Gold for finding a place with monsters for the first time (phase 7).
 ## Saved with the "visited_" flag in the same step, so it is given once.
 func _exploration_reward(area: Resource) -> void:
-	var r := AreaRegistry.level_range(area)
+	var r := AreaRegistry.own_level_range(area)
 	if r.y <= 0:
 		return
 	var gold := roundi(preload("res://scripts/data/monster_curve.gd").gold(roundi((r.x + r.y) * 0.5)) * EXPLORE_GOLD)
