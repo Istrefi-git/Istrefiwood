@@ -125,145 +125,11 @@ static func _pick(rng: RandomNumberGenerator, colors: Array) -> Color:
 # Houses
 # -----------------------------------------------------------------------------
 
-## Half-timbered cottage. The door faces local +Z.
-## `options` keys: shutter (Color), sign_text (String), chimney (bool).
+## Village house (phase 9: built by house_builder.gd, see the options there).
+## The door faces local +Z.
 static func create_house(width: float, depth: float, wall_height: float, wall_color: Color,
 		roof_color: Color, options: Dictionary = {}) -> Node3D:
-	var house := Node3D.new()
-	house.name = "House"
-	var trim: Color = options.get("trim", WOOD_DARK)
-	var shutter: Color = options.get("shutter", Color("3d6e8f"))
-	var base_h := 0.45
-	var top := base_h + wall_height
-	var half_w := width * 0.5
-	var half_d := depth * 0.5
-
-	# Stone foundation and walls.
-	add_box(house, Vector3(width + 0.35, base_h, depth + 0.35), STONE, Vector3(0, base_h * 0.5, 0))
-	add_box(house, Vector3(width, wall_height, depth), wall_color, Vector3(0, base_h + wall_height * 0.5, 0))
-
-	# Timber frame: corner posts and horizontal beams.
-	var t := 0.17
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			add_box(house, Vector3(t, wall_height, t), trim, Vector3(sx * half_w, base_h + wall_height * 0.5, sz * half_d))
-	var beam_heights: Array[float] = [top - t * 0.5]
-	var two_story := wall_height > 3.0
-	if two_story:
-		beam_heights.append(base_h + wall_height * 0.5)
-	for y in beam_heights:
-		add_box(house, Vector3(width + t, t, t), trim, Vector3(0, y, half_d))
-		add_box(house, Vector3(width + t, t, t), trim, Vector3(0, y, -half_d))
-		add_box(house, Vector3(t, t, depth + t), trim, Vector3(half_w, y, 0))
-		add_box(house, Vector3(t, t, depth + t), trim, Vector3(-half_w, y, 0))
-	# Diagonal braces on the side walls.
-	var brace_len := sqrt(pow(half_d * 0.8, 2) + pow(wall_height * 0.42, 2))
-	var brace_angle := rad_to_deg(atan2(wall_height * 0.42, half_d * 0.8))
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			add_box(house, Vector3(t * 0.7, t * 0.7, brace_len), trim,
-				Vector3(sx * (half_w + 0.01), base_h + wall_height * 0.27, sz * half_d * 0.55),
-				Vector3(brace_angle * sz, 0, 0))
-
-	# Gable (wall coloured) and two roof slabs. The ridge runs along Z.
-	var roof_h := width * 0.48
-	add_prism(house, Vector3(width, roof_h, depth), wall_color, Vector3(0, top + roof_h * 0.5, 0))
-	var angle := atan2(roof_h, half_w)
-	var slope_len := sqrt(half_w * half_w + roof_h * roof_h) + 0.6
-	var thick := 0.2
-	var ridge := Vector3(0, top + roof_h, 0)
-	var roof_depth := depth + 0.8
-	for side: float in [-1.0, 1.0]:
-		var dir := Vector3(side * cos(angle), -sin(angle), 0.0)
-		var normal := Vector3(side * sin(angle), cos(angle), 0.0)
-		var rot := Vector3(0, 0, rad_to_deg(-side * angle))
-		var center := ridge + dir * (slope_len * 0.5) + normal * (thick * 0.5)
-		add_box(house, Vector3(slope_len, thick, roof_depth), roof_color, center, rot)
-		# Shingle rows: thin darker strips across the slab.
-		for f: float in [0.3, 0.55, 0.8]:
-			var strip := ridge + dir * (slope_len * f) + normal * (thick + 0.015)
-			add_box(house, Vector3(0.07, 0.05, roof_depth + 0.02), roof_color.darkened(0.18), strip, rot)
-	add_box(house, Vector3(0.34, 0.26, roof_depth + 0.1), roof_color.darkened(0.25), ridge + Vector3(0, thick * 0.9, 0))
-	# Small timber cross on the front and back gable.
-	for sz: float in [-1.0, 1.0]:
-		add_box(house, Vector3(t, roof_h * 0.75, t * 0.6), trim, Vector3(0, top + roof_h * 0.38, sz * (half_d + 0.02)))
-
-	# Chimney.
-	if options.get("chimney", true):
-		var chim_h := roof_h + 0.5
-		var chim_pos := Vector3(half_w * 0.45, top + chim_h * 0.5, -half_d * 0.35)
-		add_box(house, Vector3(0.6, chim_h, 0.6), STONE_DARK, chim_pos)
-		add_box(house, Vector3(0.72, 0.16, 0.72), STONE, chim_pos + Vector3(0, chim_h * 0.5, 0))
-		house.add_child(create_chimney_smoke(chim_pos + Vector3(0, chim_h * 0.5 + 0.2, 0)))
-
-	# Front door with frame, knob, step and lantern.
-	var front := half_d + 0.05
-	add_box(house, Vector3(1.2, 1.9, 0.1), trim, Vector3(0, base_h + 0.95, front))
-	add_box(house, Vector3(0.95, 1.7, 0.12), Color("8a5a35"), Vector3(0, base_h + 0.85, front + 0.02))
-	for i in 3:
-		add_box(house, Vector3(0.04, 1.6, 0.13), Color("6d4529"), Vector3(-0.3 + i * 0.3, base_h + 0.85, front + 0.025))
-	add_sphere(house, 0.06, Color("e3b44c"), Vector3(0.32, base_h + 0.85, front + 0.1), Vector3.ONE, 6)
-	add_box(house, Vector3(1.5, 0.22, 0.7), STONE, Vector3(0, 0.11, half_d + 0.5))
-	var lantern := add_sphere(house, 0.11, Color("ffcf6b"), Vector3(0.85, base_h + 1.75, front + 0.18), Vector3.ONE, 8, 1.4)
-	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_box(house, Vector3(0.05, 0.05, 0.25), WOOD_DARK, Vector3(0.85, base_h + 1.9, front + 0.1))
-
-	# Windows: front pair, one per side wall, plus an upper row on tall houses.
-	var win_y := base_h + 1.35
-	var win_x := clampf(half_w - 0.95, 1.1, 2.4)
-	_add_window(house, Vector3(-win_x, win_y, front), 0.0, trim, shutter)
-	_add_window(house, Vector3(win_x, win_y, front), 0.0, trim, shutter)
-	_add_window(house, Vector3(half_w + 0.05, win_y, 0), 90.0, trim, shutter)
-	_add_window(house, Vector3(-half_w - 0.05, win_y, 0), -90.0, trim, shutter)
-	if two_story:
-		var up_y := base_h + wall_height * 0.77
-		_add_window(house, Vector3(-win_x, up_y, front), 0.0, trim, shutter, false)
-		_add_window(house, Vector3(win_x, up_y, front), 0.0, trim, shutter, false)
-		_add_window(house, Vector3(0, up_y, front), 0.0, trim, shutter, false)
-
-	# Optional hanging sign (e.g. the inn).
-	var sign_text: String = options.get("sign_text", "")
-	if sign_text != "":
-		var arm_y := base_h + 2.35
-		add_box(house, Vector3(0.08, 0.08, 1.1), WOOD_DARK, Vector3(-half_w + 0.6, arm_y, front + 0.5))
-		var board_pos := Vector3(-half_w + 0.6, arm_y - 0.45, front + 0.85)
-		add_box(house, Vector3(1.5, 0.6, 0.08), WOOD_LIGHT, board_pos)
-		var label := Label3D.new()
-		label.text = sign_text
-		label.font_size = 44
-		label.pixel_size = 0.006
-		label.outline_size = 8
-		label.modulate = Color("3a2414")
-		label.outline_modulate = Color("e9cf9a")
-		label.position = board_pos + Vector3(0, 0, 0.05)
-		label.width = 240
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		house.add_child(label)
-
-	# Collision covers the whole footprint and roof.
-	var total_h := top + roof_h
-	add_box_collider(house, Vector3(width + 0.5, total_h, depth + 0.5), Vector3(0, total_h * 0.5, 0))
-	return house
-
-
-static func _add_window(house: Node3D, pos: Vector3, rot_y: float, trim: Color, shutter: Color,
-		flower_box: bool = true) -> void:
-	var win := Node3D.new()
-	win.position = pos
-	win.rotation_degrees.y = rot_y
-	house.add_child(win)
-	add_box(win, Vector3(0.95, 0.95, 0.1), trim, Vector3.ZERO)
-	add_box(win, Vector3(0.75, 0.75, 0.12), Color("9fd6e8"), Vector3(0, 0, 0.01))
-	add_box(win, Vector3(0.06, 0.75, 0.14), trim, Vector3(0, 0, 0.02))
-	add_box(win, Vector3(0.75, 0.06, 0.14), trim, Vector3(0, 0, 0.02))
-	for sx: float in [-1.0, 1.0]:
-		add_box(win, Vector3(0.32, 0.9, 0.06), shutter, Vector3(sx * 0.66, 0, 0.04))
-	if flower_box:
-		add_box(win, Vector3(1.0, 0.2, 0.28), Color("7a4a2a"), Vector3(0, -0.58, 0.12))
-		var colors := [Color("ff6f91"), Color("ffd166"), Color("f8f4ff"), Color("c77dff")]
-		for i in 5:
-			add_sphere(win, 0.09, colors[i % colors.size()], Vector3(-0.38 + i * 0.19, -0.42, 0.14), Vector3.ONE, 6)
-		add_box(win, Vector3(0.95, 0.08, 0.24), Color("4f9a3a"), Vector3(0, -0.47, 0.12))
+	return load("res://scripts/world/house_builder.gd").create(width, depth, wall_height, wall_color, roof_color, options)
 
 
 static func create_chimney_smoke(pos: Vector3) -> CPUParticles3D:
@@ -308,63 +174,130 @@ static func create_chimney_smoke(pos: Vector3) -> CPUParticles3D:
 # Vegetation
 # -----------------------------------------------------------------------------
 
-static func create_round_tree(rng: RandomNumberGenerator) -> Node3D:
+## Phase 9: four kinds of leafy tree (oak, birch, fruit tree, poplar) with
+## shaded crowns (darker underneath, sunlit on top), root flares and a few
+## branches. Crowns sway in the wind once merged. `simple` = fewer parts
+## (for the forest far from the paths).
+static func create_round_tree(rng: RandomNumberGenerator, simple: bool = false) -> Node3D:
+	var roll := rng.randf()
+	if roll < 0.18:
+		return _birch(rng, simple)
+	if roll < 0.3:
+		return _poplar(rng)
+	return _oak(rng, simple, roll < 0.42)
+
+
+static func _leaf_color(rng: RandomNumberGenerator) -> Color:
+	return _pick(rng, [Color("4f9a3a"), Color("5fae45"), Color("3f8a35"), Color("6dbb4e"), Color("468f3a"), Color("7aa83f")])
+
+
+static func _oak(rng: RandomNumberGenerator, simple: bool, fruit: bool) -> Node3D:
 	var tree := Node3D.new()
 	tree.name = "Tree"
-	var s := rng.randf_range(0.85, 1.3)
-	var trunk_h := 1.6 * s
-	add_cylinder(tree, 0.17 * s, 0.28 * s, trunk_h, Color("6e4b2f"), Vector3(0, trunk_h * 0.5, 0), 7)
-	var base := _pick(rng, [Color("4f9a3a"), Color("5fae45"), Color("3f8a35"), Color("6dbb4e"), Color("7cc254")])
-	var blobs := rng.randi_range(3, 5)
-	for i in blobs:
-		var r := rng.randf_range(0.75, 1.1) * s
-		var offset := Vector3(rng.randf_range(-0.55, 0.55) * s, trunk_h + 0.4 * s + i * 0.32 * s,
-			rng.randf_range(-0.55, 0.55) * s)
-		var shade := rng.randf_range(-0.12, 0.12)
-		var color := base.lightened(shade) if shade > 0.0 else base.darkened(-shade)
-		add_sphere(tree, r, color, offset, Vector3(1.0, 0.9, 1.0), 9)
-	# Occasional fruit / blossom tree.
-	if rng.randf() < 0.25:
-		var fruit := _pick(rng, [Color("e63946"), Color("ffb4c8"), Color("ffd166")])
-		for i in 6:
+	var s := rng.randf_range(0.9, 1.35)
+	var trunk_h := 1.7 * s
+	var bark := _pick(rng, [Color("6e4b2f"), Color("5e3f28"), Color("7a5537")])
+	add_cylinder(tree, 0.16 * s, 0.3 * s, trunk_h, bark, Vector3(0, trunk_h * 0.5, 0), 7)
+	if not simple:
+		for i in 3:
 			var a := rng.randf() * TAU
-			add_sphere(tree, 0.1 * s, fruit, Vector3(cos(a) * 0.95 * s, trunk_h + rng.randf_range(0.3, 1.2) * s, sin(a) * 0.95 * s), Vector3.ONE, 6)
+			add_cylinder(tree, 0.02, 0.13 * s, 0.6 * s, bark.darkened(0.1), Vector3(cos(a) * 0.22 * s, 0.12 * s, sin(a) * 0.22 * s), 5, Vector3(cos(a) * 55.0, 0, -sin(a) * 55.0))
+		for i in 2:
+			var a := rng.randf() * TAU
+			add_cylinder(tree, 0.04 * s, 0.08 * s, 1.0 * s, bark, Vector3(cos(a) * 0.32 * s, trunk_h * 0.92, sin(a) * 0.32 * s), 5, Vector3(sin(a) * 40.0, 0, -cos(a) * 40.0))
+	var base := _leaf_color(rng)
+	var blobs := 4 if simple else rng.randi_range(6, 8)
+	var crown_y := trunk_h + 0.55 * s
+	# Lower, darker layer, then a sunlit top.
+	for i in blobs:
+		var a := float(i) / blobs * TAU + rng.randf_range(-0.3, 0.3)
+		var ring := 0.0 if i == 0 else rng.randf_range(0.55, 0.85) * s
+		var y := crown_y + (0.75 * s if i == 0 else rng.randf_range(-0.15, 0.35) * s)
+		var r := rng.randf_range(0.62, 0.85) * s
+		var col := base.darkened(0.12) if y < crown_y + 0.2 * s else base.lightened(0.04)
+		add_sphere(tree, r, col, Vector3(cos(a) * ring, y, sin(a) * ring), Vector3(1.0, 0.82, 1.0), 7)
+	add_sphere(tree, 0.7 * s, base.lightened(0.12), Vector3(rng.randf_range(-0.2, 0.2) * s, crown_y + 1.05 * s, rng.randf_range(-0.2, 0.2) * s), Vector3(1.0, 0.8, 1.0), 7)
+	if fruit:
+		var fc := _pick(rng, [Color("e63946"), Color("ffb4c8"), Color("ffd166"), Color("f8f4ff")])
+		for i in 8:
+			var a := rng.randf() * TAU
+			add_sphere(tree, 0.09 * s, fc, Vector3(cos(a) * 1.05 * s, crown_y + rng.randf_range(-0.1, 1.0) * s, sin(a) * 1.05 * s), Vector3.ONE, 5)
 	add_cylinder_collider(tree, 0.4 * s, 2.2, Vector3(0, 1.1, 0))
-	return tree
+	return mark_sway(tree, crown_y + 1.4 * s)
 
 
+static func _birch(rng: RandomNumberGenerator, simple: bool) -> Node3D:
+	var tree := Node3D.new()
+	tree.name = "Birch"
+	var s := rng.randf_range(0.9, 1.25)
+	var trunk_h := 2.9 * s
+	add_cylinder(tree, 0.09 * s, 0.17 * s, trunk_h, Color("ece8df"), Vector3(0, trunk_h * 0.5, 0), 7)
+	if not simple:
+		for i in 6:
+			var y := rng.randf_range(0.3, trunk_h - 0.3)
+			add_box(tree, Vector3(0.22 * s, 0.05, 0.22 * s), Color("2f2c2a"), Vector3(0, y, 0), Vector3(rng.randf_range(-10, 10), rng.randf() * 90.0, 0))
+	var base := _pick(rng, [Color("8cc152"), Color("a3c94f"), Color("7db544"), Color("c9c34a")])
+	for i in (3 if simple else 6):
+		var a := rng.randf() * TAU
+		var y := trunk_h * 0.65 + rng.randf_range(0.0, 1.3) * s
+		add_sphere(tree, rng.randf_range(0.42, 0.6) * s, base.lightened(rng.randf_range(-0.08, 0.1)),
+			Vector3(cos(a) * 0.45 * s, y, sin(a) * 0.45 * s), Vector3(1, 1.15, 1), 6)
+	add_cylinder_collider(tree, 0.3 * s, 2.2, Vector3(0, 1.1, 0))
+	return mark_sway(tree, trunk_h + 1.3 * s)
+
+
+static func _poplar(rng: RandomNumberGenerator) -> Node3D:
+	var tree := Node3D.new()
+	tree.name = "Poplar"
+	var s := rng.randf_range(0.9, 1.25)
+	add_cylinder(tree, 0.12 * s, 0.22 * s, 1.2 * s, Color("6a4a30"), Vector3(0, 0.6 * s, 0), 6)
+	var base := _leaf_color(rng).darkened(0.05)
+	for i in 4:
+		add_sphere(tree, (0.75 - i * 0.12) * s, base.lightened(i * 0.05), Vector3(0, 1.6 * s + i * 0.9 * s, 0), Vector3(1, 1.7, 1), 7)
+	add_cylinder_collider(tree, 0.35 * s, 2.2, Vector3(0, 1.1, 0))
+	return mark_sway(tree, 5.0 * s)
+
+
+## Pine: drooping tiers of needles, each darker underneath, with a pointed top.
 static func create_pine_tree(rng: RandomNumberGenerator) -> Node3D:
 	var tree := Node3D.new()
 	tree.name = "Pine"
 	var s := rng.randf_range(0.9, 1.45)
 	var trunk_h := 1.0 * s
-	add_cylinder(tree, 0.14 * s, 0.24 * s, trunk_h, Color("5c3d26"), Vector3(0, trunk_h * 0.5, 0), 7)
-	var color := _pick(rng, [Color("2f7a4a"), Color("3a8a52"), Color("2b6e45")])
-	for i in 4:
-		var r := (1.35 - i * 0.28) * s
-		var h := 1.25 * s
-		var y := trunk_h * 0.7 + i * 0.75 * s + h * 0.5
-		add_cylinder(tree, 0.0, r, h, color.lightened(i * 0.04), Vector3(0, y, 0), 8)
+	add_cylinder(tree, 0.12 * s, 0.24 * s, trunk_h + 1.5 * s, Color("5c3d26"), Vector3(0, (trunk_h + 1.5 * s) * 0.5, 0), 6)
+	var color := _pick(rng, [Color("2f7a4a"), Color("3a8a52"), Color("2b6e45"), Color("356f3f")])
+	var tiers := 5
+	for i in tiers:
+		var r := (1.45 - i * 0.25) * s
+		var h := (1.0 - i * 0.05) * s
+		var y := trunk_h * 0.75 + i * 0.68 * s + h * 0.5
+		add_cylinder(tree, r * 0.92, r * 0.98, 0.14 * s, color.darkened(0.22), Vector3(0, y - h * 0.5 + 0.05, 0), 8)
+		add_cylinder(tree, 0.0, r, h, color.lightened(i * 0.035), Vector3(0, y, 0), 8, Vector3(0, i * 22.0, 0))
+	add_cylinder(tree, 0.0, 0.22 * s, 0.6 * s, color.lightened(0.18), Vector3(0, trunk_h * 0.75 + tiers * 0.68 * s + 0.35 * s, 0), 6)
 	add_cylinder_collider(tree, 0.4 * s, 2.2, Vector3(0, 1.1, 0))
-	return tree
+	return mark_sway(tree, trunk_h + tiers * 0.7 * s + 0.6)
 
 
 static func create_bush(rng: RandomNumberGenerator, with_collision: bool = false) -> Node3D:
 	var bush := Node3D.new()
 	bush.name = "Bush"
-	var color := _pick(rng, [Color("4c9a3d"), Color("5aa846"), Color("3e8a3a")])
+	var color := _pick(rng, [Color("4c9a3d"), Color("5aa846"), Color("3e8a3a"), Color("6aa83f")])
 	var s := rng.randf_range(0.7, 1.2)
-	for i in rng.randi_range(2, 3):
-		add_sphere(bush, rng.randf_range(0.45, 0.6) * s, color.lightened(rng.randf_range(0.0, 0.12)),
-			Vector3(rng.randf_range(-0.4, 0.4) * s, 0.35 * s, rng.randf_range(-0.4, 0.4) * s), Vector3(1, 0.8, 1), 8)
+	var n := rng.randi_range(3, 5)
+	for i in n:
+		var a := float(i) / n * TAU
+		var ring := 0.0 if i == 0 else 0.38 * s
+		var y := (0.42 if i == 0 else 0.3) * s
+		add_sphere(bush, rng.randf_range(0.36, 0.5) * s, color.lightened(0.1) if i == 0 else color.darkened(rng.randf_range(0.0, 0.12)),
+			Vector3(cos(a) * ring, y, sin(a) * ring), Vector3(1, 0.85, 1), 7)
 	if rng.randf() < 0.45:
 		var berry := _pick(rng, [Color("ff5d73"), Color("ffffff"), Color("ffd166"), Color("b388ff")])
-		for i in 5:
+		for i in 7:
 			var a := rng.randf() * TAU
-			add_sphere(bush, 0.07, berry, Vector3(cos(a) * 0.45 * s, rng.randf_range(0.35, 0.7) * s, sin(a) * 0.45 * s), Vector3.ONE, 6)
+			add_sphere(bush, 0.065, berry, Vector3(cos(a) * 0.48 * s, rng.randf_range(0.3, 0.75) * s, sin(a) * 0.48 * s), Vector3.ONE, 5)
 	if with_collision:
 		add_cylinder_collider(bush, 0.6 * s, 1.0, Vector3(0, 0.5, 0))
-	return bush
+	return mark_sway(bush, 2.4 * s)
 
 
 static func create_rock(rng: RandomNumberGenerator, size: float = 1.0, with_collision: bool = true) -> Node3D:
@@ -675,17 +608,47 @@ static func create_pond(radius: float, water_material: Material, rng: RandomNumb
 # Mesh merging
 # -----------------------------------------------------------------------------
 
-## Merges every plain (opaque, non-emissive StandardMaterial3D) MeshInstance3D
-## below `root` into a single vertex-coloured mesh. Nodes in the "dynamic" group
-## (and their children) are left untouched. Also applies a cheap fake ambient
-## occlusion that darkens geometry near the ground.
-static func merge_static_meshes(root: Node3D) -> MeshInstance3D:
+## Merges every plain StandardMaterial3D MeshInstance3D below `root` into a
+## single vertex-coloured mesh drawn with world_static.gdshader (one draw call).
+## Nodes in the "dynamic" group (and their children) are left untouched.
+## Phase 9: glowing parts (emissive materials) are merged too, as long as no
+## script owns them (UV2.y = glow), and parts under a node with the meta
+## "sway" (its height in metres) bend in the wind (UV2.x = sway weight).
+## Also applies a cheap fake ambient occlusion that darkens geometry near the
+## ground.
+##
+## The result is split into square chunks (`chunk` metres), so the parts off
+## screen are culled instead of drawing the whole place every frame.
+static func merge_static_meshes(root: Node3D, chunk: float = 16.0) -> MeshInstance3D:
 	var meshes: Array[MeshInstance3D] = []
-	_collect_mergeable(root, meshes)
+	_collect_mergeable(root, meshes, false)
+	var buckets := {}
+	for mi in meshes:
+		var c := mi.global_transform * mi.mesh.get_aabb().get_center()
+		var key := Vector2i(floori(c.x / chunk), floori(c.z / chunk))
+		if not buckets.has(key):
+			buckets[key] = [] as Array[MeshInstance3D]
+		(buckets[key] as Array[MeshInstance3D]).append(mi)
+	var first: MeshInstance3D = null
+	for key: Vector2i in buckets:
+		var merged := _merge_group(root, buckets[key])
+		merged.name = "MergedStatic_%d_%d" % [key.x, key.y]
+		if first == null:
+			first = merged
+	for mi in meshes:
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
+	if first == null:
+		first = MeshInstance3D.new()
+		first.name = "MergedStatic"
+	return first
 
+
+static func _merge_group(root: Node3D, meshes: Array[MeshInstance3D]) -> MeshInstance3D:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uv2 := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var root_inv := root.global_transform.affine_inverse()
 
@@ -694,9 +657,18 @@ static func merge_static_meshes(root: Node3D) -> MeshInstance3D:
 		# Vertex colours are stored in linear space (the Compatibility renderer
 		# does not honour vertex_color_is_srgb), so convert from sRGB here.
 		var base_color := mat.albedo_color.srgb_to_linear()
+		var glow := mat.emission_energy_multiplier if mat.emission_enabled else 0.0
 		var xform: Transform3D = root_inv * mi.global_transform
 		var normal_basis := xform.basis.inverse().transposed()
 		var tall := mi.mesh.get_aabb().size.y * mi.global_transform.basis.get_scale().y > 0.3
+		# Wind: find the plant this part belongs to.
+		var sway_node := _sway_owner(mi, root)
+		var sway_h := 0.0
+		var to_plant := Transform3D()
+		if sway_node != null:
+			sway_h = maxf(0.5, float(sway_node.get_meta("sway")) * sway_node.global_transform.basis.get_scale().y)
+			to_plant = sway_node.global_transform.affine_inverse() * mi.global_transform
+		var plant_scale := sway_node.global_transform.basis.get_scale().y if sway_node != null else 1.0
 		for s in mi.mesh.get_surface_count():
 			var arrays := mi.mesh.surface_get_arrays(s)
 			var src_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -710,9 +682,14 @@ static func merge_static_meshes(root: Node3D) -> MeshInstance3D:
 				verts.append(p)
 				normals.append((normal_basis * src_normals[i]).normalized())
 				var ao := 1.0
-				if tall:
+				if tall and glow <= 0.0:
 					ao = lerpf(0.68, 1.0, clampf(p.y / 0.9, 0.0, 1.0))
 				colors.append(Color(base_color.r * ao, base_color.g * ao, base_color.b * ao))
+				var sway := 0.0
+				if sway_node != null:
+					var h := (to_plant * src_verts[i]).y * plant_scale / sway_h
+					sway = pow(clampf(h, 0.0, 1.0), 1.6) * clampf(sway_h / 3.0, 0.6, 1.6)
+				uv2.append(Vector2(sway, glow))
 			if src_indices.is_empty():
 				for i in src_verts.size():
 					indices.append(offset + i)
@@ -729,29 +706,52 @@ static func merge_static_meshes(root: Node3D) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var array_mesh := ArrayMesh.new()
 	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.85
-	array_mesh.surface_set_material(0, mat)
+	array_mesh.surface_set_material(0, static_material())
 	merged.mesh = array_mesh
 	root.add_child(merged)
-	for mi in meshes:
-		mi.get_parent().remove_child(mi)
-		mi.queue_free()
 	return merged
 
 
-static func _collect_mergeable(node: Node, out: Array[MeshInstance3D]) -> void:
+static var _static_material: ShaderMaterial = null
+
+## The shared material of all merged meshes (world_static.gdshader).
+static func static_material() -> ShaderMaterial:
+	if _static_material == null:
+		_static_material = ShaderMaterial.new()
+		_static_material.shader = load("res://assets/shaders/world_static.gdshader")
+	return _static_material
+
+
+## Marks a plant (tree, bush, reeds) so it sways in the wind once merged.
+static func mark_sway(plant: Node3D, height: float) -> Node3D:
+	plant.set_meta("sway", height)
+	return plant
+
+
+static func _sway_owner(node: Node, root: Node) -> Node3D:
+	var n := node
+	while n != null and n != root:
+		if n.has_meta("sway"):
+			return n as Node3D
+		n = n.get_parent()
+	return null
+
+
+static func _collect_mergeable(node: Node, out: Array[MeshInstance3D], scripted: bool) -> void:
 	if node.is_in_group(DYNAMIC_GROUP):
 		return
+	if node.get_script() != null:
+		scripted = true
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		var mat := mi.material_override as StandardMaterial3D
-		if mi.mesh != null and mat != null and not mat.emission_enabled \
-				and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		if mi.mesh != null and mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
+				and not mat.vertex_color_use_as_albedo and mat.albedo_texture == null \
+				and (not mat.emission_enabled or not scripted):
 			out.append(mi)
 	for child in node.get_children():
-		_collect_mergeable(child, out)
+		_collect_mergeable(child, out, scripted)

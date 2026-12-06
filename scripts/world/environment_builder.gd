@@ -1,5 +1,7 @@
 extends RefCounted
 ## Creates the sky, sun and post-processing for a warm, sunny fantasy afternoon.
+## Phase 9: a lower, warmer sun (longer soft shadows), cooler fill light in
+## the shadows, less washed-out exposure and a little haze for depth.
 ## Uses only features supported by the Compatibility renderer (web + mobile).
 
 
@@ -17,25 +19,25 @@ static func build(parent: Node) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.6
-	env.ambient_light_color = Color("dfe9ff")
-	env.ambient_light_energy = 0.5
+	env.ambient_light_sky_contribution = 0.45
+	env.ambient_light_color = Color("c4d4ff")
+	env.ambient_light_energy = 0.48
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.95
-	env.tonemap_white = 1.6
+	env.tonemap_exposure = 0.9
+	env.tonemap_white = 1.45
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
+	env.glow_intensity = 0.42
 	env.glow_strength = 0.9
 	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.3
+	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.fog_enabled = true
-	env.fog_light_color = Color("cfe3ea")
-	env.fog_density = 0.0045
+	env.fog_light_color = Color("d8e4dc")
+	env.fog_density = 0.0032
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.2
-	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.1
+	env.adjustment_contrast = 1.12
 	env.adjustment_brightness = 1.0
 
 	var world_env := WorldEnvironment.new()
@@ -45,13 +47,13 @@ static func build(parent: Node) -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-50.0, -32.0, 0.0)
-	sun.light_color = Color("fff0d4")
-	sun.light_energy = 1.05
+	sun.rotation_degrees = Vector3(-44.0, -38.0, 0.0)
+	sun.light_color = Color("ffe6bf")
+	sun.light_energy = 1.1
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.5
+	sun.shadow_blur = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 64.0
 	parent.add_child(sun)
