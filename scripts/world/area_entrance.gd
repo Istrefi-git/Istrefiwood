@@ -4,6 +4,8 @@ extends "res://scripts/world/circle_node.gd"
 ## name and its monster levels, coloured by difficulty compared with the
 ## player. Doors of houses get a smaller white-gold circle. A closed place
 ## shows what it requires and turns grey until the hero qualifies.
+## Phase 9.5: a house, cave or dungeon with fights inside has a red circle at
+## its door and says how many fights wait there (not what waits in them).
 
 const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
@@ -40,7 +42,10 @@ func _parent_name() -> String:
 
 func _ready() -> void:
 	var small: bool = area.door and not is_exit
-	_build_circle(COLOR_DOOR if small else RuneCircle.COLOR_PORTAL, 0.9 if small else 1.35)
+	var circle_color: Color = COLOR_DOOR if small else RuneCircle.COLOR_PORTAL
+	if _has_fights() and not is_exit:
+		circle_color = RuneCircle.COLOR_BATTLE
+	_build_circle(circle_color, 0.9 if small else 1.35)
 	if is_exit:
 		_make_label(("TIL " + _parent_name()).to_upper(), 56, 1.7, Color("f6e7c8"))
 		return
@@ -59,12 +64,22 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_refresh)
 
 
+## True if fights wait inside this very place (not only deeper in).
+func _has_fights() -> bool:
+	return not area.encounters.is_empty()
+
+
 func _refresh() -> void:
 	if GameState.character == null or not is_instance_valid(_lock_label):
 		return
 	var reason := GameState.area_lock_reason(str(area.id))
 	_locked = reason != ""
-	var tag := "BOSSROM" if _has_boss() else ""
+	var tag := ""
+	if _has_fights():
+		var n: int = area.encounters.size()
+		tag = "1 KAMP" if n == 1 else "%d KAMPER" % n
+		if _has_boss():
+			tag = "BOSSROM" if n == 1 else tag + " · BOSS"
 	var arena: Variant = area.layout.get("arena")
 	if arena is Dictionary:
 		# Arenas (phase 9.5): floors x rooms, and how often it was cleared.

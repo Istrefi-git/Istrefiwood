@@ -91,6 +91,7 @@ func setup(p: Combatant, e: Variant, seed_value: int = -1) -> void:
 	for i in enemies.size():
 		var c: Combatant = enemies[i]
 		c.index = i
+		CombatRules.apply_group_scale(c, enemies.size())
 		c.base_attack = c.attack
 		c.base_speed = c.speed
 	monster = enemies[0].source
@@ -233,6 +234,16 @@ static func skill_action(index: int) -> String:
 ## True if the attack hits every enemy.
 static func is_area_skill(skill: Resource) -> bool:
 	return skill != null and bool(skill.get("aoe"))
+
+
+## True if the action strikes one enemy the player must pick: an attack or a
+## single-target skill while more than one enemy still stands.
+func needs_target(action: String) -> bool:
+	if not (action == ACTION_ATTACK or action.begins_with(ACTION_SKILL_PREFIX)):
+		return false
+	if living_enemies().size() < 2:
+		return false
+	return not is_area_skill(skill_for(action))
 
 
 ## Why an action cannot be used right now ("" = allowed).

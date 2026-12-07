@@ -8,6 +8,8 @@ signal action_pressed(action: String)
 signal continue_pressed
 ## A tap on an enemy's card in a group fight (choose it as the target).
 signal target_pressed(index: int)
+## The player cancelled choosing a target for an attack.
+signal aim_cancelled
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
@@ -36,6 +38,10 @@ var _enemy_cards: Array = []
 var _target := -1
 var _banner: PanelContainer
 var _banner_label: Label
+## Choosing a target: the attack waiting for one ("" = not aiming).
+var _aiming := ""
+var _aim_time := 0.0
+var _cancel_button: Button
 var _log_box: VBoxContainer
 var _buttons: Dictionary = {}
 var _button_subtitles: Dictionary = {}
@@ -293,6 +299,52 @@ func set_target(index: int) -> void:
 		tag.text = "▶" if chosen else "%d" % (i + 1)
 
 
+## Starts (or ends, with "") choosing a target for an attack: the banner
+## asks for an enemy, every living enemy card glows and the chosen attack's
+## button stays lit while the others dim.
+func set_aiming(action: String, attack_name: String = "", living: Array = []) -> void:
+	_aiming = action
+	_aim_time = 0.0
+	_cancel_button.visible = action != ""
+	for id: String in actions:
+		var button: Button = _buttons[id]
+		if action == "":
+			continue
+		button.modulate = Color(1.25, 1.1, 0.7) if id == action else Color(0.7, 0.7, 0.7, 0.55)
+	if action == "":
+		set_target(_target)
+		return
+	_banner.visible = true
+	_banner_label.text = "Velg fiende: %s" % attack_name
+	_banner_label.add_theme_color_override("font_color", Color("ffd24a"))
+	for i in _enemy_cards.size():
+		var card: Dictionary = _enemy_cards[i]
+		if card.has("tag") and i in living:
+			(card["tag"] as Label).text = "%d" % (i + 1)
+
+
+func is_aiming() -> bool:
+	return _aiming != ""
+
+
+func _process(delta: float) -> void:
+	if _aiming == "":
+		return
+	# Living enemy cards pulse while the player picks one; the suggested
+	# target (keyboard) pulses brightest.
+	_aim_time += delta
+	var glow := 0.5 + 0.5 * sin(_aim_time * 6.0)
+	for i in _enemy_cards.size():
+		var card: Dictionary = _enemy_cards[i]
+		if not card.has("style") or bool(card.get("down", false)):
+			continue
+		var style: StyleBoxFlat = card["style"]
+		var chosen := i == _target
+		style.border_color = Color("ffd24a").lerp(Color("ff6a3a"), glow) if chosen else Color("ffd24a").darkened(0.5 - 0.4 * glow)
+		style.set_border_width_all(4 if chosen else 2)
+		(card["tag"] as Label).text = "▶" if chosen else "%d" % (i + 1)
+
+
 ## A fallen enemy: its card fades and says so.
 func set_enemy_down(index: int) -> void:
 	if index < 0 or index >= _enemy_cards.size():
@@ -303,6 +355,7 @@ func set_enemy_down(index: int) -> void:
 		create_tween().tween_property(panel, "modulate", Color(0.6, 0.6, 0.6, 0.55), 0.4)
 		(card["text"] as Label).text = "Beseiret"
 		(card["tag"] as Label).text = "✕"
+		card["down"] = true
 
 
 func _build_banner() -> void:
@@ -323,6 +376,16 @@ func _build_banner() -> void:
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(_banner_label)
 	_banner.visible = false
+	# Shown under the banner while the player picks a target.
+	_cancel_button = UIStyle.make_button("Avbryt", false, 20, Vector2(150, 44))
+	_cancel_button.anchor_left = 0.5
+	_cancel_button.anchor_right = 0.5
+	_cancel_button.offset_left = -75
+	_cancel_button.offset_right = 75
+	_cancel_button.offset_top = (62 if ScreenScale.compact else 80)
+	_cancel_button.visible = false
+	_cancel_button.pressed.connect(func() -> void: aim_cancelled.emit())
+	_root.add_child(_cancel_button)
 
 
 func _build_log_and_actions(skills: Array) -> void:

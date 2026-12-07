@@ -116,6 +116,15 @@ func _test_monsters_kept() -> void:
 				dupes.append(id)
 			seen[id] = e
 			where[id] = a
+			# Phase 9.5: monsters folded into a group fight keep their id.
+			var group: Array = e.get("group", [])
+			var merged: Array = e.get("merged", [])
+			for k in merged.size():
+				var g: Array = group[group.size() - merged.size() + k]
+				if seen.has(str(merged[k])):
+					dupes.append(str(merged[k]))
+				seen[str(merged[k])] = {"monster": g[0], "level": g[1]}
+				where[str(merged[k])] = a
 	check(dupes.is_empty(), "Monstre: hver kampsirkel finnes bare én gang " + str(dupes))
 	var missing := []
 	var changed := []

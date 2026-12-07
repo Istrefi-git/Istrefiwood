@@ -272,6 +272,22 @@ const ELITE_XP := 2.5
 const ELITE_GOLD := 2.0
 
 
+## Group fights (phase 9.5): every enemy in a fight of n hits a bit softer and
+## has a bit less health, so one fight against four is a hard fight, not four
+## fights in a row without a breather. Index = number of enemies.
+const GROUP_ATK := [1.0, 1.0, 0.8, 0.68, 0.6]
+const GROUP_HP := [1.0, 1.0, 0.85, 0.75, 0.68]
+
+
+static func apply_group_scale(c: Combatant, count: int) -> void:
+	var i := clampi(count, 1, GROUP_ATK.size() - 1)
+	if i <= 1:
+		return
+	c.max_health = maxi(1, roundi(c.max_health * float(GROUP_HP[i])))
+	c.health = mini(c.health, c.max_health) if c.health < c.max_health else c.max_health
+	c.attack = maxi(1, roundi(c.attack * float(GROUP_ATK[i])))
+
+
 static func make_elite(c: Combatant) -> Combatant:
 	if c.elite:
 		return c

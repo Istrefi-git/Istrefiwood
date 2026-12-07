@@ -64,6 +64,8 @@ func _run() -> void:
 	_test_runs()
 	_test_xp_balance()
 	_test_arena()
+	_test_fight_layout()
+	_test_aim_rule()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -387,7 +389,7 @@ func _test_runs() -> void:
 	check(RunState.root_of("frostheim") == "" and RunState.root_of("skyggeskog") == "" and RunState.root_of("") == "",
 		"byer og villmark har ingen run")
 	var spawns: Array = RunState.spawns_of("gruve")
-	check(spawns.size() >= 15, "gruva har mange kamper (%d)" % spawns.size())
+	check(spawns.size() >= 6, "gruva har flere kamper (%d)" % spawns.size())
 
 	# Entering: a new active run with every monster in place.
 	gs.current_area = "skyggeskog"
@@ -637,3 +639,71 @@ func _test_arena() -> void:
 	c1.state = BattleController.State.PLAYER_TURN
 	c1._win([])
 	check(int(c1.rewards["xp"]) > CombatRules.monster_xp_reward(m, 4, gs.character.level), "elite gir mer XP")
+
+
+# -----------------------------------------------------------------------------
+# Every fight indoors, 1-4 fights per place and 1-4 enemies per fight
+# -----------------------------------------------------------------------------
+
+func _test_fight_layout() -> void:
+	var too_many_fights := []
+	var bad_groups := []
+	var outdoors := []
+	var unknown := []
+	var total := 0
+	var groups := 0
+	for a in AreaRegistry.get_all():
+		if a.encounters.is_empty():
+			continue
+		# Wilds (kind 4) and towns (kind 3) hold no fights.
+		if int(a.kind) in [3, 4]:
+			outdoors.append(a.id)
+		var arena: bool = a.layout.get("arena") is Dictionary
+		if not arena and a.encounters.size() > 4:
+			too_many_fights.append("%s:%d" % [a.id, a.encounters.size()])
+		for e: Dictionary in a.encounters:
+			var n: int = 1 + (e.get("group", []) as Array).size()
+			total += 1
+			if n > 1:
+				groups += 1
+			if n < 1 or n > 4:
+				bad_groups.append("%s:%d" % [e["id"], n])
+			if MonsterRegistry.find(str(e["monster"])) == null:
+				unknown.append(e["id"])
+			for g: Array in e.get("group", []):
+				if MonsterRegistry.find(str(g[0])) == null:
+					unknown.append("%s/%s" % [e["id"], g[0]])
+	check(too_many_fights.is_empty(), "hvert hus/hule/dungeon har 1-4 kamper %s" % [too_many_fights])
+	check(bad_groups.is_empty(), "hver kamp har 1-4 fiender %s" % [bad_groups])
+	check(outdoors.is_empty(), "ingen kamper ute i villmark eller by %s" % [outdoors])
+	check(unknown.is_empty(), "alle fiender i gruppene finnes %s" % [unknown])
+	check(groups * 2 >= total, "de fleste kampene har flere fiender (%d av %d)" % [groups, total])
+	# Variety: not every place has the same number of fights.
+	var counts := {}
+	for a in AreaRegistry.get_all():
+		if not a.encounters.is_empty() and not (a.layout.get("arena") is Dictionary):
+			counts[a.encounters.size()] = true
+	check(counts.size() >= 3, "antall kamper varierer mellom stedene %s" % [counts.keys()])
+
+
+## Attack first, then the enemy: single-target attacks need a target only
+## while two or more enemies stand; area attacks and utilities never do.
+func _test_aim_rule() -> void:
+	var gs := _gs()
+	gs.start_new_character("Sikt", "kriger")
+	var p := CombatRules.make_player_combatant(gs.character, gs.character.get_equipped_skills())
+	var foes := [CombatRules.make_monster_combatant(MonsterRegistry.find("goblin"), 3),
+		CombatRules.make_monster_combatant(MonsterRegistry.find("ulv"), 3)]
+	var bc := BattleController.new()
+	bc.setup(p, foes, 7)
+	check(bc.needs_target("attack") and bc.needs_target("skill_0"), "angrep mot én fiende krever valg av fiende i gruppekamp")
+	check(not bc.needs_target("defend") and not bc.needs_target("potion") and not bc.needs_target("flee"),
+		"forsvar, drikker og flukt krever ikke mål")
+	foes[1].health = 0
+	check(not bc.needs_target("attack"), "med én fiende igjen angripes den direkte")
+	var solo := BattleController.new()
+	solo.setup(CombatRules.make_player_combatant(gs.character, gs.character.get_equipped_skills()),
+		CombatRules.make_monster_combatant(MonsterRegistry.find("goblin"), 3), 7)
+	check(not solo.needs_target("attack"), "en-mot-en-kamp: ingen målvalg")
+	var aoe: Resource = load("res://data/skills/virvelvind.tres")
+	check(BattleController.is_area_skill(aoe), "virvelvind treffer alle og trenger ikke mål")

@@ -22,7 +22,7 @@ const AREAS := {
 		"parent": "skogvokterens_lund", "entrance_position": Vector2(-3.5, -6.0), "return_position": Vector2(-1.4, -3.0),
 		"size": Vector2(26, 24), "camera_distance": 19.0,
 		"exit_position": Vector2(0, 9.4), "start_position": Vector2(0, 7.6),
-		"arena": "forest",
+		"arena": "cave",
 		"layout": {
 			"rooms": [
 				{"id": "rotgang", "c": Vector2(0, 7), "s": Vector2(6, 6), "kind": "roots"},

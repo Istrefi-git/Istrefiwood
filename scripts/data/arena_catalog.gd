@@ -40,7 +40,7 @@ const ARENAS := {
 		"parent": "", "entrance_position": Vector2(-18.5, -15.5), "return_position": Vector2(-16.6, -13.8),
 		"size": Vector2(24, 28), "camera_distance": 21.0,
 		"exit_position": Vector2(0, 12.2), "start_position": Vector2(0, 10.2),
-		"arena": "forest",
+		"arena": "temple",
 		"layout": {
 			"levels": "Nivå 2-9",
 			"rooms": [
@@ -107,9 +107,9 @@ const ARENAS := {
 						"puzzle": {"stones": ["Skjold", "Krone", "Sverd", "Ild"], "order": ["Sverd", "Skjold", "Ild", "Krone"],
 							"clue": "«Med sverdet vinner du kampen, med skjoldet overlever du den. Gjennom ilden blir du herdet, og først da bærer du kronen.»"}},
 					{"type": "gruppe", "name": "Siste prøve",
-						"text": "Fem fiender på én gang. Den som overlever dette, møter mesteren.",
+						"text": "Fire fiender på én gang. Den som overlever dette, møter mesteren.",
 						"fights": [{"monster": "goblinkriger", "level": 7,
-							"group": [["ulv", 7], ["goblinsjaman", 7], ["rover", 7], ["ulv", 8]]}]},
+							"group": [["goblinsjaman", 7], ["rover", 7], ["ulv", 8]]}]},
 					{"type": "boss", "name": "Arenamesteren",
 						"text": "Arenamesteren trer fram. «Du har kommet langt. Her slutter veien.»",
 						"fights": [{"monster": "arenamester", "level": 9}]},

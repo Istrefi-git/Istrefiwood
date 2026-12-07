@@ -133,6 +133,8 @@ var _helper: Node3D
 var _skip_deliver := false
 
 var _busy := false
+## Phase 9.5: the attack chosen first, waiting for the player to pick an enemy.
+var _aim_action := ""
 var _finished := false
 var _player_move := 0.0
 ## What is on screen (bars follow the events, not the controller's final state).
@@ -210,9 +212,9 @@ func _ready() -> void:
 	_ui.action_pressed.connect(_on_action_pressed)
 	_ui.continue_pressed.connect(_on_continue_pressed)
 	_ui.target_pressed.connect(_choose_target)
+	_ui.aim_cancelled.connect(_cancel_aim)
 	_ui.set_actions_enabled(false)
-	if _group():
-		_ui.set_target(controller.target)
+	_ui.set_target(-1)
 
 	GameState.fade_in(0.5)
 	var hero: RefCounted = GameState.character
@@ -250,18 +252,30 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := (event as InputEventKey).keycode
-		# Tab / arrows / Q-E: choose the target in a group fight.
-		if _group() and key in [KEY_TAB, KEY_RIGHT, KEY_LEFT, KEY_E, KEY_Q, KEY_UP, KEY_DOWN]:
-			var back := key in [KEY_LEFT, KEY_Q, KEY_UP] or (key == KEY_TAB and (event as InputEventKey).shift_pressed)
-			_choose_target(controller.cycle_target(-1 if back else 1))
-			get_viewport().set_input_as_handled()
-			return
+		# While choosing a target: Tab / arrows / Q-E move between the
+		# enemies, Enter / Space strike the marked one, Esc cancels.
+		if _aim_action != "":
+			if key in [KEY_TAB, KEY_RIGHT, KEY_LEFT, KEY_E, KEY_Q, KEY_UP, KEY_DOWN]:
+				var back := key in [KEY_LEFT, KEY_Q, KEY_UP] or (key == KEY_TAB and (event as InputEventKey).shift_pressed)
+				controller.cycle_target(-1 if back else 1)
+				_ui.set_target(controller.target)
+				_place_target_marker()
+				get_viewport().set_input_as_handled()
+				return
+			if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				_choose_target(controller.target)
+				get_viewport().set_input_as_handled()
+				return
+			if key == KEY_ESCAPE:
+				_cancel_aim()
+				get_viewport().set_input_as_handled()
+				return
 		# Keys 1-4: the attacks, 5 Forsvar, 6 Helsedrikk, 7 Manadrikk, 8 Flykt.
 		var index: int = key - KEY_1
 		if _ui and index >= 0 and index < _ui.actions.size():
 			_on_action_pressed(_ui.actions[index])
 			get_viewport().set_input_as_handled()
-	# Tap / click on a monster: aim at it.
+	# Tap / click on a monster: strike it with the chosen attack.
 	var tap_pos: Variant = null
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		tap_pos = event.position
@@ -293,11 +307,47 @@ func _enemy_at(screen_pos: Vector2) -> int:
 	return best
 
 
+## An enemy was picked (card, model or keyboard). It is struck with the
+## attack chosen first; without one the player is told to choose an attack.
 func _choose_target(index: int) -> void:
-	if _finished or not controller.select_target(index):
+	if _finished or _busy or not controller.is_player_turn():
 		return
+	if _aim_action == "":
+		_ui.show_toast("Velg et angrep først, så fienden.")
+		return
+	if not controller.select_target(index):
+		return
+	var action := _aim_action
+	_end_aim()
+	_fire(action)
+
+
+## Step two of an attack in a group fight: the attack is chosen, now the
+## player picks which enemy it hits.
+func _start_aim(action: String) -> void:
+	_aim_action = action
+	controller._fix_target()
+	var skill: Resource = controller.skill_for(action)
+	var living: Array = []
+	for e in controller.living_enemies():
+		living.append(e.index)
 	_ui.set_target(controller.target)
+	_ui.set_aiming(action, str(skill.display_name) if skill != null else "Angrep", living)
 	_place_target_marker()
+
+
+func _end_aim() -> void:
+	_aim_action = ""
+	_ui.set_aiming("")
+	_ui.set_target(-1)
+	_target_marker.visible = false
+
+
+func _cancel_aim() -> void:
+	if _aim_action == "":
+		return
+	_end_aim()
+	_begin_player_turn()
 
 
 # -----------------------------------------------------------------------------
@@ -459,7 +509,7 @@ func _build_target_marker() -> void:
 
 
 func _place_target_marker() -> void:
-	if not _group() or _finished or not controller.is_player_turn() or _busy:
+	if _aim_action == "" or not _group() or _finished or not controller.is_player_turn() or _busy:
 		_target_marker.visible = false
 		return
 	var i := controller.target
@@ -504,6 +554,20 @@ func _on_action_pressed(action: String) -> void:
 	if reason != "":
 		_ui.show_toast(reason)
 		return
+	if _aim_action != "":
+		# The same attack again (key or button): strike the marked enemy.
+		if action == _aim_action:
+			_choose_target(controller.target)
+			return
+		_end_aim()
+	# Attacks on one enemy in a group fight: choose the enemy next.
+	if controller.needs_target(action):
+		_start_aim(action)
+		return
+	_fire(action)
+
+
+func _fire(action: String) -> void:
 	_ui.hide_banner()
 	_target_marker.visible = false
 	_play(controller.player_act(action, controller.target))
@@ -647,9 +711,8 @@ func _play(events: Array) -> void:
 func _begin_player_turn() -> void:
 	_ui.set_turn(true, "")
 	_place_turn_ring(true)
-	if _group():
-		_ui.set_target(controller.target)
-	_place_target_marker()
+	_ui.set_target(-1)
+	_target_marker.visible = false
 	var availability := {}
 	for id: String in _ui.actions:
 		availability[id] = controller.block_reason(id)
@@ -1126,8 +1189,6 @@ func _play_down(index: int, text: String) -> void:
 	tw.tween_property(root, "position:y", -h * 1.1, 1.1).set_delay(0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if index < _enemy_bars.size():
 		_enemy_bars[index].visible = false
-	if _group():
-		_ui.set_target(controller.target)
 
 
 ## The player's impact effect. Returns true for heavy hits (bigger shake).

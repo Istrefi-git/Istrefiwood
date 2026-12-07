@@ -8,6 +8,7 @@ const AreaData := preload("res://scripts/data/area_data.gd")
 const AreaCatalog := preload("res://scripts/data/area_catalog.gd")
 const CombatAreaCatalog := preload("res://scripts/data/combat_area_catalog.gd")
 const ArenaCatalog := preload("res://scripts/data/arena_catalog.gd")
+const FightGroups := preload("res://scripts/data/fight_groups.gd")
 
 const AREA_PATHS := [
 	"res://data/areas/forlatt_hus.tres",
@@ -34,6 +35,8 @@ static func get_all() -> Array[Resource]:
 	for id: String in arenas:
 		out.append(_from_dict(id, arenas[id]))
 	_link_doors(out)
+	for area in out:
+		FightGroups.apply(area)
 	_cache = out
 	return out
 
@@ -137,6 +140,10 @@ static func own_level_range(area: Resource) -> Vector2i:
 	for e: Dictionary in area.encounters:
 		lo = mini(lo, int(e["level"]))
 		hi = maxi(hi, int(e["level"]))
+		# The rest of a group fight counts too.
+		for g: Array in e.get("group", []):
+			lo = mini(lo, int(g[1]))
+			hi = maxi(hi, int(g[1]))
 	return Vector2i(lo, hi) if hi > 0 else Vector2i(0, 0)
 
 
