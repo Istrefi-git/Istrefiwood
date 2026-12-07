@@ -449,6 +449,7 @@ func _refresh_tracker() -> void:
 	var active: Array = c.quests.ids_with_status("active", c)
 	var compact: bool = ScreenScale.compact
 	var shown := 0
+	_add_run_lines()
 	for id: String in active:
 		if shown >= (2 if compact else TRACKER_MAX):
 			break
@@ -474,6 +475,14 @@ func _refresh_tracker() -> void:
 	holder.visible = _tracker.get_child_count() > 0
 	holder.offset_bottom = holder.offset_top
 	holder.reset_size()
+
+
+## Phase 9.5: the run through the dungeon or arena the hero is in.
+func _add_run_lines() -> void:
+	var lines: Array = GameState.run_lines() if GameState.has_method("run_lines") else []
+	for i in lines.size():
+		var line: Array = lines[i]
+		_tracker.add_child(UIStyle.make_label(str(line[0]), 14 if i == 0 else 12, line[1], 3))
 
 
 # -----------------------------------------------------------------------------

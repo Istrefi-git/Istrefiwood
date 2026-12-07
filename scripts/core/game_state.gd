@@ -12,6 +12,7 @@ const AUTOSAVE_INTERVAL := 20.0
 const EXPLORE_GOLD := 5.0
 const Crafting := preload("res://scripts/core/crafting.gd")
 const TutorialState := preload("res://scripts/core/tutorial_state.gd")
+const RunState := preload("res://scripts/core/run_state.gd")
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const WORLD_SCENE := "res://scenes/main.tscn"
 const AREA_SCENE := "res://scenes/area.tscn"
@@ -54,6 +55,9 @@ var pending_battle: Dictionary = {}
 var in_battle := false
 ## Spawn id -> Time.get_ticks_msec() when that monster was defeated.
 var defeated_spawns: Dictionary = {}
+## Phase 9.5: the active runs through dungeons and arenas (run_state.gd).
+## Saved, so a run survives saving and loading.
+var runs: Dictionary = {}
 ## Monsters do not aggro before this time (Time.get_ticks_msec()).
 var monster_grace_until := 0
 
@@ -122,6 +126,7 @@ func start_new_character(character_name: String, class_id: String) -> void:
 	data.setup_new(character_name, cls)
 	character = data
 	flags = {}
+	runs = {}
 	# Phase 8: a new character gets the tutorial (older saves never do).
 	TutorialState.begin(flags)
 	spawn_position = null
@@ -153,6 +158,14 @@ func load_saved_game() -> bool:
 	if current_area != "" and AreaRegistry.find(current_area) == null:
 		current_area = ""
 		spawn_position = null
+	# Runs (phase 9.5; older saves have none): only the run of the place the
+	# hero stands in can still be going.
+	runs = RunState.sanitize(data.get("runs", {}))
+	var here := RunState.root_of(current_area)
+	for root: String in runs.keys():
+		if root != here:
+			RunState.finish(runs, root)
+	_begin_run(here)
 	# Recipes for quests handed in and bosses beaten before phase 7.
 	character.sync_recipe_unlocks(flags)
 	in_dialogue = false
@@ -185,6 +198,7 @@ func save_game() -> bool:
 		"character": character.to_dict(),
 		"flags": flags,
 		"area": current_area,
+		"runs": runs,
 	}
 	if is_instance_valid(player_node) and player_node.is_inside_tree():
 		var p := player_node.global_position
@@ -438,7 +452,12 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 	c.tick_buffs()
 	match outcome:
 		"victory":
-			defeated_spawns[str(pending_battle.get("spawn_id", ""))] = Time.get_ticks_msec()
+			var spawn := str(pending_battle.get("spawn_id", ""))
+			defeated_spawns[spawn] = Time.get_ticks_msec()
+			var run_root := RunState.root_of_spawn(spawn)
+			if RunState.is_active(runs, run_root) and not RunState.clear(runs, run_root, spawn):
+				# Already won in this run (should not happen): no second reward.
+				rewards = {}
 			# Every monster of the fight counts (a group gives one kill each).
 			var kills: Array = rewards.get("kills", [])
 			if kills.is_empty():
@@ -463,11 +482,14 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 			report["levels_gained"] = c.add_xp(report["xp"])
 			report["skills_learned"] = c.recently_learned.duplicate()
 			report["skills_pending"] = c.pending_skills.duplicate()
+			report["run_completed"] = _check_run_done(run_root)
 		"defeat":
 			# Nothing is lost except the fight: wake up in the village, half restored.
 			c.set_health(maxi(1, roundi(c.get_max_health() * 0.5)))
 			c.set_mana(maxi(c.mana, roundi(c.get_max_mana() * 0.5)))
 			# Wake up in the nearest town (Frostheim up north, else Greenvale).
+			# The run is lost: the place starts over on the next visit.
+			_close_run(RunState.root_of(current_area), false)
 			spawn_position = null
 			current_area = AreaRegistry.home_town(current_area)
 	report["new_stats"] = _stat_snapshot()
@@ -515,6 +537,7 @@ func enter_area(area_id: String) -> void:
 		return
 	_changing_location = true
 	_respawn_place(current_area)
+	_switch_run(current_area, area_id)
 	flags["unlocked_" + area_id] = true
 	var first_visit: bool = not flags.has("visited_" + area_id)
 	flags["visited_" + area_id] = true
@@ -571,12 +594,14 @@ func leave_area() -> void:
 	var area := AreaRegistry.find(current_area)
 	_changing_location = true
 	_respawn_place(current_area)
+	var from_area := current_area
 	current_area = ""
 	spawn_position = null
 	if area:
 		current_area = str(area.parent) if AreaRegistry.find(str(area.parent)) != null else ""
 		var p: Vector2 = area.return_position
 		spawn_position = Vector3(p.x, 0, p.y)
+	_switch_run(from_area, current_area)
 	player_node = null
 	save_game()
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.4)
@@ -589,6 +614,10 @@ func leave_area() -> void:
 ## Bosses are remembered in the save (real time), other monsters only for
 ## this session.
 func is_spawn_available(spawn_id: String, respawn_seconds: float) -> bool:
+	# Inside a run: a monster beaten in this run stays beaten until it ends.
+	var run_root := RunState.root_of_spawn(spawn_id)
+	if RunState.is_active(runs, run_root):
+		return not RunState.is_cleared(runs, run_root, spawn_id)
 	var boss_time: Variant = flags.get("boss_time_" + spawn_id)
 	if boss_time != null and Time.get_unix_time_from_system() - float(boss_time) < respawn_seconds:
 		return false
@@ -603,6 +632,81 @@ func boss_respawn_left(spawn_id: String, respawn_seconds: float) -> float:
 	if boss_time == null:
 		return 0.0
 	return maxf(0.0, respawn_seconds - (Time.get_unix_time_from_system() - float(boss_time)))
+
+
+# -----------------------------------------------------------------------------
+# Runs (phase 9.5, run_state.gd)
+# -----------------------------------------------------------------------------
+
+## Moving from one place to another: leaving a run place ends its run
+## (completed or not), entering one starts a fresh run. Moving between the
+## levels of the same place keeps the run.
+func _switch_run(from_area: String, to_area: String) -> void:
+	var old_root := RunState.root_of(from_area)
+	var new_root := RunState.root_of(to_area)
+	if old_root != "" and old_root != new_root:
+		_close_run(old_root, true)
+	_begin_run(new_root)
+
+
+func _begin_run(root: String) -> void:
+	if root == "":
+		return
+	var counter := int(flags.get("run_count", 0)) + 1
+	if RunState.begin(runs, root, counter):
+		flags["run_count"] = counter
+		# A new run: every monster of the place is back (bosses too).
+		for spawn: String in RunState.spawns_of(root):
+			defeated_spawns.erase(spawn)
+			flags.erase("boss_time_" + spawn)
+
+
+## Ends a run. Leaving early (or falling) loses it; the next visit is fresh.
+func _close_run(root: String, left: bool) -> void:
+	if root == "" or not RunState.is_active(runs, root):
+		return
+	if left and not RunState.is_completed(runs, root):
+		var p := RunState.progress(runs, root)
+		if p.x > 0:
+			Events.notification_requested.emit("Du forlot %s før alt var ryddet. Neste besøk starter på nytt." % _place_name(root))
+	RunState.finish(runs, root)
+	for spawn: String in RunState.spawns_of(root):
+		defeated_spawns.erase(spawn)
+		flags.erase("boss_time_" + spawn)
+
+
+## After a won fight: the whole place cleared registers the run as done.
+func _check_run_done(root: String) -> bool:
+	if root == "" or not RunState.all_cleared(runs, root) or not RunState.complete(runs, root):
+		return false
+	flags["run_done_" + root] = int(flags.get("run_done_" + root, 0)) + 1
+	Events.notification_requested.emit("%s er ryddet! (fullført %d gang%s)" % [_place_name(root),
+		int(flags["run_done_" + root]), "" if int(flags["run_done_" + root]) == 1 else "er"])
+	return true
+
+
+## Fights won / fights in the run of the place the hero is in (0/0 = none).
+func run_progress() -> Vector2i:
+	var root := RunState.root_of(current_area)
+	if not RunState.is_active(runs, root):
+		return Vector2i.ZERO
+	return RunState.progress(runs, root)
+
+
+## Lines for the HUD tracker about the current run: [[text, colour], ...].
+func run_lines() -> Array:
+	var root := RunState.root_of(current_area)
+	if not RunState.is_active(runs, root):
+		return []
+	var p := RunState.progress(runs, root)
+	if RunState.is_completed(runs, root):
+		return [[_place_name(root), Color("e9c46a")], ["  Ryddet! Gå ut for en ny runde.", Color("7dffb2")]]
+	return [[_place_name(root), Color("e9c46a")], ["  %d / %d kamper vunnet" % [p.x, p.y], Color(1, 1, 1, 0.85)]]
+
+
+func _place_name(root: String) -> String:
+	var a := AreaRegistry.find(root)
+	return str(a.display_name) if a != null else root
 
 
 ## A beaten boss: "boss_<monster>" stays true for ever (quests, boss chests,

@@ -5,6 +5,9 @@ extends SceneTree
 ## NOTE: it creates test characters and therefore OVERWRITES the local save.
 
 const BattleController := preload("res://scripts/battle/battle_controller.gd")
+const RunState := preload("res://scripts/core/run_state.gd")
+const AreaRegistry := preload("res://scripts/data/area_registry.gd")
+const SaveSystem := preload("res://scripts/core/save_system.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 
@@ -58,6 +61,7 @@ func _run() -> void:
 	_test_rewards()
 	_test_flee_and_defeat()
 	_test_duel_unchanged()
+	_test_runs()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -349,3 +353,139 @@ func _test_duel_unchanged() -> void:
 			alternates = false
 	check(alternates, "duell: vekselvis tur (%s)" % "".join(seq))
 	check(c.enemy == c.enemies[0], "duell: `enemy` er den ene fienden")
+
+
+## A won fight at battle circle `spawn` (as the battle scene reports it).
+func _win_spawn(spawn: String) -> Dictionary:
+	var gs := _gs()
+	var e := _encounter(spawn)
+	gs.pending_battle = {"monster_id": str(e["monster"]), "level": int(e["level"]), "spawn_id": spawn}
+	var m: Resource = MonsterRegistry.find(str(e["monster"]))
+	var rewards := {"xp": CombatRules.monster_xp_reward(m, int(e["level"]), gs.character.level),
+		"gold": 10, "potions": 0, "items": [], "kills": [str(e["monster"])]}
+	return gs.finish_battle("victory", gs.character.health, gs.character.mana, 0, rewards)
+
+
+func _encounter(spawn: String) -> Dictionary:
+	for a: Resource in AreaRegistry.get_all():
+		for e: Dictionary in a.encounters:
+			if str(e["id"]) == spawn:
+				return e
+	return {}
+
+
+func _test_runs() -> void:
+	var gs := _gs()
+	gs.start_new_character("Run", "kriger")
+	for i in 24:
+		gs.character.add_xp(gs.character.xp_to_next_level)
+	# Which places share a run.
+	check(RunState.root_of("gruvedypet") == "gruve" and RunState.root_of("gruve") == "gruve", "gruva og gruvedypet er én run")
+	check(RunState.root_of("helligdom") == "skyggetempel", "helligdommen hører til tempelets run")
+	check(RunState.root_of("frostheim") == "" and RunState.root_of("skyggeskog") == "" and RunState.root_of("") == "",
+		"byer og villmark har ingen run")
+	var spawns: Array = RunState.spawns_of("gruve")
+	check(spawns.size() >= 15, "gruva har mange kamper (%d)" % spawns.size())
+
+	# Entering: a new active run with every monster in place.
+	gs.current_area = "skyggeskog"
+	gs._switch_run("skyggeskog", "gruve")
+	gs.current_area = "gruve"
+	check(RunState.is_active(gs.runs, "gruve"), "inngang lager en aktiv run")
+	var all_there := true
+	for sp: String in spawns:
+		if not gs.is_spawn_available(sp, 60.0):
+			all_there = false
+	check(all_there, "alle monstre er på plass ved start")
+
+	# A won fight stays won and pays once.
+	var first: String = RunState.spawns_of("gruve").filter(func(x): return _area_of(x) == "gruve")[0]
+	var r1 := _win_spawn(first)
+	check(int(r1["xp"]) > 0, "første seier gir XP")
+	check(not gs.is_spawn_available(first, 1.0), "beseiret monster blir borte (også etter respawn-tid)")
+	var r2 := _win_spawn(first)
+	check(int(r2["xp"]) == 0 and int(r2["gold"]) == 0, "samme kamp gir ingen ny belønning i samme run")
+
+	# Moving between the levels of the place keeps the run.
+	gs._switch_run("gruve", "gruvedypet")
+	gs.current_area = "gruvedypet"
+	gs._switch_run("gruvedypet", "gruve")
+	gs.current_area = "gruve"
+	check(RunState.is_active(gs.runs, "gruve") and not gs.is_spawn_available(first, 1.0),
+		"rombytte innen stedet beholder runen")
+
+	# Saving and loading in the middle of the run.
+	gs.save_game()
+	gs.runs = {}
+	gs.load_saved_game()
+	check(gs.current_area == "gruve" and RunState.is_cleared(gs.runs, "gruve", first), "lagring/lasting midt i run beholder framgang")
+	check(int(_win_spawn(first)["xp"]) == 0, "ingen belønning på nytt etter lasting")
+
+	# Leaving early resets the place.
+	gs._switch_run("gruve", "skyggeskog")
+	gs.current_area = "skyggeskog"
+	check(not RunState.is_active(gs.runs, "gruve"), "å forlate stedet avslutter runen")
+	gs._switch_run("skyggeskog", "gruve")
+	gs.current_area = "gruve"
+	check(gs.is_spawn_available(first, 60.0) and RunState.progress(gs.runs, "gruve").x == 0,
+		"neste besøk starter på nytt med alle monstre")
+
+	# Clearing the whole place registers the run as completed.
+	var done_flag := 0
+	var completed_at := -1
+	var list: Array = RunState.spawns_of("gruve")
+	for i in list.size():
+		var rep := _win_spawn(list[i])
+		if rep.get("run_completed", false):
+			completed_at = i
+	check(completed_at == list.size() - 1, "runen fullføres når siste kamp er vunnet")
+	check(int(gs.flags.get("run_done_gruve", 0)) == 1, "fullført run registreres")
+	check(not gs.is_spawn_available(list[0], 1.0), "monstrene kommer ikke tilbake mens man er inne")
+	check(not _win_spawn(list[-1]).get("run_completed", false), "fullføring telles bare én gang")
+	gs._switch_run("gruve", "skyggeskog")
+	gs._switch_run("skyggeskog", "gruve")
+	gs.current_area = "gruve"
+	check(gs.is_spawn_available(list[0], 60.0) and not RunState.is_completed(gs.runs, "gruve"),
+		"etter fullføring er neste besøk en ny run")
+	for sp: String in list:
+		_win_spawn(sp)
+	check(int(gs.flags.get("run_done_gruve", 0)) == 2, "stedet kan fullføres igjen (ingen tidsgrense)")
+
+	# Defeat: the run is lost, no reward.
+	gs._switch_run("gruve", "skyggeskog")
+	gs._switch_run("skyggeskog", "gruve")
+	gs.current_area = "gruve"
+	_win_spawn(list[0])
+	gs.pending_battle = {"monster_id": "gruvegoblin", "level": 20, "spawn_id": list[1]}
+	var xp_before: int = gs.character.xp
+	var lost: Dictionary = gs.finish_battle("defeat", 0, 0, 0, {})
+	check(int(lost["xp"]) == 0 and gs.character.xp == xp_before, "tap gir ingen belønning")
+	check(not RunState.is_active(gs.runs, "gruve") and gs.current_area != "gruve", "tap nullstiller runen")
+	gs.current_area = "skyggeskog"
+	gs._switch_run("skyggeskog", "gruve")
+	gs.current_area = "gruve"
+	check(gs.is_spawn_available(list[0], 60.0), "etter tap er alle monstre tilbake")
+
+	# Loading a save from another place drops stale runs; old saves load.
+	gs.save_game()
+	var data: Dictionary = SaveSystem.load_game()
+	data["area"] = "frostheim"
+	SaveSystem.save_game(data)
+	gs.load_saved_game()
+	check(gs.runs.is_empty(), "runs fra et annet sted forkastes ved lasting")
+	data["area"] = "gruvedypet"
+	data.erase("runs")
+	SaveSystem.save_game(data)
+	check(gs.load_saved_game() and RunState.is_active(gs.runs, "gruve"), "gammel lagring uten runs lastes (ny run startes)")
+	# Flee: the monster stays, nothing given.
+	gs.pending_battle = {"monster_id": "gruvegoblin", "level": 20, "spawn_id": list[0]}
+	gs.finish_battle("fled", gs.character.health, gs.character.mana, 0, {})
+	check(gs.is_spawn_available(list[0], 60.0), "flukt: monsteret står der fortsatt")
+
+
+func _area_of(spawn: String) -> String:
+	for a: Resource in AreaRegistry.get_all():
+		for e: Dictionary in a.encounters:
+			if str(e["id"]) == spawn:
+				return str(a.id)
+	return ""
