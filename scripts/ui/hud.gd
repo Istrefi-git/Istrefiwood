@@ -132,7 +132,7 @@ func _build_character_panel(root: Control) -> void:
 		style.content_margin_top = 6
 		style.content_margin_bottom = 6
 	panel.position = Vector2(10, 10) if compact else Vector2(14, 14)
-	panel.custom_minimum_size = Vector2(270 if compact else 300, 0)
+	panel.custom_minimum_size = Vector2(228 if compact else 300, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(panel)
 
@@ -142,11 +142,11 @@ func _build_character_panel(root: Control) -> void:
 
 	# Round portrait in the class colours with the hero's initial.
 	_portrait = Panel.new()
-	_portrait.custom_minimum_size = Vector2(44, 44) if compact else Vector2(56, 56)
+	_portrait.custom_minimum_size = Vector2(34, 34) if compact else Vector2(56, 56)
 	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_portrait)
-	_initial = UIStyle.make_label("", 28, UIStyle.PARCHMENT, 6)
+	_initial = UIStyle.make_label("", 20 if compact else 28, UIStyle.PARCHMENT, 6)
 	_initial.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -160,7 +160,7 @@ func _build_character_panel(root: Control) -> void:
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 6)
 	info.add_child(name_row)
-	_name_label = UIStyle.make_label("", 19, UIStyle.PARCHMENT, 5)
+	_name_label = UIStyle.make_label("", 16 if compact else 19, UIStyle.PARCHMENT, 5)
 	name_row.add_child(_name_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -200,9 +200,9 @@ func _make_stat_row(tag: String, color: Color) -> Array:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var tag_label := UIStyle.make_label(tag, 12, color.lightened(0.25), 3)
-	tag_label.custom_minimum_size = Vector2(58, 0)
+	tag_label.custom_minimum_size = Vector2(50 if ScreenScale.compact else 58, 0)
 	row.add_child(tag_label)
-	var bar := UIStyle.make_bar(color, 15)
+	var bar := UIStyle.make_bar(color, 12 if ScreenScale.compact else 15)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(bar)
 	var value := UIStyle.make_label("", 11, Color.WHITE, 3)
@@ -262,17 +262,25 @@ func _build_menu_button(root: Control) -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
-	var map_button := UIStyle.make_button("Kart", false, 16, Vector2(80, 40))
+	# Phones: slimmer buttons so they do not cover the world.
+	var c := ScreenScale.compact
+	var bh := 34.0 if c else 40.0
+	var bf := 15 if c else 16
+	if c:
+		row.offset_top = 8
+		row.offset_right = -8
+		row.add_theme_constant_override("separation", 6)
+	var map_button := UIStyle.make_button("Kart", false, bf, Vector2(64 if c else 80, bh))
 	map_button.name = "MapButton"
 	map_button.pressed.connect(open_map)
 	row.add_child(map_button)
-	var quests := UIStyle.make_button("Oppdrag", false, 16, Vector2(100, 40))
+	var quests := UIStyle.make_button("Oppdrag", false, bf, Vector2(84 if c else 100, bh))
 	quests.pressed.connect(open_quest_log)
 	row.add_child(quests)
-	var bag := UIStyle.make_button("Inventar", false, 16, Vector2(100, 40))
+	var bag := UIStyle.make_button("Inventar", false, bf, Vector2(84 if c else 100, bh))
 	bag.pressed.connect(open_inventory)
 	row.add_child(bag)
-	var button := UIStyle.make_button("Meny", false, 16, Vector2(92, 40))
+	var button := UIStyle.make_button("Meny", false, bf, Vector2(70 if c else 92, bh))
 	button.pressed.connect(toggle_menu)
 	row.add_child(button)
 
@@ -421,7 +429,7 @@ func _build_quest_tracker(root: Control) -> void:
 	holder.anchor_right = 1.0
 	holder.offset_left = -270
 	holder.offset_right = -14
-	holder.offset_top = 62
+	holder.offset_top = 48 if ScreenScale.compact else 62
 	holder.offset_bottom = 62
 	holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	holder.mouse_filter = Control.MOUSE_FILTER_STOP

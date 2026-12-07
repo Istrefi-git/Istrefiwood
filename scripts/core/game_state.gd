@@ -688,7 +688,18 @@ func _check_run_done(root: String) -> bool:
 	flags["run_done_" + root] = int(flags.get("run_done_" + root, 0)) + 1
 	Events.notification_requested.emit("%s er ryddet! (fullført %d gang%s)" % [_place_name(root),
 		int(flags["run_done_" + root]), "" if int(flags["run_done_" + root]) == 1 else "er"])
+	_record_clear(root)
 	return true
+
+
+## Quests that ask for a whole place (or arena) to be cleared move forward.
+func _record_clear(root: String) -> void:
+	if character == null:
+		return
+	for quest_id: String in character.quests.record_clear(root):
+		var q: Dictionary = QuestRegistry.find(quest_id)
+		Events.notification_requested.emit("Oppdrag: %s - %s ryddet" % [str(q.get("title", "")), _place_name(root)])
+	quests_changed.emit()
 
 
 ## Fights won / fights in the run of the place the hero is in (0/0 = none).
@@ -739,7 +750,10 @@ func arena_mark_done() -> void:
 func arena_room_finished() -> Dictionary:
 	if not in_arena():
 		return {}
+	var done_before := int(flags.get("run_done_" + current_area, 0))
 	var rep := ArenaRun.finish_room(runs, current_area, character, flags)
+	if int(flags.get("run_done_" + current_area, 0)) > done_before:
+		_record_clear(current_area)
 	if not rep.is_empty():
 		if int(rep.get("levels_gained", 0)) > 0:
 			_after_xp(int(rep["levels_gained"]))

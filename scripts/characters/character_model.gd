@@ -89,15 +89,21 @@ func apply_class(cls: Resource, combat: bool = false) -> void:
 	_build_torso()
 	_build_head()
 	_build_arms()
+	_in_gear = true
 	if gear.has("hansker"):
 		GearModel.gloves(self)
 	if gear.has("skjold"):
 		GearModel.shield(self)
 	if gear.has("tilbehor"):
 		GearModel.accessory(self)
+	_in_gear = false
 	if cls.has_cape:
 		_build_cape()
+	_in_gear = gear.has("vapen")
 	_build_weapon()
+	_in_gear = false
+	if gear_only:
+		_drop_marked(self)
 	merge_all()
 	animate(0.0, 0.0)
 
@@ -163,10 +169,12 @@ func _build_legs() -> void:
 				_cyl(knee, 0.074, 0.07, 0.06, LEATHER, Vector3(0, -0.08, 0))
 				_box(knee, Vector3(0.03, 0.2, 0.02), LEATHER, Vector3(0.05, -0.22, 0.05), Vector3(0, 0, 0))
 				_boot(knee, LEATHER_DARK, accent, false)
+	_in_gear = true
 	if gear.has("bukser"):
 		GearModel.legs(self)
 	if gear.has("stovler"):
 		GearModel.boots(self)
+	_in_gear = false
 
 
 func _boot(knee: Node3D, color: Color, trim: Color, armored: bool) -> void:
@@ -297,7 +305,9 @@ func _build_torso() -> void:
 					Vector3(cos(a) * 0.235 * b, 0.4, sin(a) * 0.2), Vector3(180, -rad_to_deg(a) - 90.0, 0))
 			_cyl(_body, 0.02, 0.02, 0.02, accent, Vector3(0, 0.56, 0.12), Vector3(80, 0, 0), true, 10)
 	if gear.has("brystpanser"):
+		_in_gear = true
 		GearModel.chest(self)
+		_in_gear = false
 
 
 ## Shared base: pelvis, waist and chest.
@@ -333,7 +343,9 @@ func _build_head() -> void:
 		# A worn helmet or hood replaces the class headgear.
 		_hair_cap(c, hair)
 		_bangs(c, hair, 4)
+		_in_gear = true
 		GearModel.head(self, c)
+		_in_gear = false
 		return
 	match cls.headgear:
 		CharacterClass.Headgear.HORNED_HELM:
@@ -804,6 +816,9 @@ func _build_sword_and_shield() -> void:
 		Vector3(-rad_to_deg(_l_shoulder_pose + _l_elbow_pose), 0, 0))
 	var shield := _pivot(Vector3.ZERO, mount, Vector3(0, -78, 0))
 	var w := 0.46
+	# Gear icons: the shield is its own item, separate from the sword.
+	var sword_kept := _in_gear
+	_in_gear = gear.has("skjold")
 	var face: Color = cls.secondary_color
 	if gear.has("skjold"):
 		face = gear["skjold"]["col"]
@@ -826,6 +841,7 @@ func _build_sword_and_shield() -> void:
 		_box(shield, Vector3(0.016, 0.06, 0.012), accent,
 			Vector3(cos(deg_to_rad(a)) * 0.1, 0.12 + sin(deg_to_rad(a)) * 0.1, 0.032), Vector3(0, 0, a - 90.0), true)
 	_sph(shield, 0.03, Color("f6f2e8"), Vector3(0, 0.12, 0.04), Vector3(1, 1, 0.6), true, 8)
+	_in_gear = sword_kept
 
 
 # -----------------------------------------------------------------------------

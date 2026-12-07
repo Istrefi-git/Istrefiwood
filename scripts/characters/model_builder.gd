@@ -9,6 +9,10 @@ static var _metal_material: StandardMaterial3D
 
 ## Every pivot created with _pivot(); merged by merge_all().
 var _segments: Array[Node3D] = []
+## Gear icons (gear_icons.gd): keep only the parts built while _in_gear is
+## set (the worn gear), drop the body, hair, cape and class weapon.
+var gear_only := false
+var _in_gear := false
 
 
 func _pivot(pos: Vector3, parent: Node3D, rot_deg: Vector3 = Vector3.ZERO) -> Node3D:
@@ -40,8 +44,20 @@ func _add(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, rot_deg: Vecto
 	mi.scale = scl
 	mi.set_meta("metal", metal)
 	mi.set_meta("glow", emission > 0.0)
+	if gear_only and not _in_gear:
+		mi.set_meta("drop", true)
 	parent.add_child(mi)
 	return mi
+
+
+## Removes every part marked "drop" (gear_only models), before merging.
+func _drop_marked(node: Node) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D and child.get_meta("drop", false):
+			node.remove_child(child)
+			child.free()
+		else:
+			_drop_marked(child)
 
 
 func _box(parent: Node3D, size: Vector3, color: Color, pos: Vector3,

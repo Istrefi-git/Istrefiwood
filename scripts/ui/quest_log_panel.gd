@@ -193,6 +193,9 @@ func _build_detail(parent: Control, id: String) -> void:
 		bar.value = have
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(bar)
+	# A clue that points the way without giving the solution.
+	if str(q.get("hint", "")) != "" and status != "completed":
+		_label(col, "Hint: " + str(q["hint"]), 14, Color("ffd9a0"), DETAIL_WIDTH)
 	match status:
 		"ready":
 			_label(col, "Klar! Gå til %s for å levere." % turn_in, 15, Color("7dffb2"), DETAIL_WIDTH)

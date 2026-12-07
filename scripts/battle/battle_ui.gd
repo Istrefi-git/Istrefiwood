@@ -21,7 +21,7 @@ const QuestLog := preload("res://scripts/core/quest_log.gd")
 const UTILITY_ACTIONS := ["defend", "potion", "mana_potion", "flee"]
 const MAX_ATTACK_SLOTS := 4
 const LOG_LINES := 4
-const LOG_LINES_COMPACT := 3
+const LOG_LINES_COMPACT := 2
 
 var _root: Control
 var _player_hp: ProgressBar
@@ -93,11 +93,14 @@ func _card(anchor_right: bool) -> VBoxContainer:
 	style.content_margin_top = 10
 	style.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", style)
-	var width := 310.0 if ScreenScale.compact else 340.0
-	var margin := 10.0 if ScreenScale.compact else 14.0
+	var width := 240.0 if ScreenScale.compact else 340.0
+	var margin := 8.0 if ScreenScale.compact else 14.0
 	if ScreenScale.compact:
-		style.content_margin_top = 6
-		style.content_margin_bottom = 8
+		# Phones: slim cards so the fight itself stays visible.
+		style.content_margin_left = 10
+		style.content_margin_right = 10
+		style.content_margin_top = 4
+		style.content_margin_bottom = 5
 	panel.custom_minimum_size = Vector2(width, 0)
 	if anchor_right:
 		panel.anchor_left = 1.0
@@ -113,19 +116,19 @@ func _card(anchor_right: bool) -> VBoxContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 2 if ScreenScale.compact else 4)
 	panel.add_child(box)
 	return box
 
 
 func _bar_row(parent: Control, tag: String, color: Color, height: float) -> Array:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 6 if ScreenScale.compact else 8)
 	parent.add_child(row)
 	var label := UIStyle.make_label(tag, 14, color.lightened(0.3), 3)
-	label.custom_minimum_size = Vector2(52, 0)
+	label.custom_minimum_size = Vector2(44 if ScreenScale.compact else 52, 0)
 	row.add_child(label)
-	var bar := UIStyle.make_bar(color, height)
+	var bar := UIStyle.make_bar(color, height * (0.8 if ScreenScale.compact else 1.0))
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(bar)
 	var text := UIStyle.make_label("", 13, Color.WHITE, 3)
@@ -141,11 +144,12 @@ func _build_player_card(player: RefCounted, cls: Resource) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	box.add_child(top)
+	var compact := ScreenScale.compact
 	var portrait := Panel.new()
-	portrait.custom_minimum_size = Vector2(46, 46)
+	portrait.custom_minimum_size = Vector2(32, 32) if compact else Vector2(46, 46)
 	portrait.add_theme_stylebox_override("panel", UIStyle.panel(cls.primary_color.darkened(0.1), cls.aura_color, 24, 3))
 	top.add_child(portrait)
-	var initial := UIStyle.make_label(player.display_name.substr(0, 1).to_upper(), 24, UIStyle.PARCHMENT, 5)
+	var initial := UIStyle.make_label(player.display_name.substr(0, 1).to_upper(), 18 if compact else 24, UIStyle.PARCHMENT, 5)
 	initial.set_anchors_preset(Control.PRESET_FULL_RECT)
 	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -153,7 +157,7 @@ func _build_player_card(player: RefCounted, cls: Resource) -> void:
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	top.add_child(names)
-	names.add_child(UIStyle.make_label(player.display_name, 21, UIStyle.PARCHMENT, 5))
+	names.add_child(UIStyle.make_label(player.display_name, 17 if compact else 21, UIStyle.PARCHMENT, 5))
 	_class_name = cls.display_name
 	_player_sub = UIStyle.make_label("Nivå %d  %s" % [player.level, cls.display_name], 14, cls.aura_color.lightened(0.3), 3)
 	names.add_child(_player_sub)
@@ -165,6 +169,8 @@ func _build_player_card(player: RefCounted, cls: Resource) -> void:
 	_player_mana_text = mana[1]
 	_player_potions = UIStyle.make_label("", 14, Color("ff9b9b"), 3)
 	box.add_child(_player_potions)
+	# Phones: the potion count is already on the Helsedrikk button.
+	_player_potions.visible = not compact
 
 
 func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) -> void:
@@ -187,6 +193,8 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 	var shown_name: String = ("ELITE " if bool(enemy.get("elite")) else "") + str(monster.display_name)
 	var name_len: int = shown_name.length() + (5 if monster.is_boss else 0)
 	var name_size := 22 if name_len <= 18 else (19 if name_len <= 22 else 16)
+	if ScreenScale.compact:
+		name_size = 17 if name_len <= 18 else 15
 	_enemy_name = UIStyle.make_label(shown_name.to_upper(), name_size,
 		Color("ffb060") if bool(enemy.get("elite")) else UIStyle.PARCHMENT, 5)
 	top.add_child(_enemy_name)
@@ -222,8 +230,8 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 ## Group fights: one small card per enemy down the right side. Tap a card to
 ## aim at that enemy; the target has a gold frame and "MÅL".
 func _build_enemy_list(enemies: Array, player_level: int) -> void:
-	var margin := 10.0 if ScreenScale.compact else 14.0
-	var width := 250.0 if ScreenScale.compact else 290.0
+	var margin := 8.0 if ScreenScale.compact else 14.0
+	var width := 210.0 if ScreenScale.compact else 290.0
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 4 if ScreenScale.compact else 6)
 	list.anchor_left = 1.0
@@ -259,14 +267,14 @@ func _build_enemy_list(enemies: Array, player_level: int) -> void:
 		tag.custom_minimum_size = Vector2(18, 0)
 		top.add_child(tag)
 		var label_text: String = ("BOSS " if m.is_boss else ("ELITE " if bool(e.get("elite")) else "")) + str(m.display_name).to_upper()
-		var name_label := UIStyle.make_label(label_text, 15 if label_text.length() > 16 else 17,
+		var name_label := UIStyle.make_label(label_text, (14 if ScreenScale.compact else 15) if label_text.length() > 16 else (15 if ScreenScale.compact else 17),
 			Color("ffb060") if bool(e.get("elite")) else UIStyle.PARCHMENT, 4)
 		top.add_child(name_label)
 		var lvl := UIStyle.make_label("NIVÅ %d" % e.level, 14, CombatRules.difficulty_color(e.level, player_level), 3)
 		lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		top.add_child(lvl)
-		var bar := UIStyle.make_bar(Color("c0392b") if m.is_boss else UIStyle.HP_COLOR, 13 if ScreenScale.compact else 15)
+		var bar := UIStyle.make_bar(Color("c0392b") if m.is_boss else UIStyle.HP_COLOR, 11 if ScreenScale.compact else 15)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(bar)
 		var text := UIStyle.make_label("", 12, Color.WHITE, 3)
@@ -361,10 +369,10 @@ func set_enemy_down(index: int) -> void:
 func _build_banner() -> void:
 	_banner = PanelContainer.new()
 	var style := UIStyle.panel(Color(0.1, 0.07, 0.05, 0.85), UIStyle.GOLD, 18, 2)
-	style.content_margin_left = 26
-	style.content_margin_right = 26
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.content_margin_left = 16 if ScreenScale.compact else 26
+	style.content_margin_right = 16 if ScreenScale.compact else 26
+	style.content_margin_top = 2 if ScreenScale.compact else 6
+	style.content_margin_bottom = 2 if ScreenScale.compact else 6
 	_banner.add_theme_stylebox_override("panel", style)
 	_banner.anchor_left = 0.5
 	_banner.anchor_right = 0.5
@@ -372,17 +380,18 @@ func _build_banner() -> void:
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_banner)
-	_banner_label = UIStyle.make_label("", 26, UIStyle.GOLD, 5)
+	_banner_label = UIStyle.make_label("", 19 if ScreenScale.compact else 26, UIStyle.GOLD, 5)
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(_banner_label)
 	_banner.visible = false
 	# Shown under the banner while the player picks a target.
-	_cancel_button = UIStyle.make_button("Avbryt", false, 20, Vector2(150, 44))
+	_cancel_button = UIStyle.make_button("Avbryt", false, 16 if ScreenScale.compact else 20,
+		Vector2(120, 34) if ScreenScale.compact else Vector2(150, 44))
 	_cancel_button.anchor_left = 0.5
 	_cancel_button.anchor_right = 0.5
-	_cancel_button.offset_left = -75
-	_cancel_button.offset_right = 75
-	_cancel_button.offset_top = (62 if ScreenScale.compact else 80)
+	_cancel_button.offset_left = -60 if ScreenScale.compact else -75
+	_cancel_button.offset_right = 60 if ScreenScale.compact else 75
+	_cancel_button.offset_top = (44 if ScreenScale.compact else 80)
 	_cancel_button.visible = false
 	_cancel_button.pressed.connect(func() -> void: aim_cancelled.emit())
 	_root.add_child(_cancel_button)
@@ -398,11 +407,11 @@ func _build_log_and_actions(skills: Array) -> void:
 	var half_width := minf(430.0, ScreenScale.ui_size.x * 0.5 - 10.0)
 	bottom.offset_left = -half_width
 	bottom.offset_right = half_width
-	bottom.offset_top = -190 if compact else -262
-	bottom.offset_bottom = -8 if compact else -14
+	bottom.offset_top = -140 if compact else -262
+	bottom.offset_bottom = -6 if compact else -14
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.add_theme_constant_override("separation", 5 if compact else 8)
+	bottom.add_theme_constant_override("separation", 4 if compact else 8)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bottom)
 
@@ -411,7 +420,7 @@ func _build_log_and_actions(skills: Array) -> void:
 	ls.content_margin_top = 4 if compact else 8
 	ls.content_margin_bottom = 4 if compact else 8
 	log_panel.add_theme_stylebox_override("panel", ls)
-	log_panel.custom_minimum_size = Vector2(0, 62 if compact else 104)
+	log_panel.custom_minimum_size = Vector2(0, 40 if compact else 104)
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(log_panel)
 	_log_box = VBoxContainer.new()
@@ -435,13 +444,13 @@ func _build_log_and_actions(skills: Array) -> void:
 		var skill: Resource = skills[i]
 		var id := "skill_%d" % i
 		_add_button(attack_row, id, "%d  %s" % [i + 1, skill.display_name], true,
-			Vector2(attack_width, 58 if compact else 70), skill.description)
+			Vector2(attack_width, 42 if compact else 70), skill.description)
 	var util_titles := {"defend": "Forsvar", "potion": "Helsedrikk", "mana_potion": "Manadrikk", "flee": "Flykt"}
 	var util_width := (half_width * 2.0 - 8.0 * (UTILITY_ACTIONS.size() - 1)) / UTILITY_ACTIONS.size()
 	for i in UTILITY_ACTIONS.size():
 		var id: String = UTILITY_ACTIONS[i]
 		_add_button(util_row, id, "%d  %s" % [MAX_ATTACK_SLOTS + i + 1, util_titles[id]], false,
-			Vector2(util_width, 42 if compact else 50), "")
+			Vector2(util_width, 30 if compact else 50), "")
 	_button_subtitles["defend"].text = "Mindre skade"
 	_button_subtitles["flee"].text = "Forlat"
 
@@ -459,12 +468,14 @@ func _add_button(row: HBoxContainer, id: String, title_text: String, dark: bool,
 	var box: BoxContainer = VBoxContainer.new() if dark else HBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", -2 if dark else 10)
+	box.add_theme_constant_override("separation", (-4 if ScreenScale.compact else -2) if dark else 10)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
 	var size := 19 if title_text.length() <= 14 else (17 if title_text.length() <= 18 else 15)
 	if not dark:
 		size = 17
+	if ScreenScale.compact:
+		size = 15 if title_text.length() <= 16 else 14
 	var title := UIStyle.make_label(title_text, size, UIStyle.TEXT_DARK if dark else UIStyle.PARCHMENT, 0 if dark else 3)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -547,7 +558,7 @@ func hide_banner() -> void:
 
 
 func add_log(text: String, color: Color = UIStyle.PARCHMENT) -> void:
-	var line := UIStyle.make_label(text, 15 if ScreenScale.compact else 16, color, 3)
+	var line := UIStyle.make_label(text, 14 if ScreenScale.compact else 16, color, 3)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_box.add_child(line)
 	while _log_box.get_child_count() > (LOG_LINES_COMPACT if ScreenScale.compact else LOG_LINES):

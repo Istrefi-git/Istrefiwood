@@ -7,6 +7,7 @@ const MonsterCurve := preload("res://scripts/data/monster_curve.gd")
 const MaterialDrops := preload("res://scripts/data/material_drops.gd")
 
 ## Gear the hero's class can wear is this many times as likely in a pool.
+## (Phase 9.5: gear for other classes no longer drops at all, see usable().)
 const CLASS_BIAS := 3.0
 ## Level-based gear drops ("gear" in catalogue loot) pick items whose level
 ## is at most this many levels below the monster (and never above it).
@@ -34,6 +35,8 @@ static func roll(monster: Resource, level: int, rng: RandomNumberGenerator, char
 					or not character.quests.needs_item(item_id, character):
 				continue
 		if rng.randf() >= float(drop.get("chance", 0.0)):
+			continue
+		if not usable(item_id, character):
 			continue
 		var count_range: Array = drop.get("count", [1, 1])
 		_add(result["items"], item_id, rng.randi_range(int(count_range[0]), int(count_range[1])))
@@ -87,13 +90,26 @@ static func pick_level_gear(level: int, rarity_weights: Array, rng: RandomNumber
 	return ""
 
 
+## True if the hero can wear this item (anything that is not gear, and gear
+## without a class list, counts as usable). Without a hero: always true.
+## Loot only ever hands out gear the hero's own class can use, so the bag
+## does not fill up with swords for a mage.
+static func usable(item_id: String, character: RefCounted) -> bool:
+	if character == null:
+		return true
+	var item: RefCounted = ItemRegistry.find(item_id)
+	if item == null or not item.is_equipment() or item.classes.is_empty():
+		return true
+	return str(character.class_id) in item.classes
+
+
 static func _pick(pool: Array, rng: RandomNumberGenerator, character: RefCounted) -> String:
 	var weights: Array[float] = []
 	var total := 0.0
 	for entry: Array in pool:
 		var w := float(entry[1])
 		var item: RefCounted = ItemRegistry.find(str(entry[0]))
-		if item == null:
+		if item == null or not usable(str(entry[0]), character):
 			w = 0.0
 		elif character != null and (item.classes.is_empty() or character.class_id in item.classes):
 			w *= CLASS_BIAS

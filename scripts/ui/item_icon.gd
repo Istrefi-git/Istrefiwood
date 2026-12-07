@@ -4,6 +4,7 @@ extends Control
 ## count and an "equipped" mark.
 
 const ItemData := preload("res://scripts/data/item_data.gd")
+const GearIcons := preload("res://scripts/ui/gear_icons.gd")
 
 var item: RefCounted = null
 var count := 1
@@ -27,6 +28,24 @@ func set_item(new_item: RefCounted, new_count: int = 1) -> void:
 	queue_redraw()
 
 
+func _notification(what: int) -> void:
+	# Gear icons are photographed from the 3D gear in the background: redraw
+	# when ours is ready.
+	if what == NOTIFICATION_ENTER_TREE:
+		var inst := GearIcons.instance()
+		if inst != null and not inst.icon_ready.is_connected(_on_icon_ready):
+			inst.icon_ready.connect(_on_icon_ready)
+	elif what == NOTIFICATION_EXIT_TREE:
+		var inst := GearIcons._instance
+		if is_instance_valid(inst) and inst.icon_ready.is_connected(_on_icon_ready):
+			inst.icon_ready.disconnect(_on_icon_ready)
+
+
+func _on_icon_ready(key: String) -> void:
+	if item != null and GearIcons.key_of(item) == key:
+		queue_redraw()
+
+
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var frame: Color = item.rarity_color() if item != null else Color(0.55, 0.45, 0.3, 0.6)
@@ -44,7 +63,13 @@ func _draw() -> void:
 		return
 	var inset := size.x * 0.16
 	var area := Rect2(Vector2(inset, inset), size - Vector2(inset, inset) * 2.0)
-	_draw_shape(item.icon, item.color, area)
+	var tex: Texture2D = GearIcons.texture_for(item)
+	if tex != null:
+		# The real 3D gear (as worn), a little larger than the drawn shapes.
+		var pad := size.x * 0.07
+		draw_texture_rect(tex, Rect2(Vector2(pad, pad), size - Vector2(pad, pad) * 2.0), false)
+	else:
+		_draw_shape(item.icon, item.color, area)
 	if dimmed:
 		draw_rect(r.grow(-2), Color(0.12, 0.0, 0.0, 0.55))
 	if block_text != "":

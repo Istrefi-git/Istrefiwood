@@ -10,6 +10,7 @@ const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const SaveSystem := preload("res://scripts/core/save_system.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
+const QuestRegistry := preload("res://scripts/data/quest_catalog.gd")
 
 var fails := 0
 var checks := 0
@@ -66,6 +67,8 @@ func _run() -> void:
 	_test_arena()
 	_test_fight_layout()
 	_test_aim_rule()
+	_test_clear_quests()
+	_test_class_loot()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -707,3 +710,68 @@ func _test_aim_rule() -> void:
 	check(not solo.needs_target("attack"), "en-mot-en-kamp: ingen målvalg")
 	var aoe: Resource = load("res://data/skills/virvelvind.tres")
 	check(BattleController.is_area_skill(aoe), "virvelvind treffer alle og trenger ikke mål")
+
+
+## Quests that ask for a whole place to be cleared count only a full clear.
+func _test_clear_quests() -> void:
+	var gs := _gs()
+	gs.start_new_character("Rydder", "kriger")
+	var c: RefCounted = gs.character
+	for i in 3:
+		c.add_xp(c.xp_to_next_level)
+	c.quests.states["problemer_i_skogen"] = {"state": "completed", "progress": [5]}
+	check(c.quests.status("huset_ma_ryddes", c) == "available", "rydde-oppdraget tilbys etter goblinoppdraget")
+	check(c.quests.accept("huset_ma_ryddes", c), "rydde-oppdraget kan godtas")
+	gs.runs = {}
+	RunState.begin(gs.runs, "forlatt_hus")
+	var spawns: Array = RunState.spawns_of("forlatt_hus")
+	RunState.clear(gs.runs, "forlatt_hus", str(spawns[0]))
+	check(not gs._check_run_done("forlatt_hus"), "én kamp vunnet er ikke ryddet")
+	check(c.quests.status("huset_ma_ryddes", c) == "active", "halvveis teller ikke")
+	for sp in spawns:
+		RunState.clear(gs.runs, "forlatt_hus", str(sp))
+	check(gs._check_run_done("forlatt_hus"), "alle kamper vunnet: huset er ryddet")
+	check(c.quests.status("huset_ma_ryddes", c) == "ready", "rydde-oppdraget er klart til levering")
+	check(c.quests.record_clear("ulvehiet").is_empty(), "et annet sted teller ikke")
+	# Arenas count when the last room is done.
+	c.quests.states["arenaens_prove"] = {"state": "active", "progress": [0]}
+	check(c.quests.record_clear("provearenaen") == ["arenaens_prove"], "fullført arena teller for arenaoppdraget")
+	# Every clear quest names a place with fights of its own.
+	var places := 0
+	for id: String in QuestRegistry.QUESTS:
+		for o: Dictionary in QuestRegistry.QUESTS[id]["objectives"]:
+			if str(o["type"]) == "clear":
+				places += 1
+				check(not RunState.spawns_of(str(o["area"])).is_empty(), "%s: %s har kamper" % [id, o["area"]])
+	check(places >= 8, "mange oppdrag handler om å rydde steder (%d)" % places)
+
+
+## Loot never hands out gear the hero's class cannot wear.
+func _test_class_loot() -> void:
+	var gs := _gs()
+	gs.start_new_character("Mag", "magiker")
+	var c: RefCounted = gs.character
+	var Loot: GDScript = load("res://scripts/core/loot.gd")
+	var ItemRegistry: GDScript = load("res://scripts/data/item_registry.gd")
+	check(not Loot.usable("jernstorsverd", c) and Loot.usable("manesolvstav", c), "magikeren kan ikke bruke storsverd, men stav")
+	check(Loot.usable("helsedrikk", c), "drikker passer alle")
+	var rng := RandomNumberGenerator.new()
+	var wrong := []
+	var gear := 0
+	for i in 400:
+		rng.seed = i
+		var id: String = Loot.pick_level_gear(10 + i % 30, [1, 1, 1], rng, c)
+		if id == "":
+			continue
+		gear += 1
+		if not Loot.usable(id, c):
+			wrong.append(id)
+	check(gear > 100, "det faller fortsatt utstyr (%d)" % gear)
+	check(wrong.is_empty(), "bare utstyr for egen klasse faller %s" % [wrong.slice(0, 5)])
+	var m: Resource = MonsterRegistry.find("goblin")
+	for i in 200:
+		rng.seed = 1000 + i
+		for pair: Array in Loot.roll(m, 3, rng, c)["items"]:
+			if not Loot.usable(str(pair[0]), c):
+				wrong.append(pair[0])
+	check(wrong.is_empty(), "goblin-loot gir ikke krigerutstyr til magikeren %s" % [wrong.slice(0, 5)])

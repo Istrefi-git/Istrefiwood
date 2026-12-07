@@ -190,7 +190,7 @@ static func _boss_treasure(monster: String, character: RefCounted) -> String:
 			for id: String in GearCatalog.set_items(_class_set(character.class_id)):
 				if not _owns(character, id):
 					return id
-		elif ItemRegistry.exists(entry) and not _owns(character, entry):
+		elif ItemRegistry.exists(entry) and not _owns(character, entry) and Loot.usable(entry, character):
 			return entry
 	return ""
 
@@ -217,6 +217,8 @@ static func _rare_near(level: int, character: RefCounted, rng: RandomNumberGener
 		var r: Dictionary = GearCatalog.RARE[id]
 		var l := int(r["level"])
 		if r.has("set") or l > level + 3 or l < level - 12 or _owns(character, id):
+			continue
+		if not Loot.usable(id, character):
 			continue
 		pool.append(id)
 	if pool.is_empty():

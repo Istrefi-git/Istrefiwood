@@ -838,6 +838,11 @@ func _test_quests() -> void:
 				"visit":
 					if AreaRegistry.find(str(o["area"])) == null:
 						bad.append("%s: area %s" % [id, o["area"]])
+				"clear":
+					# Must be a place that holds a run of its own (its root).
+					var RunState: GDScript = load("res://scripts/core/run_state.gd")
+					if AreaRegistry.find(str(o["area"])) == null or RunState.root_of(str(o["area"])) != str(o["area"]):
+						bad.append("%s: clear %s" % [id, o["area"]])
 				_:
 					bad.append("%s: type %s" % [id, o["type"]])
 		var r: Dictionary = q.get("rewards", {})

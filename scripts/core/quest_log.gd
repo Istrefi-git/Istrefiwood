@@ -94,6 +94,13 @@ func record_visit(area_id: String) -> Array:
 	return _count("visit", "area", area_id)
 
 
+## The hero cleared a whole place (every fight of a dungeon, cave or house
+## in one run, or every room of an arena). `area_id` is the place's run root
+## (run_state.gd). Returns the quests that moved forward.
+func record_clear(area_id: String) -> Array:
+	return _count("clear", "area", area_id)
+
+
 func _count(type: String, key: String, value: String) -> Array:
 	var changed: Array = []
 	for quest_id: String in states.keys():
