@@ -29,7 +29,7 @@ const COLOR_READY := Color(0.4, 1.0, 0.35, 1)
 ## Shop opened from the conversation (shop_catalog.gd, "" = none).
 @export var shop_id := ""
 ## XP for the very first conversation (only if first_lines are given).
-@export var xp_reward := 25
+@export var xp_reward := 0
 ## Said the first time (leave empty for no special first meeting).
 @export var first_lines := PackedStringArray([
 	"Å, et nytt ansikt i Greenvale! Velkommen, reisende. Veien må ha vært lang.",
@@ -177,8 +177,10 @@ func _on_dialogue_finished(source: Node) -> void:
 		"first":
 			_has_talked = true
 			GameState.set_flag("met_" + npc_id)
-			GameState.add_xp(xp_reward)
-			Events.notification_requested.emit("+%d XP  -  Møtte %s" % [xp_reward, display_name])
+			# Phase 9.5: no XP for talking; only a rare story moment gives a little.
+			if xp_reward > 0:
+				GameState.add_xp(xp_reward)
+				Events.notification_requested.emit("+%d XP  -  %s" % [xp_reward, display_name])
 		"turn_in":
 			var report := GameState.turn_in_quest(str(pending["quest"]))
 			if not report.is_empty():

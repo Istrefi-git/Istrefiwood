@@ -62,6 +62,7 @@ func _run() -> void:
 	_test_flee_and_defeat()
 	_test_duel_unchanged()
 	_test_runs()
+	_test_xp_balance()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -489,3 +490,46 @@ func _area_of(spawn: String) -> String:
 			if str(e["id"]) == spawn:
 				return str(a.id)
 	return ""
+
+
+func _test_xp_balance() -> void:
+	var gs := _gs()
+	var QuestLog = load("res://scripts/core/quest_log.gd")
+	var QuestCatalog = load("res://scripts/data/quest_catalog.gd")
+	var NPCScript = load("res://scripts/npc/npc.gd")
+	# Talking gives no XP.
+	var npc: Node = NPCScript.new()
+	check(int(npc.get("xp_reward")) == 0, "samtale gir 0 XP som standard")
+	npc.free()
+	var talk_xp := 0
+	for a: Resource in AreaRegistry.get_all():
+		for n: Dictionary in a.npcs:
+			talk_xp += int(n.get("xp", 0)) + int(n.get("story_xp", 0))
+	check(talk_xp == 0, "ingen NPC gir XP for å snakke (%d)" % talk_xp)
+	# Quest XP follows level and kind.
+	var no_tier: Array = []
+	for id: String in QuestCatalog.QUESTS:
+		if QuestLog.quest_tier(id) == "":
+			no_tier.append(id)
+	check(no_tier.is_empty(), "alle oppdrag har en XP-type (%s)" % str(no_tier))
+	check(QuestLog.quest_xp("templets_siste_vokter") > QuestLog.quest_xp("isdragens_unge")
+		and QuestLog.quest_xp("isdragens_unge") > QuestLog.quest_xp("ulvepels_til_vinteren"),
+		"hovedoppdrag > vanskelig > enkelt")
+	check(QuestLog.quest_xp("gruvens_herre") > QuestLog.quest_xp("den_savnede_gruvearbeideren") * 2,
+		"slutten av en kjede gir bonus")
+	check(QuestLog.quest_xp("ulveproblemet") > QuestLog.quest_xp("et_nytt_ansikt"), "XP stiger med nivå")
+	var CD = load("res://scripts/core/character_data.gd")
+	var kill: float = CD.xp_required_for_level(4) / 12.0
+	check(QuestLog.quest_xp("ulveproblemet") >= kill * 4, "et enkelt oppdrag er verdt flere kamper")
+	# Accepting gives nothing; handing in pays once (also after save/load).
+	gs.start_new_character("Xp", "jeger")
+	var xp0: int = gs.character.xp
+	gs.accept_quest("et_nytt_ansikt")
+	check(gs.character.xp == xp0 and gs.character.level == 1, "å ta et oppdrag gir ingen XP")
+	gs.record_talk("vakt")
+	var rep: Dictionary = gs.turn_in_quest("et_nytt_ansikt")
+	check(int(rep.get("xp", 0)) == QuestLog.quest_xp("et_nytt_ansikt"), "levering gir oppdragets XP")
+	var after: int = gs.character.xp
+	check(gs.turn_in_quest("et_nytt_ansikt").is_empty() and gs.character.xp == after, "kan ikke levere to ganger")
+	gs.load_saved_game()
+	check(gs.turn_in_quest("et_nytt_ansikt").is_empty() and gs.character.xp == after, "ingen ny belønning etter lasting")

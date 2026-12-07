@@ -149,7 +149,8 @@ func _add_npc(n: Dictionary) -> void:
 	npc.set("display_name", str(n.get("name", "Reisende")))
 	npc.set("npc_id", str(n.get("id", "")))
 	npc.set("look", str(n.get("look", "bonde")))
-	npc.set("xp_reward", int(n.get("xp", 40)))
+	# Phase 9.5: talking gives no XP (only a rare story moment, "story_xp").
+	npc.set("xp_reward", int(n.get("story_xp", 0)))
 	npc.set("first_lines", PackedStringArray(n.get("first", [])))
 	npc.set("repeat_lines", PackedStringArray(n.get("lines", ["Hei, reisende."])))
 	if n.has("shop"):

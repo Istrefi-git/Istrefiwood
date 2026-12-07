@@ -56,7 +56,7 @@ const AREAS := {
 			{"text": "Frostfjellene", "position": Vector2(-3.6, -21.5), "rot": 30.0},
 		],
 		"npcs": [
-			{"id": "torvik", "name": "Vaktkaptein Torvik", "look": "nordvakt", "position": Vector2(3.6, 22.6), "rot": 210.0, "xp": 80,
+			{"id": "torvik", "name": "Vaktkaptein Torvik", "look": "nordvakt", "position": Vector2(3.6, 22.6), "rot": 210.0,
 				"first": [
 					"Stans der! ... Å, en reisende fra sør. Det er sjelden noen kommer seg over passet i disse dager.",
 					"Jeg er Torvik, kaptein for byvakten i Frostheim. Velkommen innenfor murene, {navn}.",
@@ -68,7 +68,7 @@ const AREAS := {
 					"Nordporten fører til Frostfjellene. Der oppe overlever bare de sterkeste.",
 					"Jarlen holder hoff i langhuset ved torget. Hun lytter til folk som har gjort seg fortjent til det.",
 				]},
-			{"id": "eivind", "name": "Vakt Eivind", "look": "nordvakt", "position": Vector2(3.8, -25.6), "rot": 200.0, "xp": 30,
+			{"id": "eivind", "name": "Vakt Eivind", "look": "nordvakt", "position": Vector2(3.8, -25.6), "rot": 200.0,
 				"first": [
 					"Nordporten er åpen, men jeg anbefaler den ikke. Frostfjellene er ingen søndagstur.",
 					"Isgolemer, troll og verre ting. Kom tilbake når du har mer erfaring, så skal jeg slippe deg gjennom.",
@@ -91,7 +91,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "torstein", "name": "Våpenhandler Torstein", "look": "kjopmann", "position": Vector2(-0.5, -2.4), "shop": "greenvale_vapen", "xp": 0,
+			{"id": "torstein", "name": "Våpenhandler Torstein", "look": "kjopmann", "position": Vector2(-0.5, -2.4), "shop": "greenvale_vapen",
 				"first": [],
 				"lines": [
 					"Et godt våpen er en god venn, {navn}. Ta en titt.",
@@ -106,7 +106,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "ragna", "name": "Rustningsmaker Ragna", "look": "rustningsmaker", "position": Vector2(0.5, -2.4), "shop": "greenvale_rustning", "xp": 0,
+			{"id": "ragna", "name": "Rustningsmaker Ragna", "look": "rustningsmaker", "position": Vector2(0.5, -2.4), "shop": "greenvale_rustning",
 				"first": [],
 				"lines": [
 					"En goblinkniv stopper ikke ved en skjorte, {navn}. Kjøp noe solid.",
@@ -121,7 +121,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "liv", "name": "Urtekone Liv", "look": "alkymist", "position": Vector2(0.0, -2.4), "shop": "greenvale_alkymist", "xp": 0,
+			{"id": "liv", "name": "Urtekone Liv", "look": "alkymist", "position": Vector2(0.0, -2.4), "shop": "greenvale_alkymist",
 				"first": [],
 				"lines": [
 					"Drikker for sår og tretthet, og eliksirer for de modige.",
@@ -136,14 +136,14 @@ const AREAS := {
 		"size": Vector2(14, 11), "camera_distance": 17.0,
 		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
 		"npcs": [
-			{"id": "hilde", "name": "Vertinne Hilde", "look": "vert", "position": Vector2(2.0, -3.4), "xp": 0,
+			{"id": "hilde", "name": "Vertinne Hilde", "look": "vert", "position": Vector2(2.0, -3.4),
 				"first": [],
 				"lines": [
 					"Velkommen til Den gylne kjelen! Sett deg ned og hvil beina.",
 					"Honningteen er laget på blomstene fra engene rundt Greenvale.",
 					"Eventyrere som deg forteller de beste historiene, {navn}.",
 				]},
-			{"id": "ingrid", "name": "Landsbyboer Ingrid", "look": "bonde", "position": Vector2(-1.6, 0.4), "rot": 200.0, "xp": 0,
+			{"id": "ingrid", "name": "Landsbyboer Ingrid", "look": "bonde", "position": Vector2(-1.6, 0.4), "rot": 200.0,
 				"first": [],
 				"lines": [
 					"Det er så fint her i Greenvale når sola skinner.",
@@ -158,7 +158,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "jeger", "name": "Jeger Sigrid", "look": "jeger", "position": Vector2(0.8, -1.0), "rot": 20.0, "xp": 0,
+			{"id": "jeger", "name": "Jeger Sigrid", "look": "jeger", "position": Vector2(0.8, -1.0), "rot": 20.0,
 				"first": [],
 				"lines": [
 					"Fersk ulvespor ved hiet i øst. De blir dristigere.",
@@ -174,7 +174,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "gudrun", "name": "Gudrun", "look": "bybo", "position": Vector2(1.6, -1.6), "rot": 200.0, "xp": 40,
+			{"id": "gudrun", "name": "Gudrun", "look": "bybo", "position": Vector2(1.6, -1.6), "rot": 200.0,
 				"first": [
 					"Unnskyld ... du er ikke fra Frostheim, er du? Du har sett mye, kanskje?",
 					"Mannen min, Håkon, arbeider i den gamle gruven i skogen. Han skulle vært hjemme for åtte dager siden.",
@@ -192,7 +192,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "ylva", "name": "Jeger Ylva", "look": "ylva", "position": Vector2(0.8, -1.0), "rot": 20.0, "xp": 60,
+			{"id": "ylva", "name": "Jeger Ylva", "look": "ylva", "position": Vector2(0.8, -1.0), "rot": 20.0,
 				"first": [
 					"Stille ... hører du det? Ingenting. Ikke en fugl. Slik har skogen vært i tre måner nå.",
 					"Jeg heter Ylva. Jeg har jaktet i Skyggenes skog siden jeg var en jentunge, men nå kjenner jeg den ikke igjen.",
@@ -210,7 +210,7 @@ const AREAS := {
 		"size": Vector2(12, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.9), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "aslak", "name": "Lærde Aslak", "look": "laerd", "position": Vector2(0.8, 0.0), "rot": 200.0, "xp": 60,
+			{"id": "aslak", "name": "Lærde Aslak", "look": "laerd", "position": Vector2(0.8, 0.0), "rot": 200.0,
 				"first": [
 					"Ah! En som ikke ser på meg som en gal gammel mann. Velkommen, velkommen!",
 					"Aslak, lærd og samler av gamle skrifter. Jeg studerer ruinene øst for byen - restene av et rike som var gammelt da Frostheim var ung.",
@@ -228,7 +228,7 @@ const AREAS := {
 		"size": Vector2(14, 11), "camera_distance": 17.0,
 		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
 		"npcs": [
-			{"id": "ulf", "name": "Våpensmed Ulf", "look": "kjopmann", "position": Vector2(-0.5, -3.0), "shop": "frostheim_vapen", "xp": 40,
+			{"id": "ulf", "name": "Våpensmed Ulf", "look": "kjopmann", "position": Vector2(-0.5, -3.0), "shop": "frostheim_vapen",
 				"first": [
 					"Velkommen til Ulfs våpen! Det beste stålet nord for fjellene, og det sier ikke bare jeg.",
 					"Jeg har klinger for krigere, staver for magikere, buer for jegere og hellige sverd for paladiner.",
@@ -246,7 +246,7 @@ const AREAS := {
 		"size": Vector2(14, 11), "camera_distance": 17.0,
 		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
 		"npcs": [
-			{"id": "astrid", "name": "Astrid Jernskjold", "look": "rustningsmaker", "position": Vector2(1.5, -3.0), "shop": "frostheim_rustning", "xp": 40,
+			{"id": "astrid", "name": "Astrid Jernskjold", "look": "rustningsmaker", "position": Vector2(1.5, -3.0), "shop": "frostheim_rustning",
 				"first": [
 					"En rustning er ikke bare metall, reisende. Den er løftet om at du kommer hjem igjen.",
 					"Jeg er Astrid. Min far smidde rustningen til jarlens livvakt, og hans far før ham.",
@@ -264,7 +264,7 @@ const AREAS := {
 		"size": Vector2(13, 10), "camera_distance": 16.0,
 		"exit_position": Vector2(3.2, 3.8), "start_position": Vector2(3.2, 2.4), "arena": "house",
 		"npcs": [
-			{"id": "solveig", "name": "Alkymist Solveig", "look": "alkymist", "position": Vector2(0.5, -2.8), "shop": "frostheim_alkymist", "xp": 40,
+			{"id": "solveig", "name": "Alkymist Solveig", "look": "alkymist", "position": Vector2(0.5, -2.8), "shop": "frostheim_alkymist",
 				"first": [
 					"Pass deg for kjelen, kjære. Den biter hvis du kommer for nær.",
 					"Solveig heter jeg, og jeg har blandet drikker her i snart femti vintre.",
@@ -282,7 +282,7 @@ const AREAS := {
 		"size": Vector2(16, 12), "camera_distance": 18.0,
 		"exit_position": Vector2(5.0, 4.7), "start_position": Vector2(5.0, 3.2), "arena": "house",
 		"npcs": [
-			{"id": "gunnar", "name": "Vert Gunnar", "look": "vert", "position": Vector2(3.0, -3.8), "shop": "frostheim_vertshus", "xp": 40,
+			{"id": "gunnar", "name": "Vert Gunnar", "look": "vert", "position": Vector2(3.0, -3.8), "shop": "frostheim_vertshus",
 				"first": [
 					"Inn med deg, inn med deg! Lukk døra, kulda spiser varmen min.",
 					"Gunnar, vert på Den frosne hjort. Her får du mjød, stuing og alle ryktene i byen.",
@@ -292,7 +292,7 @@ const AREAS := {
 					"Sies at gruvearbeiderne hørte trommer dypt nede i gruven før de forsvant.",
 					"En skål for helten fra sør! ... Det er deg, {navn}.",
 				]},
-			{"id": "sigvard", "name": "Skalden Sigvard", "look": "laerd", "position": Vector2(-5.2, 1.0), "rot": 70.0, "xp": 50,
+			{"id": "sigvard", "name": "Skalden Sigvard", "look": "laerd", "position": Vector2(-5.2, 1.0), "rot": 70.0,
 				"first": [
 					"Sett deg, fremmede, og hør sagaen om Frostheim!",
 					"For tusen år siden sto et tempel der ruinene ligger nå. En vokter ble satt til å holde mørket fanget under steinene.",
@@ -311,7 +311,7 @@ const AREAS := {
 		"size": Vector2(14, 11), "camera_distance": 17.0,
 		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
 		"npcs": [
-			{"id": "brage", "name": "Smed Brage", "look": "brage", "position": Vector2(1.5, -3.0), "shop": "frostheim_smed", "xp": 40,
+			{"id": "brage", "name": "Smed Brage", "look": "brage", "position": Vector2(1.5, -3.0), "shop": "frostheim_smed",
 				"first": [
 					"Hmf. Enda en eventyrer. Du har vel kommet for å kjøpe noe, ikke for å prate.",
 					"Jeg er Brage. Jeg smir skjold, ringer og amuletter. Halvard i Greenvale lærte faget hos meg, om du kan tro det.",
@@ -329,7 +329,7 @@ const AREAS := {
 		"size": Vector2(18, 14), "camera_distance": 19.0,
 		"exit_position": Vector2(5.5, 5.6), "start_position": Vector2(5.5, 4.0), "arena": "house",
 		"npcs": [
-			{"id": "ragnhild", "name": "Jarl Ragnhild", "look": "jarl", "position": Vector2(0.0, -3.5), "xp": 100,
+			{"id": "ragnhild", "name": "Jarl Ragnhild", "look": "jarl", "position": Vector2(0.0, -3.5),
 				"first": [
 					"Så du er helten fra Greenvale. Ryktet ditt har nådd lenger nord enn du skulle tro.",
 					"Jeg er Ragnhild, jarl av Frostheim. Min slekt har voktet denne byen i tolv generasjoner.",
@@ -340,7 +340,7 @@ const AREAS := {
 					"Frostheim husker sine venner, {navn}.",
 					"Snakk med folket mitt. Mange av dem trenger hjelp mer enn de tør å si.",
 				]},
-			{"id": "huskarl", "name": "Huskarl Bjarne", "look": "nordvakt", "position": Vector2(-3.2, -4.6), "rot": 40.0, "xp": 20,
+			{"id": "huskarl", "name": "Huskarl Bjarne", "look": "nordvakt", "position": Vector2(-3.2, -4.6), "rot": 40.0,
 				"first": [],
 				"lines": [
 					"Jarlen har ikke sovet på tre netter. Bekymringene tynger henne.",
@@ -616,7 +616,7 @@ const AREAS := {
 		},
 		"signs": [{"text": "Gruvens herre - snu!", "position": Vector2(4.2, -9.0), "rot": -20.0}],
 		"npcs": [
-			{"id": "hakon", "name": "Gruvearbeider Håkon", "look": "gruvearbeider", "position": Vector2(21.5, 1.5), "rot": -110.0, "xp": 60,
+			{"id": "hakon", "name": "Gruvearbeider Håkon", "look": "gruvearbeider", "position": Vector2(21.5, 1.5), "rot": -110.0,
 				"first": ["Du! Du er ikke en av dem... Takk og lov.",
 					"Jeg har gjemt meg her nede i dagevis. Herren i dypet tok de andre.",
 					"Han svinger en hammer så tung at fjellet skjelver. Når han blir såret, blir han bare villere."],
@@ -679,7 +679,7 @@ const AREAS := {
 		},
 		"signs": [{"text": "Bare de rene av hjertet", "position": Vector2(-3.8, 16.0), "rot": 20.0}],
 		"npcs": [
-			{"id": "eirik", "name": "Pilegrim Eirik", "look": "laerd", "position": Vector2(4.2, 20.6), "rot": 200.0, "xp": 60,
+			{"id": "eirik", "name": "Pilegrim Eirik", "look": "laerd", "position": Vector2(4.2, 20.6), "rot": 200.0,
 				"first": ["Du kom ned trappene? Da er du modigere enn meg.",
 					"Dette var et tempel for lyset en gang. Vokteren som skulle verne det, falt for skyggene.",
 					"Prestene hans ber fremdeles der inne. Og bønnene deres er ikke til lyset lenger."],

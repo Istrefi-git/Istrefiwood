@@ -128,14 +128,43 @@ func needs_item(item_id: String, character: RefCounted) -> bool:
 ## The rewards of a quest for this character's class:
 ## {"xp", "gold", "items": [[id, count], ...]}.
 static func rewards_for(quest_id: String, class_id: String) -> Dictionary:
-	var r: Dictionary = QuestRegistry.find(quest_id).get("rewards", {})
+	var q: Dictionary = QuestRegistry.find(quest_id)
+	var r: Dictionary = q.get("rewards", {})
 	var items: Array = []
 	for pair: Array in r.get("items", []):
 		items.append([str(pair[0]), int(pair[1])])
 	var by_class: Dictionary = r.get("class_items", {})
 	if by_class.has(class_id):
 		items.append([str(by_class[class_id]), 1])
-	return {"xp": int(r.get("xp", 0)), "gold": int(r.get("gold", 0)), "items": items}
+	return {"xp": quest_xp(quest_id), "gold": int(r.get("gold", 0)), "items": items}
+
+
+## Phase 9.5: quest XP follows the quest's level and kind ("tier"), as a
+## share of the XP the hero needs for the next level at that level:
+##   enkel 0.45, flertrinn 0.7, vanskelig 1.0, kjede (a link of a chain)
+##   0.55, kjede_slutt (the end of a chain: the bonus) 1.2, hoved (main
+##   story) 1.5. A monster of the same level gives 1/12, so even a simple
+##   quest is worth several fights. Quests without a tier keep their fixed XP.
+const XP_TIERS := {"enkel": 0.45, "flertrinn": 0.7, "vanskelig": 1.0, "kjede": 0.55,
+	"kjede_slutt": 1.2, "hoved": 1.5}
+const TIER_NAMES := {"enkel": "Enkelt oppdrag", "flertrinn": "Oppdrag i flere trinn",
+	"vanskelig": "Vanskelig oppdrag", "kjede": "Del av en oppdragskjede",
+	"kjede_slutt": "Slutten på en oppdragskjede", "hoved": "Hovedoppdrag"}
+
+
+static func quest_tier(quest_id: String) -> String:
+	var q: Dictionary = QuestRegistry.find(quest_id)
+	return str(q.get("tier", ""))
+
+
+static func quest_xp(quest_id: String) -> int:
+	var q: Dictionary = QuestRegistry.find(quest_id)
+	var tier := quest_tier(quest_id)
+	if not XP_TIERS.has(tier):
+		return int(q.get("rewards", {}).get("xp", 0))
+	var level := maxi(1, int(q.get("level", 1)))
+	var need: int = load("res://scripts/core/character_data.gd").xp_required_for_level(level)
+	return maxi(10, roundi(need * float(XP_TIERS[tier]) / 5.0) * 5)
 
 
 ## Marks a ready quest as completed and takes the collected items. Returns

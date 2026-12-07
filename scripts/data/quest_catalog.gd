@@ -15,7 +15,10 @@ extends RefCounted
 ##     {type: "collect", item: id,    count: n, text}  items are taken at hand-in
 ##     {type: "talk",    npc: id,                text}
 ##     {type: "visit",   area: id,               text}  enter the place (area_catalog.gd)
-##   rewards: {xp, gold, items: [[id, count]], class_items: {class id: item id}}
+##   tier:      enkel / flertrinn / vanskelig / kjede / kjede_slutt / hoved:
+##              decides the XP from the level (quest_log.gd quest_xp)
+##   rewards: {gold, items: [[id, count]], class_items: {class id: item id}}
+##            (xp: fixed XP, only for quests without a tier)
 ##   offer / accept / progress / complete: dialogue lines ({navn}, {klasse})
 ##   talk_lines: {npc id: lines said when a "talk" objective is done there}
 
@@ -43,6 +46,7 @@ const NPC_NAMES := {
 
 const QUESTS := {
 	"et_nytt_ansikt": {
+		"tier": "enkel",
 		"title": "Et nytt ansikt",
 		"summary": "Hils på landsbyvakten ved porten.",
 		"description": "Eldste Maren vil at du skal hilse på Landsbyvakt Bjørn ved porten. Han vet mer enn noen om farene rundt Greenvale.",
@@ -51,7 +55,7 @@ const QUESTS := {
 		"level": 1,
 		"min_level": 1,
 		"objectives": [{"type": "talk", "npc": "vakt", "text": "Snakk med Landsbyvakt Bjørn"}],
-		"rewards": {"xp": 40, "gold": 15},
+		"rewards": {"gold": 15},
 		"offer": [
 			"Før du drar ut, {navn}: gå og hils på Landsbyvakt Bjørn ved porten i sør.",
 			"Han har holdt vakt i tjue år og vet hvor farene lurer. Vil du gjøre det?",
@@ -65,6 +69,7 @@ const QUESTS := {
 		"complete": ["Her, ta noen mynter for bryet. Kom tilbake til meg, jeg har mer arbeid til deg."],
 	},
 	"problemer_i_skogen": {
+		"tier": "enkel",
 		"title": "Problemer i skogen",
 		"summary": "Beseir 5 gobliner.",
 		"description": "Goblinene har tatt over det forlatte huset vest i landsbyen og plager alle som går forbi. Landsbyvakt Bjørn vil at noen tynner ut flokken.",
@@ -72,7 +77,7 @@ const QUESTS := {
 		"level": 2,
 		"min_level": 1,
 		"objectives": [{"type": "kill", "monster": "goblin", "count": 5, "text": "Gobliner beseiret"}],
-		"rewards": {"xp": 150, "gold": 40, "items": [["helsedrikk", 2]]},
+		"rewards": {"gold": 40, "items": [["helsedrikk", 2]]},
 		"offer": [
 			"Gobliner, {navn}. De har tatt over det gamle huset i vest og hulen i øst.",
 			"Hver natt stjeler de fra lagrene våre. Kan du beseire fem av dem?",
@@ -85,6 +90,7 @@ const QUESTS := {
 		],
 	},
 	"forsyninger_til_smeden": {
+		"tier": "enkel",
 		"title": "Forsyninger til smeden",
 		"summary": "Finn 3 metallbiter og gi dem til smeden.",
 		"description": "Goblinene har stjålet metallet til Smed Halvard. Han trenger 3 metallbiter tilbake for å kunne smi verktøy til landsbyen. Goblinene bærer dem på seg, og noe kan ligge igjen i det forlatte huset.",
@@ -92,7 +98,7 @@ const QUESTS := {
 		"level": 2,
 		"min_level": 2,
 		"objectives": [{"type": "collect", "item": "metallbit", "count": 3, "text": "Metallbiter funnet"}],
-		"rewards": {"xp": 130, "gold": 35},
+		"rewards": {"gold": 35},
 		"offer": [
 			"Hm? Ja, jeg er smeden. Eller, jeg var det, før goblinene stjal alt metallet mitt.",
 			"Skaff meg tre metallbiter. Goblinene har dem på seg, og noe ligger sikkert slengt i det forlatte huset.",
@@ -105,6 +111,7 @@ const QUESTS := {
 		],
 	},
 	"ulveproblemet": {
+		"tier": "enkel",
 		"title": "Ulveproblemet",
 		"summary": "Beseir 3 ulver.",
 		"description": "Ulvene fra hulen i øst har begynt å ta sauer fra beitene. Jeger Sigrid vil at noen viser dem at Greenvale ikke er et lett bytte.",
@@ -112,7 +119,7 @@ const QUESTS := {
 		"level": 4,
 		"min_level": 3,
 		"objectives": [{"type": "kill", "monster": "ulv", "count": 3, "text": "Ulver beseiret"}],
-		"rewards": {"xp": 260, "gold": 60, "class_items": {
+		"rewards": {"gold": 60, "class_items": {
 			"kriger": "ulvebaneoks", "magiker": "manesolvstav", "jeger": "ulvehylsbue", "paladin": "morgenlys"}},
 		"offer": [
 			"Du har rykte på deg, {navn}. Bra. Jeg trenger noen med mot.",
@@ -126,6 +133,7 @@ const QUESTS := {
 		],
 	},
 	"den_tapte_amuletten": {
+		"tier": "flertrinn",
 		"title": "Den tapte amuletten",
 		"summary": "Finn Ingrids amulett i skogen.",
 		"description": "Ingrid mistet morens sølvamulett da hun plukket bær i Skogvokterens lund. Amuletten har en blå stein som lyser svakt. Den bør ligge et sted nær inngangen til lunden.",
@@ -133,7 +141,7 @@ const QUESTS := {
 		"level": 4,
 		"min_level": 4,
 		"objectives": [{"type": "collect", "item": "solvamulett", "count": 1, "text": "Amuletten funnet"}],
-		"rewards": {"xp": 300, "gold": 30, "items": [["lykkeanheng", 1]]},
+		"rewards": {"gold": 30, "items": [["lykkeanheng", 1]]},
 		"offer": [
 			"Å, unnskyld ... jeg er litt lei meg. Jeg mistet amuletten til mor i skogen.",
 			"Det var i Skogvokterens lund, nær inngangen. Men ulvene ... jeg tør ikke gå tilbake. Kan du finne den?",
@@ -146,6 +154,7 @@ const QUESTS := {
 		],
 	},
 	"skogens_vokter": {
+		"tier": "hoved",
 		"title": "Skogens vokter",
 		"summary": "Beseir Skogvokteren i lunden.",
 		"description": "Hjertesteinen flimrer fordi Skogvokteren i nord har blitt syk og rasende. Eldste Maren ber deg om å beseire den, slik at skogen kan finne fred igjen.",
@@ -154,7 +163,7 @@ const QUESTS := {
 		"min_level": 6,
 		"requires": ["ulveproblemet"],
 		"objectives": [{"type": "kill", "monster": "skogvokter", "count": 1, "text": "Skogvokteren beseiret"}],
-		"rewards": {"xp": 900, "gold": 200, "items": [["vokterring", 1]]},
+		"rewards": {"gold": 200, "items": [["vokterring", 1]]},
 		"offer": [
 			"{navn} ... nå vet jeg hvorfor Hjertesteinen flimrer.",
 			"Skogvokteren i lunden nord for landsbyen har blitt syk. Raseriet dens tapper lyset fra steinen.",
@@ -169,6 +178,7 @@ const QUESTS := {
 	},
 	# --- Fase 6: Ravnedalen, Frostheim og nordlandene ---
 	"graapels_jakt": {
+		"tier": "vanskelig",
 		"title": "Jakten på Gråpels",
 		"summary": "Fell den store ulven Gråpels i Ravnedalen.",
 		"description": "En enorm grå ulv, kalt Gråpels av jegerne, leder flokkene i Ravnedalen nord for Greenvale. Jeger Sigrid vil ha den felt før den lærer ulvene å angripe landsbyen.",
@@ -177,7 +187,7 @@ const QUESTS := {
 		"min_level": 14,
 		"requires": ["ulveproblemet"],
 		"objectives": [{"type": "kill", "monster": "grapels", "count": 1, "text": "Gråpels felt"}],
-		"rewards": {"xp": 1400, "gold": 180, "class_items": {
+		"rewards": {"gold": 180, "class_items": {
 			"kriger": "kriger_vapen_15", "magiker": "magiker_vapen_15", "jeger": "jeger_vapen_15", "paladin": "paladin_vapen_15"}},
 		"offer": [
 			"Husker du ulvene fra hiet, {navn}? De var valper mot den jeg snakker om nå.",
@@ -192,6 +202,7 @@ const QUESTS := {
 		],
 	},
 	"grimtanns_fall": {
+		"tier": "vanskelig",
 		"title": "Grimtanns fall",
 		"summary": "Beseir orkehøvdingen Grimtann og ta med tannen hans som bevis.",
 		"description": "Orkehøvdingen Grimtann har slått leir innerst i Ravnedalen og plyndrer handelsveien nordover. Landsbyvakt Bjørn vil ha bevis på at han er borte: Grimtanns berømte tann.",
@@ -203,7 +214,7 @@ const QUESTS := {
 			{"type": "kill", "monster": "grimtann", "count": 1, "text": "Grimtann beseiret"},
 			{"type": "collect", "item": "grimtanns_tann", "count": 1, "text": "Grimtanns tann"},
 		],
-		"rewards": {"xp": 2200, "gold": 300, "items": [["helsedrikk", 3]]},
+		"rewards": {"gold": 300, "items": [["helsedrikk", 3]]},
 		"offer": [
 			"{navn}. Det kommer ingen handelsmenn fra nord lenger. Vet du hvorfor?",
 			"En ork som kaller seg Grimtann har tatt veien gjennom Ravnedalen. Han bærer en tann rundt halsen, stor som en dolk.",
@@ -217,6 +228,7 @@ const QUESTS := {
 		],
 	},
 	"veien_nordover": {
+		"tier": "hoved",
 		"title": "Veien nordover",
 		"summary": "Reis til Frostheim og meld deg for Vaktkaptein Torvik.",
 		"description": "Eldste Maren har fått brev fra Frostheim i nord: skyggene sprer seg, og byen trenger hjelp. Hun ber deg reise dit og melde deg for Vaktkaptein Torvik ved byporten.",
@@ -229,7 +241,7 @@ const QUESTS := {
 			{"type": "visit", "area": "frostheim", "text": "Reis til Frostheim"},
 			{"type": "talk", "npc": "torvik", "text": "Meld deg for Vaktkaptein Torvik"},
 		],
-		"rewards": {"xp": 1600, "gold": 150, "items": [["manadrikk", 2]]},
+		"rewards": {"gold": 150, "items": [["manadrikk", 2]]},
 		"offer": [
 			"En ravn kom med brev i natt, {navn}. Fra Jarl Ragnhild i Frostheim.",
 			"Det samme mørket som gjorde Skogvokteren syk, sprer seg i nord. De trenger noen som deg.",
@@ -247,6 +259,7 @@ const QUESTS := {
 		],
 	},
 	"skygger_i_skogen": {
+		"tier": "flertrinn",
 		"title": "Skygger i skogen",
 		"summary": "Beseir 6 skyggeulver og 4 mørke gobliner i Skyggeskogen.",
 		"description": "Vaktkaptein Torvik har mistet tre patruljer i Skyggeskogen vest for byen. Skyggeulver og mørke gobliner jakter på alt som beveger seg. Han vil at du renser stiene.",
@@ -257,7 +270,7 @@ const QUESTS := {
 			{"type": "kill", "monster": "skyggeulv", "count": 6, "text": "Skyggeulver beseiret"},
 			{"type": "kill", "monster": "mork_goblin", "count": 4, "text": "Mørke gobliner beseiret"},
 		],
-		"rewards": {"xp": 2600, "gold": 260, "items": [["helsedrikk", 2]]},
+		"rewards": {"gold": 260, "items": [["helsedrikk", 2]]},
 		"offer": [
 			"Skyggeskogen var vår beste jaktmark. Nå kommer ingen patruljer tilbake derfra.",
 			"Ulver med øyne som glør, og gobliner som har byttet ut kniven med svart magi.",
@@ -271,6 +284,7 @@ const QUESTS := {
 		],
 	},
 	"den_savnede_gruvearbeideren": {
+		"tier": "kjede",
 		"title": "Den savnede gruvearbeideren",
 		"summary": "Finn Gudruns mann Håkon dypt nede i den forlatte gruven.",
 		"description": "Gudruns mann Håkon gikk inn i den forlatte gruven i Skyggeskogen for å hente sølv og kom aldri tilbake. De siste som så ham, sa at han gikk ned mot gruvedypet. Hun ber deg lete etter ham.",
@@ -281,7 +295,7 @@ const QUESTS := {
 			{"type": "visit", "area": "gruvedypet", "text": "Finn veien ned til gruvedypet"},
 			{"type": "talk", "npc": "hakon", "text": "Finn Håkon"},
 		],
-		"rewards": {"xp": 2400, "gold": 200, "items": [["helsedrikk", 2], ["manadrikk", 1]]},
+		"rewards": {"gold": 200, "items": [["helsedrikk", 2], ["manadrikk", 1]]},
 		"offer": [
 			"Unnskyld ... er du eventyreren fra sør? Jeg heter Gudrun.",
 			"Mannen min, Håkon, gikk inn i den gamle gruven i Skyggeskogen for ti dager siden. Han skulle bare hente litt sølv i de dype sjaktene.",
@@ -299,6 +313,7 @@ const QUESTS := {
 		],
 	},
 	"malm_til_smia": {
+		"tier": "enkel",
 		"title": "Malm til smia",
 		"summary": "Skaff 8 jernmalm og 2 sølvmalm til Smed Brage.",
 		"description": "Smed Brage har ikke fått malm siden gruven ble stengt. Uten jern kan ikke byens vakter få nye rustninger. Gruvemonstrene bærer malm på seg.",
@@ -309,7 +324,7 @@ const QUESTS := {
 			{"type": "collect", "item": "jernmalm", "count": 8, "text": "Jernmalm"},
 			{"type": "collect", "item": "solvmalm", "count": 2, "text": "Sølvmalm"},
 		],
-		"rewards": {"xp": 2500, "gold": 380},
+		"rewards": {"gold": 380},
 		"offer": [
 			"Kald esse, tom ambolt. Det er hva som skjer når gruven stenger, {navn}.",
 			"Goblinene og de mørke arbeiderne der nede sitter på malmen min. Åtte jern og to sølv, så kan jeg smi igjen.",
@@ -322,6 +337,7 @@ const QUESTS := {
 		],
 	},
 	"gruvens_herre": {
+		"tier": "kjede_slutt",
 		"title": "Gruvens herre",
 		"summary": "Beseir Gruvens herre i gruvedypet.",
 		"description": "Håkon forteller om en kjempe av stein og jern som har våknet i gruvedypet. Så lenge den lever, kommer ingen ut av gruven i live.",
@@ -330,7 +346,7 @@ const QUESTS := {
 		"min_level": 24,
 		"requires": ["den_savnede_gruvearbeideren"],
 		"objectives": [{"type": "kill", "monster": "gruvens_herre", "count": 1, "text": "Gruvens herre beseiret"}],
-		"rewards": {"xp": 5200, "gold": 600, "class_items": {
+		"rewards": {"gold": 600, "class_items": {
 			"kriger": "frostbitt", "magiker": "vinterens_arkanstav", "jeger": "vintervindens_bue", "paladin": "frostlysets_klinge"}},
 		"offer": [
 			"Vi gravde for dypt, {navn}. Under den nederste sjakten fant vi en hall som ingen mennesker har bygd.",
@@ -345,6 +361,7 @@ const QUESTS := {
 		],
 	},
 	"ulvepels_til_vinteren": {
+		"tier": "enkel",
 		"title": "Ulvepels til vinteren",
 		"summary": "Skaff 6 frostpelser til Jeger Ylva.",
 		"description": "Vinteren blir hard, og barna i Frostheim trenger varme klær. Jeger Ylva ber deg skaffe pels fra frostulvene på Frostfjellet.",
@@ -352,7 +369,7 @@ const QUESTS := {
 		"level": 27,
 		"min_level": 25,
 		"objectives": [{"type": "collect", "item": "frostpels", "count": 6, "text": "Frostpelser"}],
-		"rewards": {"xp": 3800, "gold": 320, "items": [["helsedrikk", 2]]},
+		"rewards": {"gold": 320, "items": [["helsedrikk", 2]]},
 		"offer": [
 			"Du har sterke armer, {navn}. Jeg har et arbeid for dem.",
 			"Frostulvene på fjellet har den tykkeste pelsen i nord. Seks pelser holder barna i byen varme hele vinteren.",
@@ -365,6 +382,7 @@ const QUESTS := {
 		],
 	},
 	"trollet_ved_passet": {
+		"tier": "vanskelig",
 		"title": "Trollene ved passet",
 		"summary": "Beseir 2 frosttroll på Frostfjellet.",
 		"description": "To frosttroll har begynt å kaste steiner på karavanene som kommer over fjellet. Vakt Eivind ved nordporten vil ha dem fjernet.",
@@ -372,7 +390,7 @@ const QUESTS := {
 		"level": 34,
 		"min_level": 32,
 		"objectives": [{"type": "kill", "monster": "frosttroll", "count": 2, "text": "Frosttroll beseiret"}],
-		"rewards": {"xp": 6500, "gold": 520, "items": [["trolltannamulett", 1]]},
+		"rewards": {"gold": 520, "items": [["trolltannamulett", 1]]},
 		"offer": [
 			"Hørte du det braket i går? Det var et frosttroll som veltet en karavane.",
 			"Det er to av dem nå. Store som hus og dumme som stein, men de slår som et snøskred.",
@@ -386,6 +404,7 @@ const QUESTS := {
 		],
 	},
 	"isdragens_unge": {
+		"tier": "vanskelig",
 		"title": "Isdragens unge",
 		"summary": "Beseir isdrageungen på Frostfjellet.",
 		"description": "Jeger Ylva har sett spor etter en ung isdrage høyt oppe på Frostfjellet. Den er ennå ung, men om den får vokse, kan den legge hele Frostheim øde.",
@@ -394,7 +413,7 @@ const QUESTS := {
 		"min_level": 35,
 		"requires": ["ulvepels_til_vinteren"],
 		"objectives": [{"type": "kill", "monster": "isdrageunge", "count": 1, "text": "Isdrageungen beseiret"}],
-		"rewards": {"xp": 9000, "gold": 750, "items": [["frostkrystallring", 1]]},
+		"rewards": {"gold": 750, "items": [["frostkrystallring", 1]]},
 		"offer": [
 			"Jeg så spor i snøen i går, {navn}. Klør like store som skjold.",
 			"En isdrage. Ung ennå, men den vokser for hver vinter. Om ti år brenner den byen vår med is.",
@@ -408,6 +427,7 @@ const QUESTS := {
 		],
 	},
 	"solveigs_essens": {
+		"tier": "flertrinn",
 		"title": "Solveigs essens",
 		"summary": "Skaff 5 skyggeessenser og 3 åndestøv til Alkymist Solveig.",
 		"description": "Alkymist Solveig vil lage en drikk som beskytter byens vakter mot skyggemagi. Hun trenger essens fra skyggevesener og støv fra skogsånder.",
@@ -418,7 +438,7 @@ const QUESTS := {
 			{"type": "collect", "item": "skyggeessens", "count": 5, "text": "Skyggeessenser"},
 			{"type": "collect", "item": "andestov", "count": 3, "text": "Åndestøv"},
 		],
-		"rewards": {"xp": 3200, "gold": 280, "items": [["manadrikk", 3], ["helsedrikk", 2]]},
+		"rewards": {"gold": 280, "items": [["manadrikk", 3], ["helsedrikk", 2]]},
 		"offer": [
 			"Å, en kunde! Eller ... nei, du ser ut som en som kan hjelpe meg med noe annet.",
 			"Jeg prøver å brygge et vern mot skyggemagi. Fem skyggeessenser og tre klyper åndestøv, så skal jeg få det til.",
@@ -431,6 +451,7 @@ const QUESTS := {
 		],
 	},
 	"runene_i_ruinene": {
+		"tier": "kjede",
 		"title": "Runene i ruinene",
 		"summary": "Undersøk de gamle ruinene, samle 3 runesteiner og stans 3 magiske konstrukter.",
 		"description": "Lærde Aslak tror de gamle ruinene øst for byen skjuler sannheten om skyggene. De magiske konstruktene der har begynt å røre seg igjen. Han trenger runesteiner for å tyde inskripsjonene.",
@@ -442,7 +463,7 @@ const QUESTS := {
 			{"type": "collect", "item": "runestein", "count": 3, "text": "Runesteiner"},
 			{"type": "kill", "monster": "magisk_konstrukt", "count": 3, "text": "Magiske konstrukter stanset"},
 		],
-		"rewards": {"xp": 6200, "gold": 500, "items": [["manadrikk", 2]]},
+		"rewards": {"gold": 500, "items": [["manadrikk", 2]]},
 		"offer": [
 			"Ah, {navn}! Har du noen gang lurt på hvor skyggene kommer fra?",
 			"Jeg tror svaret står skrevet i ruinene øst for byen. Men konstruktene der har våknet, og de liker ikke besøk.",
@@ -456,6 +477,7 @@ const QUESTS := {
 		],
 	},
 	"templets_siste_vokter": {
+		"tier": "hoved",
 		"title": "Templets siste vokter",
 		"summary": "Finn Pilegrim Eirik i Skyggetempelet og beseir Den falne vokteren.",
 		"description": "Jarl Ragnhild vet nå at skyggene kommer fra templet under ruinene. Den gamle vokteren av templet har falt i mørket. Hun ber deg finne pilegrimen Eirik i templet og gjøre slutt på vokteren én gang for alle.",
@@ -467,7 +489,7 @@ const QUESTS := {
 			{"type": "talk", "npc": "eirik", "text": "Finn Pilegrim Eirik i Skyggetempelet"},
 			{"type": "kill", "monster": "den_falne_vokteren", "count": 1, "text": "Den falne vokteren beseiret"},
 		],
-		"rewards": {"xp": 14000, "gold": 1200, "class_items": {
+		"rewards": {"gold": 1200, "class_items": {
 			"kriger": "fjellknuseren", "magiker": "nordlyssepteret", "jeger": "den_hvite_orns_bue", "paladin": "nordlysets_hellige_klinge"}},
 		"offer": [
 			"{navn}. Aslak har fortalt meg alt. Skyggene kommer fra templet under ruinene.",
