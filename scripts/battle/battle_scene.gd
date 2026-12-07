@@ -98,20 +98,36 @@ const SKILL_FX := {
 ## The hero's equipped attacks (skill_data.gd).
 var skills: Array = []
 
+## Where the enemies stand, by group size (x: right of the hero, z: towards
+## the camera). The leader (index 0) takes the first place.
+const FORMATIONS := {
+	1: [Vector3(2.5, 0, 0.0)],
+	2: [Vector3(2.0, 0, 0.55), Vector3(3.2, 0, -1.0)],
+	3: [Vector3(1.8, 0, 0.6), Vector3(2.8, 0, -1.3), Vector3(3.8, 0, 0.2)],
+	4: [Vector3(1.6, 0, 0.75), Vector3(2.6, 0, -1.3), Vector3(3.6, 0, 0.45), Vector3(4.5, 0, -1.5)],
+	5: [Vector3(1.4, 0, 0.8), Vector3(2.3, 0, -1.35), Vector3(3.3, 0, 0.55), Vector3(4.3, 0, -1.55), Vector3(5.1, 0, 0.35)],
+}
+
 var _ui: BattleUI
 var _vfx: BattleVFX
 var _camera: Camera3D
 var _player_root: Node3D
-var _enemy_root: Node3D
 var _player_model: Node3D
-var _enemy_model: Node3D
-var _enemy_home := ENEMY_HOME
+## One per enemy (same order as controller.enemies).
+var _enemy_roots: Array[Node3D] = []
+var _enemy_models: Array[Node3D] = []
+var _enemy_homes: Array[Vector3] = []
+var _enemy_moves: Array[float] = []
+var _enemy_bars: Array[Node3D] = []
+var _shown_enemy_hp: Array[int] = []
+var _down: Dictionary = {}
 var _turn_ring: MeshInstance3D
 var _turn_ring_mat: StandardMaterial3D
+var _target_marker: Node3D
 var _shield: Node3D
-var _charge_aura: Node3D
-## Boss extras: the boss's shield bubble and its summoned helper.
-var _enemy_shield: Node3D
+## Per enemy: its charge aura and its boss shield bubble.
+var _charge_auras: Dictionary = {}
+var _enemy_shields: Dictionary = {}
 var _helper: Node3D
 ## True when a shield hit already played the strike for the next "hit".
 var _skip_deliver := false
@@ -119,14 +135,15 @@ var _skip_deliver := false
 var _busy := false
 var _finished := false
 var _player_move := 0.0
-var _enemy_move := 0.0
 ## What is on screen (bars follow the events, not the controller's final state).
 var _shown_player_hp := 0
 var _shown_player_mana := 0
-var _shown_enemy_hp := 0
 ## Playback of the current action.
 var _current_actor := ""
+var _actor_index := 0
 var _current_effect := ""
+var _current_area := false
+var _delivered: Dictionary = {}
 var _attacker_out := false
 var _hit_index := 0
 
@@ -150,13 +167,21 @@ func _ready() -> void:
 	skills = GameState.character.get_equipped_skills()
 
 	var player := CombatRules.make_player_combatant(GameState.character, skills)
-	var enemy := CombatRules.make_monster_combatant(monster, level)
+	var foes: Array = [CombatRules.make_monster_combatant(monster, level)]
+	# Phase 9.5: companions fight alongside the leader ([[monster id, level], ...]).
+	for g: Variant in info.get("group", []):
+		if foes.size() >= 5:
+			break
+		var gm: Resource = MonsterRegistry.find(str(g[0])) if g is Array else null
+		if gm != null:
+			foes.append(CombatRules.make_monster_combatant(gm, int(g[1])))
 	controller = BattleController.new()
 	controller.character = GameState.character
-	controller.setup(player, enemy)
+	controller.setup(player, foes)
 	_shown_player_hp = player.health
 	_shown_player_mana = player.mana
-	_shown_enemy_hp = enemy.health
+	for e in foes:
+		_shown_enemy_hp.append(e.health)
 
 	var arena := Node3D.new()
 	arena.name = "Arena"
@@ -171,14 +196,18 @@ func _ready() -> void:
 	add_child(_vfx)
 	_vfx.set_camera(_camera)
 	_build_turn_ring()
+	_build_target_marker()
 
 	_ui = BattleUI.new()
 	_ui.name = "BattleUI"
 	add_child(_ui)
-	_ui.build(player, cls, skills, enemy, monster)
+	_ui.build(player, cls, skills, foes)
 	_ui.action_pressed.connect(_on_action_pressed)
 	_ui.continue_pressed.connect(_on_continue_pressed)
+	_ui.target_pressed.connect(_choose_target)
 	_ui.set_actions_enabled(false)
+	if _group():
+		_ui.set_target(controller.target)
 
 	GameState.fade_in(0.5)
 	var hero: RefCounted = GameState.character
@@ -189,24 +218,81 @@ func _ready() -> void:
 	_play(controller.start())
 
 
+func _group() -> bool:
+	return controller.enemies.size() > 1
+
+
 func _process(delta: float) -> void:
 	if _player_model:
 		_player_model.call("animate", delta, _player_move)
-	if _enemy_model:
-		_enemy_model.call("animate", delta, _enemy_move)
+	for i in _enemy_models.size():
+		if not _down.has(i):
+			_enemy_models[i].call("animate", delta, _enemy_moves[i])
 	if _helper:
 		_helper.call("animate", delta, 0.0)
 	if _turn_ring and _turn_ring.visible:
 		_turn_ring.rotation.y += delta * 0.8
+	if _camera:
+		var basis := _camera.global_transform.basis
+		for bar in _enemy_bars:
+			bar.global_transform.basis = basis
+	if _target_marker and _target_marker.visible:
+		var t := Time.get_ticks_msec() * 0.001
+		_target_marker.get_child(0).position.y = 0.12 * sin(t * 4.0)
+		_target_marker.rotation.y += delta * 1.5
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		var key := (event as InputEventKey).keycode
+		# Tab / arrows / Q-E: choose the target in a group fight.
+		if _group() and key in [KEY_TAB, KEY_RIGHT, KEY_LEFT, KEY_E, KEY_Q, KEY_UP, KEY_DOWN]:
+			var back := key in [KEY_LEFT, KEY_Q, KEY_UP] or (key == KEY_TAB and (event as InputEventKey).shift_pressed)
+			_choose_target(controller.cycle_target(-1 if back else 1))
+			get_viewport().set_input_as_handled()
+			return
 		# Keys 1-4: the attacks, 5 Forsvar, 6 Helsedrikk, 7 Manadrikk, 8 Flykt.
-		var index: int = (event as InputEventKey).keycode - KEY_1
+		var index: int = key - KEY_1
 		if _ui and index >= 0 and index < _ui.actions.size():
 			_on_action_pressed(_ui.actions[index])
 			get_viewport().set_input_as_handled()
+	# Tap / click on a monster: aim at it.
+	var tap_pos: Variant = null
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tap_pos = event.position
+	elif event is InputEventScreenTouch and event.pressed:
+		tap_pos = event.position
+	if tap_pos != null and _group() and not _finished:
+		var picked := _enemy_at(tap_pos)
+		if picked >= 0:
+			_choose_target(picked)
+			get_viewport().set_input_as_handled()
+
+
+## The living enemy under a screen point (-1 = none).
+func _enemy_at(screen_pos: Vector2) -> int:
+	var best := -1
+	var best_d := 1e9
+	for i in _enemy_roots.size():
+		if _down.has(i) or _camera.is_position_behind(_enemy_roots[i].global_position):
+			continue
+		var h := _height_of(i)
+		var a := _camera.unproject_position(_enemy_roots[i].global_position)
+		var b := _camera.unproject_position(_enemy_roots[i].global_position + Vector3(0, h, 0))
+		var mid := (a + b) * 0.5
+		var reach := maxf(50.0, (a - b).length() * 0.65)
+		var d := screen_pos.distance_to(mid)
+		if d < reach and d < best_d:
+			best = i
+			best_d = d
+	return best
+
+
+func _choose_target(index: int) -> void:
+	if _finished or not controller.select_target(index):
+		return
+	_ui.set_target(controller.target)
+	_place_target_marker()
 
 
 # -----------------------------------------------------------------------------
@@ -225,30 +311,90 @@ func _build_fighters() -> void:
 	_player_model.call("apply_class", preload("res://scripts/characters/gear_look.gd").look_for(GameState.character), true)
 	_player_model.scale = Vector3.ONE * PLAYER_MODEL_SCALE
 
-	_enemy_home = BOSS_HOME if monster.is_boss else ENEMY_HOME
-	_enemy_root = Node3D.new()
-	_enemy_root.name = "Enemy"
-	_enemy_root.position = _enemy_home
-	_enemy_root.rotation.y = deg_to_rad(-62 if monster.is_boss else -68)
-	add_child(_enemy_root)
-	_enemy_model = Node3D.new()
-	_enemy_model.set_script(MonsterModel)
-	_enemy_root.add_child(_enemy_model)
-	_enemy_model.call("build_monster", monster)
-	if not monster.is_boss:
-		_enemy_model.scale = Vector3.ONE * MONSTER_MODEL_SCALE
-	# Big monsters (trolls, golems, giants) are shrunk to fit the screen.
-	var limit := 4.3 if monster.is_boss else 2.9
-	var tall := float(_enemy_model.call("get_height")) * _enemy_model.scale.y
-	if tall > limit:
-		_enemy_model.scale *= limit / tall
+	var n := controller.enemies.size()
+	var slots: Array = FORMATIONS[clampi(n, 1, 5)]
+	for i in n:
+		var m: Resource = controller.enemies[i].source
+		var home: Vector3 = slots[i]
+		if n == 1 and m.is_boss:
+			home = BOSS_HOME
+		elif m.is_boss:
+			home += Vector3(0.6, 0, -0.5)
+		var root := Node3D.new()
+		root.name = "Enemy%d" % i
+		root.position = home
+		root.rotation.y = deg_to_rad(-62 if m.is_boss else -68)
+		add_child(root)
+		var model := Node3D.new()
+		model.set_script(MonsterModel)
+		root.add_child(model)
+		model.call("build_monster", m)
+		var scale := MONSTER_MODEL_SCALE if n <= 2 else 1.15
+		if not m.is_boss:
+			model.scale = Vector3.ONE * scale
+		# Big monsters (trolls, golems, giants) are shrunk to fit the screen.
+		var limit := (4.3 if m.is_boss else 2.9) * (1.0 if n <= 2 else 0.85)
+		var tall := float(model.call("get_height")) * model.scale.y
+		if tall > limit:
+			model.scale *= limit / tall
+		_enemy_roots.append(root)
+		_enemy_models.append(model)
+		_enemy_homes.append(home)
+		_enemy_moves.append(0.0)
+		if n > 1:
+			_enemy_bars.append(_make_bar(root, float(model.call("get_height")) * model.scale.y + 0.35))
+
+
+## A small health bar floating over a monster in a group fight.
+func _make_bar(root: Node3D, height: float) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = Vector3(0, height, 0)
+	root.add_child(holder)
+	for k in 2:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.0, 0.12) if k == 0 else Vector2(0.94, 0.07)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.no_depth_test = true
+		mat.render_priority = 10 + k
+		mat.albedo_color = Color(0.08, 0.05, 0.04, 0.85) if k == 0 else Color("e0473a")
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.name = "Back" if k == 0 else "Fill"
+		holder.add_child(mi)
+	return holder
+
+
+func _update_bar(index: int) -> void:
+	if index >= _enemy_bars.size():
+		return
+	var e: RefCounted = controller.enemies[index]
+	var ratio := clampf(float(_shown_enemy_hp[index]) / float(maxi(1, e.max_health)), 0.0, 1.0)
+	var fill: MeshInstance3D = _enemy_bars[index].get_node("Fill")
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(fill, "scale:x", maxf(0.001, ratio), 0.35)
+	tw.tween_property(fill, "position:x", -0.47 * (1.0 - ratio), 0.35)
+	if ratio <= 0.0:
+		_enemy_bars[index].visible = false
 
 
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "BattleCamera"
 	add_child(_camera)
-	if monster.is_boss:
+	var n := controller.enemies.size()
+	if n >= 3:
+		var far_x: float = (FORMATIONS[clampi(n, 1, 5)] as Array)[-1].x
+		var cx := (PLAYER_HOME.x + far_x) * 0.5 + 0.45
+		_camera.position = Vector3(cx, 4.5 + 0.3 * (n - 3), 10.6 + 0.8 * (n - 3))
+		_camera.look_at(Vector3(cx, 0.7, 0), Vector3.UP)
+	elif n == 2:
+		_camera.position = Vector3(0.35, 3.8, 9.2)
+		_camera.look_at(Vector3(0.35, 0.75, 0), Vector3.UP)
+	elif monster.is_boss:
 		_camera.position = Vector3(0.5, 4.4, 10.6)
 		_camera.look_at(Vector3(0.5, 1.15, 0), Vector3.UP)
 	else:
@@ -259,10 +405,11 @@ func _build_camera() -> void:
 	ScreenScale.layout_changed.connect(_fit_camera)
 
 
-## Landscape: vertical field of view. Upright screens keep both fighters in
+## Landscape: vertical field of view. Upright screens keep the fighters in
 ## view by fixing the horizontal field of view instead.
 func _fit_camera() -> void:
-	ScreenScale.fit_camera(_camera, 40.0, 56.0 if monster.is_boss else 52.0)
+	var n := controller.enemies.size()
+	ScreenScale.fit_camera(_camera, 40.0, 56.0 if monster.is_boss or n >= 2 else 52.0)
 
 
 func _build_turn_ring() -> void:
@@ -284,14 +431,59 @@ func _build_turn_ring() -> void:
 	tw.tween_property(_turn_ring_mat, "albedo_color:a", 0.85, 0.6)
 
 
-func _place_turn_ring(player_turn: bool) -> void:
+## The gold arrow over the chosen target (group fights, on the hero's turn).
+func _build_target_marker() -> void:
+	_target_marker = Node3D.new()
+	_target_marker.name = "TargetMarker"
+	_target_marker.visible = false
+	add_child(_target_marker)
+	var arrow := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.22
+	cone.bottom_radius = 0.0
+	cone.height = 0.38
+	cone.radial_segments = 4
+	arrow.mesh = cone
+	var mat := BattleVFX.glow_material(Color(1.0, 0.82, 0.25, 0.95))
+	mat.no_depth_test = true
+	arrow.material_override = mat
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_target_marker.add_child(arrow)
+
+
+func _place_target_marker() -> void:
+	if not _group() or _finished or not controller.is_player_turn() or _busy:
+		_target_marker.visible = false
+		return
+	var i := controller.target
+	if i < 0 or i >= _enemy_roots.size() or _down.has(i):
+		_target_marker.visible = false
+		return
+	_target_marker.visible = true
+	_target_marker.position = _enemy_roots[i].position + Vector3(0, _height_of(i) + 0.85, 0)
+
+
+func _place_turn_ring(player_turn: bool, index: int = 0) -> void:
 	_turn_ring.visible = true
-	var root := _player_root if player_turn else _enemy_root
-	var radius := 0.85 if player_turn else (2.0 if monster.is_boss else 1.0)
+	var root := _player_root if player_turn else _eroot(index)
+	var boss: bool = not player_turn and _emonster(index).is_boss
+	var radius := 0.85 if player_turn else (2.0 if boss else 1.0)
 	_turn_ring.position = Vector3(root.position.x, 0.07, root.position.z)
 	_turn_ring.scale = Vector3(radius, 0.25, radius)
 	var c := Color(1.0, 0.82, 0.3) if player_turn else Color(1.0, 0.35, 0.3)
 	_turn_ring_mat.albedo_color = Color(c, _turn_ring_mat.albedo_color.a)
+
+
+func _eroot(i: int) -> Node3D:
+	return _enemy_roots[clampi(i, 0, _enemy_roots.size() - 1)]
+
+
+func _emodel(i: int) -> Node3D:
+	return _enemy_models[clampi(i, 0, _enemy_models.size() - 1)]
+
+
+func _emonster(i: int) -> Resource:
+	return controller.enemies[clampi(i, 0, controller.enemies.size() - 1)].source
 
 
 # -----------------------------------------------------------------------------
@@ -306,7 +498,8 @@ func _on_action_pressed(action: String) -> void:
 		_ui.show_toast(reason)
 		return
 	_ui.hide_banner()
-	_play(controller.player_act(action))
+	_target_marker.visible = false
+	_play(controller.player_act(action, controller.target))
 
 
 func _on_continue_pressed() -> void:
@@ -328,9 +521,11 @@ func _play(events: Array) -> void:
 	_busy = true
 	_ui.set_actions_enabled(false)
 	var next_turn := ""
+	var next_index := 0
 	for ev: Dictionary in events:
 		var type: String = ev["type"]
-		if _attacker_out and not type in ["hit", "miss", "heal", "mana"]:
+		var idx := int(ev.get("index", 0))
+		if _attacker_out and not type in ["hit", "miss", "heal", "mana", "down", "shield_hit", "shield_down"]:
 			await _return_attacker()
 		match type:
 			"message":
@@ -344,6 +539,9 @@ func _play(events: Array) -> void:
 				await _play_hit(ev)
 			"miss":
 				await _play_miss(ev)
+			"down":
+				_play_down(idx, str(ev.get("text", "")))
+				await _wait(0.25)
 			"heal":
 				_play_heal(ev)
 				await _wait(0.35)
@@ -365,42 +563,41 @@ func _play(events: Array) -> void:
 			"stunned":
 				_ui.add_log(ev["text"], Color("ffe27a"))
 				_ui.show_toast(ev["text"])
-				_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") + 0.2, 0), Color(1.0, 0.9, 0.4), 18)
-				if _charge_aura:
-					_vfx.clear_node(_charge_aura)
-					_charge_aura = null
+				_vfx.sparkles(_eroot(idx).position + Vector3(0, _height_of(idx) + 0.2, 0), Color(1.0, 0.9, 0.4), 18)
+				_clear_charge(idx)
 				await _wait(0.8)
 			"phase":
 				await _play_phase(ev)
 			"shield_up":
 				_ui.add_log(ev["text"], Color("b9a8ff"))
-				if _enemy_shield == null:
-					_enemy_shield = _vfx.shield(_enemy_root.position + Vector3(0, _height("enemy") * 0.5, 0),
-						Color(0.65, 0.45, 1.0), maxf(1.3, _height("enemy") * 0.6))
-				_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") * 0.6, 0), Color(0.75, 0.6, 1.0), 24)
+				if not _enemy_shields.has(idx):
+					_enemy_shields[idx] = _vfx.shield(_eroot(idx).position + Vector3(0, _height_of(idx) * 0.5, 0),
+						Color(0.65, 0.45, 1.0), maxf(1.3, _height_of(idx) * 0.6))
+				_vfx.sparkles(_eroot(idx).position + Vector3(0, _height_of(idx) * 0.6, 0), Color(0.75, 0.6, 1.0), 24)
 				await _wait(0.6)
 			"shield_hit":
-				await _deliver("enemy")
+				await _deliver("enemy", idx)
 				_skip_deliver = true
-				var top := _enemy_root.position + Vector3(0, _height("enemy") + 0.1, 0)
+				var top := _eroot(idx).position + Vector3(0, _height_of(idx) + 0.1, 0)
 				_vfx.damage_number(top, "-%d" % int(ev["absorbed"]), Color(0.7, 0.6, 1.0), false, "SKJOLD")
-				_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") * 0.55, 0), Color(0.75, 0.6, 1.0), 10)
+				_vfx.sparkles(_eroot(idx).position + Vector3(0, _height_of(idx) * 0.55, 0), Color(0.75, 0.6, 1.0), 10)
 				await _wait(0.35)
 			"shield_down":
 				_ui.add_log(ev["text"], Color("b9a8ff"))
-				if _enemy_shield:
-					_vfx.clear_node(_enemy_shield)
-					_enemy_shield = null
-				_vfx.burst(_enemy_root.position + Vector3(0, _height("enemy") * 0.55, 0), Color(0.7, 0.55, 1.0), 26, 4.0)
+				if _enemy_shields.has(idx):
+					_vfx.clear_node(_enemy_shields[idx])
+					_enemy_shields.erase(idx)
+				_vfx.burst(_eroot(idx).position + Vector3(0, _height_of(idx) * 0.55, 0), Color(0.7, 0.55, 1.0), 26, 4.0)
 				await _wait(0.4)
 			"summon":
 				_ui.add_log(ev["text"], COLOR_LOG_ENEMY)
 				_ui.show_toast(ev["text"])
-				_spawn_helper(str(ev["name"]))
+				_spawn_helper(str(ev["name"]), idx)
 				await _wait(0.7)
 			"summon_attack":
 				_ui.add_log(ev["text"], COLOR_LOG_ENEMY)
 				_current_actor = "enemy"
+				_actor_index = idx
 				_current_effect = "slash"
 				await _helper_lunge()
 			"summon_gone":
@@ -414,9 +611,10 @@ func _play(events: Array) -> void:
 				await _wait(0.3)
 			"turn":
 				next_turn = ev["who"]
+				next_index = idx
 				if next_turn == "enemy":
-					_ui.set_turn(false, monster.display_name)
-					_place_turn_ring(false)
+					_ui.set_turn(false, controller.enemies[idx].display_name)
+					_place_turn_ring(false, idx)
 			"victory":
 				await _play_victory()
 				return
@@ -428,7 +626,7 @@ func _play(events: Array) -> void:
 				return
 	if _attacker_out:
 		await _return_attacker()
-	# The shield lasts until the attack it protects against has landed.
+	# The shield lasts until the attacks it protects against have landed.
 	if _shield and not controller.player.defending:
 		_vfx.clear_node(_shield)
 		_shield = null
@@ -440,8 +638,11 @@ func _play(events: Array) -> void:
 
 
 func _begin_player_turn() -> void:
-	_ui.set_turn(true, monster.display_name)
+	_ui.set_turn(true, "")
 	_place_turn_ring(true)
+	if _group():
+		_ui.set_target(controller.target)
+	_place_target_marker()
 	var availability := {}
 	for id: String in _ui.actions:
 		availability[id] = controller.block_reason(id)
@@ -450,7 +651,8 @@ func _begin_player_turn() -> void:
 
 func _begin_enemy_turn() -> void:
 	_busy = true
-	await _wait(ENEMY_TURN_DELAY)
+	_target_marker.visible = false
+	await _wait(ENEMY_TURN_DELAY if not _group() else ENEMY_TURN_DELAY * 0.7)
 	_play(controller.enemy_act())
 
 
@@ -469,17 +671,21 @@ func _is_melee_player() -> bool:
 func _play_action(ev: Dictionary) -> void:
 	_skip_deliver = false
 	_current_actor = ev["actor"]
+	_actor_index = int(ev.get("index", 0))
 	_current_effect = ev["effect"]
+	_current_area = bool(ev.get("area", false))
+	_delivered = {}
 	_hit_index = 0
 	var is_player := _current_actor == "player"
 	_ui.add_log(ev["text"], COLOR_LOG_PLAYER if is_player else COLOR_LOG_ENEMY)
 	if is_player:
-		await _player_windup(ev)
+		var targets: Array = ev.get("targets", [controller.target])
+		await _player_windup(ev, int(targets[0]) if not targets.is_empty() else 0)
 	else:
 		await _enemy_windup(ev)
 
 
-func _player_windup(ev: Dictionary) -> void:
+func _player_windup(ev: Dictionary, target_index: int) -> void:
 	var effect: String = ev["effect"]
 	if effect == "potion" or effect == "mana_potion":
 		_vfx.potion(_player_root.position + Vector3(0, 1.5, 0.3), effect == "mana_potion")
@@ -492,7 +698,11 @@ func _player_windup(ev: Dictionary) -> void:
 		_ui.show_toast(ev["name"] + "!")
 		_vfx.sparkles(_player_root.position + Vector3(0, 1.3, 0), fx["color"], 20)
 	if fx["kind"] == "melee":
-		var target := _enemy_root.position + Vector3(-1.5 - (1.0 if monster.is_boss else 0.0), 0, 0.15)
+		var aim := _eroot(target_index).position
+		if _current_area:
+			aim = _group_centre()
+		var boss: bool = _emonster(target_index).is_boss and not _current_area
+		var target := aim + Vector3(-1.5 - (1.0 if boss else 0.0), 0, 0.15)
 		await _move_attacker(_player_root, target, 0.24, true)
 		return
 	# Ranged, magic or ground attacks: step forward and raise the weapon.
@@ -500,6 +710,17 @@ func _player_windup(ev: Dictionary) -> void:
 	var tw := create_tween()
 	tw.tween_property(_player_model, "attack_pose", 1.0, 0.28 if effect != "precise_shot" else 0.5)
 	await tw.finished
+
+
+## The middle of the living enemies (area attacks aim there).
+func _group_centre() -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for i in _enemy_roots.size():
+		if not _down.has(i):
+			sum += _enemy_roots[i].position
+			n += 1
+	return sum / maxf(1.0, float(n)) if n > 0 else _enemy_roots[0].position
 
 
 ## How an attack looks: kind ("melee", "projectile", "sky", "ground",
@@ -517,44 +738,51 @@ func _fx(effect: String) -> Dictionary:
 
 func _enemy_windup(ev: Dictionary) -> void:
 	var style: String = ev["effect"]
-	if _charge_aura:
-		_vfx.clear_node(_charge_aura)
-		_charge_aura = null
+	var i := _actor_index
+	var model := _emodel(i)
+	var m := _emonster(i)
+	_clear_charge(i)
 	match style:
 		"roots":
 			var tw := create_tween()
-			tw.tween_property(_enemy_model, "attack_pose", 1.0, 0.35)
+			tw.tween_property(model, "attack_pose", 1.0, 0.35)
 			await tw.finished
 			return
 		"wrath":
 			_ui.show_toast(ev["name"] + "!")
 			var tw2 := create_tween()
-			tw2.tween_property(_enemy_model, "attack_pose", 1.0, 0.45).set_trans(Tween.TRANS_BACK)
+			tw2.tween_property(model, "attack_pose", 1.0, 0.45).set_trans(Tween.TRANS_BACK)
 			await tw2.finished
 			return
 	if MONSTER_FX.has(style):
 		var mfx: Dictionary = MONSTER_FX[style]
-		if mfx["kind"] != "slam" or monster.is_boss:
+		if mfx["kind"] != "slam" or m.is_boss:
 			# Spells, arrows, breath and smites are cast from where the monster stands.
-			if mfx["kind"] in ["breath", "sky"] or monster.is_boss:
+			if mfx["kind"] in ["breath", "sky"] or m.is_boss:
 				_ui.show_toast(ev["name"] + "!")
-			_vfx.sparkles(_enemy_root.position + Vector3(0, _height("enemy") * 0.7, 0), _monster_color(style), 14)
+			_vfx.sparkles(_eroot(i).position + Vector3(0, _height_of(i) * 0.7, 0), _monster_color(style, m), 14)
 			var tw3 := create_tween()
-			tw3.tween_property(_enemy_model, "attack_pose", 1.0, 0.3).set_trans(Tween.TRANS_BACK)
+			tw3.tween_property(model, "attack_pose", 1.0, 0.3).set_trans(Tween.TRANS_BACK)
 			await tw3.finished
 			return
 	if style in ["heavy_slash", "heavy_bite"]:
 		_ui.show_toast(ev["name"] + "!")
-		_vfx.sparkles(_enemy_root.position + Vector3(0, 0.9, 0), Color(1.0, 0.4, 0.3), 16)
-	var reach := 2.6 if monster.is_boss else 1.35
+		_vfx.sparkles(_eroot(i).position + Vector3(0, 0.9, 0), Color(1.0, 0.4, 0.3), 16)
+	var reach := 2.6 if m.is_boss else 1.35
 	var target := _player_root.position + Vector3(reach, 0, -0.1)
-	await _move_attacker(_enemy_root, target, 0.2 if monster.model == MonsterModel.Model.WOLF else 0.26, true)
+	await _move_attacker(_eroot(i), target, 0.2 if m.model == MonsterModel.Model.WOLF else 0.26, true)
+
+
+func _clear_charge(i: int) -> void:
+	if _charge_auras.has(i):
+		_vfx.clear_node(_charge_auras[i])
+		_charge_auras.erase(i)
 
 
 ## Moves an attacker forward. With `windup` the attack pose rises on the way.
 func _move_attacker(root: Node3D, target: Vector3, duration: float, windup: bool) -> void:
 	_attacker_out = true
-	var model := _player_model if root == _player_root else _enemy_model
+	var model := _player_model if root == _player_root else _emodel(_actor_index)
 	_set_move(root, 1.0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(root, "position", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
@@ -567,9 +795,9 @@ func _move_attacker(root: Node3D, target: Vector3, duration: float, windup: bool
 func _return_attacker() -> void:
 	_attacker_out = false
 	var is_player := _current_actor == "player"
-	var root := _player_root if is_player else _enemy_root
-	var model := _player_model if is_player else _enemy_model
-	var home := PLAYER_HOME if is_player else _enemy_home
+	var root := _player_root if is_player else _eroot(_actor_index)
+	var model := _player_model if is_player else _emodel(_actor_index)
+	var home := PLAYER_HOME if is_player else _enemy_homes[_actor_index]
 	_set_move(root, 0.8)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(root, "position", home, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -582,7 +810,9 @@ func _set_move(root: Node3D, value: float) -> void:
 	if root == _player_root:
 		_player_move = value
 	else:
-		_enemy_move = value
+		var i := _enemy_roots.find(root)
+		if i >= 0:
+			_enemy_moves[i] = value
 
 
 ## The downswing of a melee attack (re-raises first for follow-up hits).
@@ -594,16 +824,19 @@ func _strike(model: Node3D) -> void:
 	await tw.finished
 
 
-## Delivers the current action to `target` ("player"/"enemy"): projectile,
-## strike or spell. Returns once the moment of impact is reached.
-func _deliver(target: String) -> void:
+## Delivers the current action to `target` ("player"/"enemy" number `index`):
+## projectile, strike or spell. Returns once the moment of impact is reached.
+func _deliver(target: String, index: int = 0) -> void:
 	var is_player := _current_actor == "player"
-	var target_root := _player_root if target == "player" else _enemy_root
-	var target_pos := target_root.position + Vector3(0, _height(target) * 0.55, 0)
+	var target_root := _player_root if target == "player" else _eroot(index)
+	var target_pos := target_root.position + Vector3(0, _height(target, index) * 0.55, 0)
 	if is_player:
 		var fx := _fx(_current_effect)
 		var color: Color = fx["color"]
 		var ground := Vector3(target_root.position.x, 0, target_root.position.z)
+		# An area attack's big effect plays once; later targets only get their hit.
+		var repeat: bool = _current_area and _delivered.has(-1) and fx["kind"] in ["ground", "meteor"]
+		_delivered[-1] = true
 		match fx["kind"]:
 			"melee":
 				await _strike(_player_model)
@@ -614,76 +847,92 @@ func _deliver(target: String) -> void:
 				if fx.get("from_sky", false):
 					from = target_pos + Vector3(randf_range(-1.6, -0.6), 6.0, randf_range(-0.5, 0.5))
 				var duration := 0.42 if kind == "fireball" else (0.2 if kind == "arrow" else 0.3)
+				if _current_area and _delivered.has(index):
+					duration *= 0.7
+				_delivered[index] = true
 				await _vfx.projectile(from, target_pos, kind, duration, color)
 			"sky":
 				_vfx.pillar(ground, color)
-				await _wait(0.18)
+				await _wait(0.18 if not _current_area else 0.1)
 				_release_player()
 			"ground":
 				_release_player()
-				_vfx.ring(Vector3(_player_root.position.x, 0, _player_root.position.z), color, 6.0, 0.5)
-				_vfx.shake(0.6)
-				await _wait(0.25)
+				if not repeat:
+					var centre := _group_centre() if _current_area else Vector3(_player_root.position.x, 0, _player_root.position.z)
+					_vfx.ring(Vector3(centre.x, 0, centre.z), color, 6.0 if not _current_area else 7.5, 0.5)
+					_vfx.shake(0.6)
+					await _wait(0.25)
 			"meteor":
 				_release_player()
-				await _vfx.projectile(target_pos + Vector3(-3.0, 9.0, 0), target_pos, "fireball", 0.6, color)
+				if not repeat:
+					await _vfx.projectile(target_pos + Vector3(-3.0, 9.0, 0), target_pos, "fireball", 0.6, color)
+				else:
+					await _vfx.projectile(target_pos + Vector3(-1.5, 6.0, 0), target_pos, "fireball", 0.3, color)
 	elif MONSTER_FX.has(_current_effect):
 		await _deliver_monster_fx(target_pos, target_root)
 	else:
+		var model := _emodel(_actor_index)
 		match _current_effect:
 			"roots":
 				_vfx.roots(Vector3(_player_root.position.x, 0, _player_root.position.z))
 				await _wait(0.2)
-				create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.3)
+				create_tween().tween_property(model, "attack_pose", 0.0, 0.3)
 			"wrath":
 				var tw := create_tween()
-				tw.tween_property(_enemy_model, "attack_pose", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.tween_property(model, "attack_pose", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 				await tw.finished
-				_vfx.ring(Vector3(_enemy_root.position.x, 0, _enemy_root.position.z), Color(0.55, 1.0, 0.45), 7.5, 0.55)
+				var r := _eroot(_actor_index)
+				_vfx.ring(Vector3(r.position.x, 0, r.position.z), Color(0.55, 1.0, 0.45), 7.5, 0.55)
 				_vfx.shake(1.0)
 				await _wait(0.3)
 			_:
-				await _strike(_enemy_model)
+				await _strike(model)
 
 
 ## The phase 6 monster styles (MONSTER_FX): spells, arrows, breath, smites
 ## and ground slams.
 func _deliver_monster_fx(target_pos: Vector3, target_root: Node3D) -> void:
+	var i := _actor_index
+	var model := _emodel(i)
+	var m := _emonster(i)
 	var mfx: Dictionary = MONSTER_FX[_current_effect]
-	var color := _monster_color(_current_effect)
-	var from := _enemy_root.position + Vector3(-0.4, _height("enemy") * 0.62, 0.1)
+	var color := _monster_color(_current_effect, m)
+	var from := _eroot(i).position + Vector3(-0.4, _height_of(i) * 0.62, 0.1)
 	var ground := Vector3(target_root.position.x, 0, target_root.position.z)
 	match str(mfx["kind"]):
 		"ranged":
 			var kind: String = mfx.get("projectile", "bolt")
 			await _vfx.projectile(from, target_pos, kind, 0.22 if kind == "arrow" else 0.34, color)
-			create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.2)
+			create_tween().tween_property(model, "attack_pose", 0.0, 0.2)
 		"breath":
 			for k in 4:
 				_vfx.projectile(from, target_pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0), "bolt", 0.3, color)
 				await _wait(0.06)
 			await _wait(0.24)
-			create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.25)
+			create_tween().tween_property(model, "attack_pose", 0.0, 0.25)
 		"sky":
 			_vfx.pillar(ground, color)
 			await _wait(0.2)
-			create_tween().tween_property(_enemy_model, "attack_pose", 0.0, 0.25)
+			create_tween().tween_property(model, "attack_pose", 0.0, 0.25)
 		"slam":
 			var tw := create_tween()
-			tw.tween_property(_enemy_model, "attack_pose", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(model, "attack_pose", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			await tw.finished
-			var centre := Vector3(_enemy_root.position.x, 0, _enemy_root.position.z)
-			_vfx.ring(centre, color, 7.0 if monster.is_boss else 4.5, 0.5)
+			var r := _eroot(i)
+			var centre := Vector3(r.position.x, 0, r.position.z)
+			_vfx.ring(centre, color, 7.0 if m.is_boss else 4.5, 0.5)
 			_vfx.burst(centre + Vector3(0, 0.3, 0), color.darkened(0.2), 20, 3.0)
-			_vfx.shake(1.0 if monster.is_boss else 0.6)
+			_vfx.shake(1.0 if m.is_boss else 0.6)
 			await _wait(0.22)
 
 
 ## Colour of a monster attack: its element, else its style.
-func _monster_color(style: String) -> Color:
+func _monster_color(style: String, m: Resource = null) -> Color:
+	if m == null:
+		m = monster
 	var element := ""
 	var action: Resource = null
-	for a: Resource in monster.actions:
+	for a: Resource in m.actions:
 		if a.style == style and a.display_name != "":
 			action = a
 			break
@@ -696,17 +945,18 @@ func _monster_color(style: String) -> Color:
 
 ## A boss changes phase: big announcement, flash and shake.
 func _play_phase(ev: Dictionary) -> void:
+	var i := int(ev.get("index", 0))
 	var text := str(ev["text"])
 	_ui.add_log(text, Color("ffb07a"))
 	_ui.show_toast(text)
-	_vfx.flash(_enemy_model, Color(1.0, 0.4, 0.3), 0.5)
-	_vfx.ring(Vector3(_enemy_root.position.x, 0, _enemy_root.position.z), Color(1.0, 0.5, 0.3), 6.0, 0.6)
+	_vfx.flash(_emodel(i), Color(1.0, 0.4, 0.3), 0.5)
+	_vfx.ring(Vector3(_eroot(i).position.x, 0, _eroot(i).position.z), Color(1.0, 0.5, 0.3), 6.0, 0.6)
 	_vfx.shake(0.8)
 	await _wait(1.1)
 
 
 ## A small helper (summoned by a boss) at the boss's side.
-func _spawn_helper(helper_name: String) -> void:
+func _spawn_helper(helper_name: String, index: int = 0) -> void:
 	if _helper:
 		return
 	var helper_monster: Resource = null
@@ -721,7 +971,7 @@ func _spawn_helper(helper_name: String) -> void:
 	add_child(_helper)
 	_helper.call("build_monster", helper_monster)
 	_helper.scale = Vector3.ONE * 1.2
-	var home := _enemy_root.position + Vector3(-0.9, 0, 1.6)
+	var home := _eroot(index).position + Vector3(-0.9, 0, 1.6)
 	_helper.position = home + Vector3(2.5, 0, -2.5)
 	_helper.rotation.y = deg_to_rad(-70)
 	_helper.set_meta("home", home)
@@ -753,10 +1003,15 @@ func _hand_pos() -> Vector3:
 	return _player_root.position + Vector3(0.5, 1.45, 0.1)
 
 
-func _height(target: String) -> float:
+func _height(target: String, index: int = 0) -> float:
 	if target == "player":
 		return 1.8 * PLAYER_MODEL_SCALE
-	return float(_enemy_model.call("get_height")) * _enemy_model.scale.y
+	return _height_of(index)
+
+
+func _height_of(index: int) -> float:
+	var model := _emodel(index)
+	return float(model.call("get_height")) * model.scale.y
 
 
 # -----------------------------------------------------------------------------
@@ -765,18 +1020,20 @@ func _height(target: String) -> float:
 
 func _play_hit(ev: Dictionary) -> void:
 	var target: String = ev["target"]
-	if _skip_deliver and target == "enemy":
+	var idx := int(ev.get("index", 0))
+	var on_player := target == "player"
+	if _skip_deliver and not on_player:
 		_skip_deliver = false
 	else:
-		await _deliver(target)
+		await _deliver(target, idx)
 	_hit_index += 1
-	var on_player := target == "player"
-	var root := _player_root if on_player else _enemy_root
-	var model := _player_model if on_player else _enemy_model
-	var top := root.position + Vector3(0, _height(target) + 0.1, 0)
-	var mid := root.position + Vector3(0, _height(target) * 0.55, 0)
+	var root := _player_root if on_player else _eroot(idx)
+	var model := _player_model if on_player else _emodel(idx)
+	var top := root.position + Vector3(0, _height(target, idx) + 0.1, 0)
+	var mid := root.position + Vector3(0, _height(target, idx) * 0.55, 0)
 	var crit: bool = ev["crit"]
 	var amount := int(ev["amount"])
+	var attacker_m := _emonster(_actor_index)
 
 	# Impact effect for the action.
 	var heavy := crit
@@ -796,7 +1053,7 @@ func _play_hit(ev: Dictionary) -> void:
 				_vfx.burst(mid, Color(0.6, 0.9, 0.4), 18, 3.0)
 				heavy = heavy or _current_effect == "wrath"
 			"spell", "shadow", "frost", "arrow", "rock", "breath", "smite", "slam":
-				var c := _monster_color(_current_effect)
+				var c := _monster_color(_current_effect, attacker_m)
 				_vfx.burst(mid, c, 20, 3.2)
 				_vfx.sparkles(mid, c, 12)
 				heavy = heavy or _current_effect in ["breath", "smite", "slam"]
@@ -813,21 +1070,57 @@ func _play_hit(ev: Dictionary) -> void:
 	if crit:
 		_ui.add_log("Kritisk treff!", COLOR_CRIT)
 
-	# Knock the target back a little.
+	# Knock the target back a little (from where it stands now).
 	var push := Vector3(-0.35 if on_player else 0.35, 0, 0) * (1.6 if heavy else 1.0)
-	if monster.is_boss and not on_player:
+	if not on_player and _emonster(idx).is_boss:
 		push *= 0.4
+	var base := root.position
 	var tw := create_tween()
-	tw.tween_property(root, "position", root.position + push, 0.07)
-	tw.tween_property(root, "position", root.position, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "position", base + push, 0.07)
+	tw.tween_property(root, "position", base, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	if on_player:
 		_shown_player_hp = int(ev["remaining"])
 		_refresh_player_bars()
 	else:
-		_shown_enemy_hp = int(ev["remaining"])
-		_ui.set_enemy_health(_shown_enemy_hp, controller.enemy.max_health)
-	await _wait(0.45 if not crit else 0.6)
+		_shown_enemy_hp[idx] = int(ev["remaining"])
+		_ui.set_enemy_health(_shown_enemy_hp[idx], controller.enemies[idx].max_health, true, idx)
+		_update_bar(idx)
+	# Area attacks keep a brisk pace over many targets.
+	var pause := 0.45 if not crit else 0.6
+	if _current_area:
+		pause *= 0.55
+	await _wait(pause)
+
+
+## An enemy falls: it collapses and sinks, its card greys out.
+func _play_down(index: int, text: String) -> void:
+	if _down.has(index):
+		return
+	_down[index] = true
+	if text != "" and _group():
+		_ui.add_log(text, COLOR_LOG_INFO)
+	if _group():
+		_ui.set_enemy_down(index)
+	_clear_charge(index)
+	if _enemy_shields.has(index):
+		_vfx.clear_node(_enemy_shields[index])
+		_enemy_shields.erase(index)
+	var root := _eroot(index)
+	var h := _height_of(index)
+	var boss: bool = _emonster(index).is_boss
+	_vfx.flash(_emodel(index), Color(1, 1, 1), 0.6)
+	_vfx.burst(root.position + Vector3(0, h * 0.5, 0), Color(1.0, 0.95, 0.75), 40 if boss else 26, 4.0, 0.16)
+	if boss:
+		_vfx.ring(Vector3(root.position.x, 0, root.position.z), Color(0.7, 1.0, 0.5), 5.0, 0.8)
+		_vfx.shake(1.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(root, "rotation:z", deg_to_rad(-25), 0.6)
+	tw.tween_property(root, "position:y", -h * 1.1, 1.1).set_delay(0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if index < _enemy_bars.size():
+		_enemy_bars[index].visible = false
+	if _group():
+		_ui.set_target(controller.target)
 
 
 ## The player's impact effect. Returns true for heavy hits (bigger shake).
@@ -856,7 +1149,7 @@ func _player_impact(mid: Vector3, ground: Vector3) -> bool:
 			_vfx.burst(mid, color, 24, 3.2)
 			_vfx.ring(ground, color, 1.8, 0.4)
 		"quake":
-			_vfx.ring(ground, color, 4.0, 0.6)
+			_vfx.ring(ground, color, 4.0 if not _current_area else 2.2, 0.6)
 			_vfx.burst(ground + Vector3(0, 0.3, 0), Color("8a6a45"), 30, 4.0, 0.16)
 			_vfx.roots(ground)
 			return true
@@ -876,50 +1169,57 @@ func _player_impact(mid: Vector3, ground: Vector3) -> bool:
 
 
 func _play_stun(ev: Dictionary) -> void:
+	var i := int(ev.get("index", 0))
 	_ui.add_log(ev["text"], Color("ffe27a"))
-	var top := _enemy_root.position + Vector3(0, _height("enemy") + 0.1, 0)
+	var top := _eroot(i).position + Vector3(0, _height_of(i) + 0.1, 0)
 	_vfx.damage_number(top + Vector3(0, 0.5, 0), "Lammet!", Color("ffe27a"))
-	_vfx.ring(Vector3(_enemy_root.position.x, _height("enemy") + 0.15, _enemy_root.position.z), Color(1.0, 0.9, 0.4), 0.9, 0.6)
+	_vfx.ring(Vector3(_eroot(i).position.x, _height_of(i) + 0.15, _eroot(i).position.z), Color(1.0, 0.9, 0.4), 0.9, 0.6)
 	_vfx.sparkles(top, Color(1.0, 0.9, 0.4), 20)
 
 
 func _play_miss(ev: Dictionary) -> void:
 	var target: String = ev["target"]
-	await _deliver(target)
+	var idx := int(ev.get("index", 0))
+	await _deliver(target, idx)
 	_hit_index += 1
-	var root := _player_root if target == "player" else _enemy_root
-	_vfx.damage_number(root.position + Vector3(0, _height(target) + 0.1, 0), "Bom!", COLOR_MISS)
+	var root := _player_root if target == "player" else _eroot(idx)
+	_vfx.damage_number(root.position + Vector3(0, _height(target, idx) + 0.1, 0), "Bom!", COLOR_MISS)
 	_ui.add_log(ev["text"], COLOR_MISS)
+	var base := root.position
 	var tw := create_tween()
-	tw.tween_property(root, "position", root.position + Vector3(0, 0, -0.5), 0.1)
-	tw.tween_property(root, "position", root.position, 0.25)
-	await _wait(0.4)
+	tw.tween_property(root, "position", base + Vector3(0, 0, -0.5), 0.1)
+	tw.tween_property(root, "position", base, 0.25)
+	await _wait(0.4 if not _current_area else 0.25)
 
 
 func _play_heal(ev: Dictionary) -> void:
 	var target: String = ev["target"]
-	var root := _player_root if target == "player" else _enemy_root
+	var idx := int(ev.get("index", 0))
+	var root := _player_root if target == "player" else _eroot(idx)
 	var amount := int(ev["amount"])
-	_vfx.damage_number(root.position + Vector3(0, _height(target) + 0.1, 0), "+%d" % amount, COLOR_HEAL)
+	_vfx.damage_number(root.position + Vector3(0, _height(target, idx) + 0.1, 0), "+%d" % amount, COLOR_HEAL)
 	_vfx.sparkles(root.position + Vector3(0, 0.9, 0), COLOR_HEAL, 22)
 	if target == "player":
 		_shown_player_hp = int(ev["remaining"])
 		_refresh_player_bars()
 		_ui.add_log("%s får tilbake %d helse." % [controller.player.display_name, amount], COLOR_HEAL)
 	else:
-		_shown_enemy_hp = int(ev["remaining"])
-		_ui.set_enemy_health(_shown_enemy_hp, controller.enemy.max_health)
-		_ui.add_log("%s henter seg inn igjen (+%d helse)." % [monster.display_name, amount], COLOR_LOG_ENEMY)
+		_shown_enemy_hp[idx] = int(ev["remaining"])
+		_ui.set_enemy_health(_shown_enemy_hp[idx], controller.enemies[idx].max_health, true, idx)
+		_update_bar(idx)
+		_ui.add_log("%s henter seg inn igjen (+%d helse)." % [controller.enemies[idx].display_name, amount], COLOR_LOG_ENEMY)
 
 
 func _play_charge(ev: Dictionary) -> void:
+	var i := int(ev.get("index", 0))
 	_ui.add_log(ev["text"], Color("ff8a5a"))
 	_ui.show_toast(ev["text"])
-	var radius := 1.8 if monster.is_boss else 0.9
-	_charge_aura = _vfx.aura(Vector3(_enemy_root.position.x, 0.05, _enemy_root.position.z), Color(1.0, 0.45, 0.2), radius)
+	var radius := 1.8 if _emonster(i).is_boss else 0.9
+	_clear_charge(i)
+	_charge_auras[i] = _vfx.aura(Vector3(_eroot(i).position.x, 0.05, _eroot(i).position.z), Color(1.0, 0.45, 0.2), radius)
 	var tw := create_tween()
-	tw.tween_property(_enemy_model, "attack_pose", 0.6, 0.4)
-	tw.tween_property(_enemy_model, "attack_pose", 0.0, 0.4)
+	tw.tween_property(_emodel(i), "attack_pose", 0.6, 0.4)
+	tw.tween_property(_emodel(i), "attack_pose", 0.0, 0.4)
 	_vfx.shake(0.3)
 	await _wait(0.9)
 
@@ -929,6 +1229,16 @@ func _refresh_player_bars() -> void:
 		controller.player.max_mana, controller.player.potions)
 
 
+## "Goblin" / "Goblin og Ulv" / "Goblin og 2 andre" for the result screen.
+func _foe_names() -> String:
+	var n := controller.enemies.size()
+	if n == 1:
+		return monster.display_name
+	if n == 2:
+		return "%s og %s" % [controller.enemies[0].display_name, controller.enemies[1].display_name]
+	return "%s og %d andre" % [controller.enemies[0].display_name, n - 1]
+
+
 # -----------------------------------------------------------------------------
 # End of battle
 # -----------------------------------------------------------------------------
@@ -936,19 +1246,10 @@ func _refresh_player_bars() -> void:
 func _play_victory() -> void:
 	_finished = true
 	_turn_ring.visible = false
+	_target_marker.visible = false
 	_ui.hide_banner()
-	if _charge_aura:
-		_vfx.clear_node(_charge_aura)
-	# The monster collapses and sinks into the ground.
-	var h := _height("enemy")
-	_vfx.flash(_enemy_model, Color(1, 1, 1), 0.6)
-	_vfx.burst(_enemy_root.position + Vector3(0, h * 0.5, 0), Color(1.0, 0.95, 0.75), 40 if monster.is_boss else 26, 4.0, 0.16)
-	if monster.is_boss:
-		_vfx.ring(Vector3(_enemy_root.position.x, 0, _enemy_root.position.z), Color(0.7, 1.0, 0.5), 5.0, 0.8)
-		_vfx.shake(1.0)
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(_enemy_root, "rotation:z", deg_to_rad(-25), 0.6)
-	tw.tween_property(_enemy_root, "position:y", -h * 1.1, 1.1).set_delay(0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for i in _enemy_roots.size():
+		_play_down(i, "")
 	await _wait(0.6)
 	# The hero celebrates.
 	var cheer := create_tween()
@@ -967,12 +1268,13 @@ func _play_victory() -> void:
 	_ui.set_player_level(c.level)
 	if int(report["levels_gained"]) > 0:
 		_vfx.pillar(Vector3(_player_root.position.x, 0, _player_root.position.z), Color(0.5, 1.0, 0.7), 7.0)
-	_ui.show_victory(report, monster.display_name, GameState.character)
+	_ui.show_victory(report, _foe_names(), GameState.character)
 
 
 func _play_defeat() -> void:
 	_finished = true
 	_turn_ring.visible = false
+	_target_marker.visible = false
 	_ui.hide_banner()
 	if _shield:
 		_vfx.clear_node(_shield)
@@ -989,6 +1291,7 @@ func _play_defeat() -> void:
 func _play_flee() -> void:
 	_finished = true
 	_turn_ring.visible = false
+	_target_marker.visible = false
 	_ui.hide_banner()
 	_player_root.rotation.y = deg_to_rad(-90)
 	_player_move = 1.0

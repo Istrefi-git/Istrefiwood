@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = "isstorm"
 display_name = "Isstorm"
-description = "Tre isspyd regner ned over fienden og kan fryse den fast."
+description = "Tre bølger av isspyd regner ned over alle fiender og kan fryse dem fast."
 unlock_level = 8
 power = 0.8
 hits = 3
@@ -17,4 +17,5 @@ defense_ignore = 0.0
 heal_percent = 0.0
 stun_chance = 0.2
 guard = false
+aoe = true
 effect = "ice_storm"

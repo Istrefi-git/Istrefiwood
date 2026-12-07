@@ -6,6 +6,8 @@ extends CanvasLayer
 
 signal action_pressed(action: String)
 signal continue_pressed
+## A tap on an enemy's card in a group fight (choose it as the target).
+signal target_pressed(index: int)
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
@@ -29,6 +31,9 @@ var _enemy_hp: ProgressBar
 var _enemy_hp_text: Label
 var _enemy_name: Label
 var _enemy_level: Label
+## One entry per enemy: {"panel", "style", "hp", "text", "tag", "name"}.
+var _enemy_cards: Array = []
+var _target := -1
 var _banner: PanelContainer
 var _banner_label: Label
 var _log_box: VBoxContainer
@@ -57,15 +62,21 @@ func _ready() -> void:
 # Building
 # -----------------------------------------------------------------------------
 
-func build(player: RefCounted, cls: Resource, skills: Array, enemy: RefCounted, monster: Resource) -> void:
+## `enemies`: the monster combatants (combatant.gd, `source` = monster data).
+func build(player: RefCounted, cls: Resource, skills: Array, enemies: Array) -> void:
 	_skills = skills
 	_build_player_card(player, cls)
-	_build_enemy_card(enemy, monster, player.level)
+	if enemies.size() == 1:
+		_build_enemy_card(enemies[0], enemies[0].source, player.level)
+		_enemy_cards = [{"hp": _enemy_hp, "text": _enemy_hp_text}]
+	else:
+		_build_enemy_list(enemies, player.level)
 	_build_banner()
 	_build_log_and_actions(skills)
 	_build_toast()
 	set_player_stats(player.health, player.max_health, player.mana, player.max_mana, player.potions, false)
-	set_enemy_health(enemy.health, enemy.max_health, false)
+	for i in enemies.size():
+		set_enemy_health(enemies[i].health, enemies[i].max_health, false, i)
 
 
 func _card(anchor_right: bool) -> VBoxContainer:
@@ -198,6 +209,97 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 	# Phones: no room for the flavour text.
 	desc.visible = not ScreenScale.compact
 	box.add_child(desc)
+
+
+## Group fights: one small card per enemy down the right side. Tap a card to
+## aim at that enemy; the target has a gold frame and "MÅL".
+func _build_enemy_list(enemies: Array, player_level: int) -> void:
+	var margin := 10.0 if ScreenScale.compact else 14.0
+	var width := 250.0 if ScreenScale.compact else 290.0
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 4 if ScreenScale.compact else 6)
+	list.anchor_left = 1.0
+	list.anchor_right = 1.0
+	list.offset_left = -width - margin
+	list.offset_right = -margin
+	list.offset_top = margin
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(list)
+	for i in enemies.size():
+		var e: RefCounted = enemies[i]
+		var m: Resource = e.source
+		var panel := PanelContainer.new()
+		var style := UIStyle.panel()
+		style.content_margin_left = 10
+		style.content_margin_right = 10
+		style.content_margin_top = 4 if ScreenScale.compact else 6
+		style.content_margin_bottom = 5 if ScreenScale.compact else 7
+		panel.add_theme_stylebox_override("panel", style)
+		panel.custom_minimum_size = Vector2(width, 0)
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		panel.gui_input.connect(_on_card_input.bind(i))
+		list.add_child(panel)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(box)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 6)
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(top)
+		var tag := UIStyle.make_label("%d" % (i + 1), 15, UIStyle.GOLD, 3)
+		tag.custom_minimum_size = Vector2(18, 0)
+		top.add_child(tag)
+		var label_text: String = ("BOSS " if m.is_boss else "") + str(m.display_name).to_upper()
+		var name_label := UIStyle.make_label(label_text, 15 if label_text.length() > 16 else 17, UIStyle.PARCHMENT, 4)
+		top.add_child(name_label)
+		var lvl := UIStyle.make_label("NIVÅ %d" % e.level, 14, CombatRules.difficulty_color(e.level, player_level), 3)
+		lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		top.add_child(lvl)
+		var bar := UIStyle.make_bar(Color("c0392b") if m.is_boss else UIStyle.HP_COLOR, 13 if ScreenScale.compact else 15)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(bar)
+		var text := UIStyle.make_label("", 12, Color.WHITE, 3)
+		text.set_anchors_preset(Control.PRESET_FULL_RECT)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bar.add_child(text)
+		_enemy_cards.append({"panel": panel, "style": style, "hp": bar, "text": text, "tag": tag, "name": name_label})
+
+
+func _on_card_input(event: InputEvent, index: int) -> void:
+	var tap: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+		or (event is InputEventScreenTouch and event.pressed)
+	if tap:
+		target_pressed.emit(index)
+
+
+## Marks the enemy the player's attacks will hit (group fights).
+func set_target(index: int) -> void:
+	_target = index
+	for i in _enemy_cards.size():
+		var card: Dictionary = _enemy_cards[i]
+		if not card.has("style"):
+			continue
+		var style: StyleBoxFlat = card["style"]
+		var chosen := i == index
+		style.border_color = Color("ffd24a") if chosen else UIStyle.GOLD.darkened(0.45)
+		style.set_border_width_all(3 if chosen else 1)
+		var tag: Label = card["tag"]
+		tag.text = "▶" if chosen else "%d" % (i + 1)
+
+
+## A fallen enemy: its card fades and says so.
+func set_enemy_down(index: int) -> void:
+	if index < 0 or index >= _enemy_cards.size():
+		return
+	var card: Dictionary = _enemy_cards[index]
+	if card.has("panel"):
+		var panel: Control = card["panel"]
+		create_tween().tween_property(panel, "modulate", Color(0.6, 0.6, 0.6, 0.55), 0.4)
+		(card["text"] as Label).text = "Beseiret"
+		(card["tag"] as Label).text = "✕"
 
 
 func _build_banner() -> void:
@@ -344,11 +446,14 @@ func set_player_level(level: int) -> void:
 	_player_sub.text = "Nivå %d  %s" % [level, _class_name]
 
 
-func set_enemy_health(hp: int, max_hp: int, animated: bool = true) -> void:
-	_enemy_max_hp = max_hp
-	_enemy_hp.max_value = max_hp
-	_enemy_hp_text.text = "%d / %d" % [hp, max_hp]
-	_set_bar(_enemy_hp, hp, animated)
+func set_enemy_health(hp: int, max_hp: int, animated: bool = true, index: int = 0) -> void:
+	if index < 0 or index >= _enemy_cards.size():
+		return
+	var card: Dictionary = _enemy_cards[index]
+	var bar: ProgressBar = card["hp"]
+	bar.max_value = max_hp
+	(card["text"] as Label).text = "%d / %d" % [hp, max_hp] if hp > 0 or not card.has("panel") else "Beseiret"
+	_set_bar(bar, hp, animated)
 
 
 func _set_bar(bar: ProgressBar, value: float, animated: bool) -> void:
@@ -411,6 +516,8 @@ func set_actions_enabled(enabled: bool, availability: Dictionary = {}, potions: 
 			sub.text = "%d mana" % cost
 		else:
 			sub.text = "%d mana - for lite" % cost
+		if bool(_skills[i].get("aoe")):
+			sub.text += " · alle"
 	if potions >= 0:
 		var psub: Label = _button_subtitles["potion"]
 		psub.text = "x%d" % potions if potions > 0 else "tom"

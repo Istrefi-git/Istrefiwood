@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = "meteor"
 display_name = "Meteor"
-description = "Kaller ned en brennende meteor. Det sterkeste angrepet magikeren har."
+description = "Kaller ned en brennende meteor som treffer alle fiender. Magikerens sterkeste angrep."
 unlock_level = 10
 power = 3.6
 hits = 1
@@ -17,4 +17,5 @@ defense_ignore = 0.0
 heal_percent = 0.0
 stun_chance = 0.0
 guard = false
+aoe = true
 effect = "meteor"

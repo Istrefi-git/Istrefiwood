@@ -30,6 +30,8 @@ enum DamageType { PHYSICAL, MAGIC }
 @export_range(0.0, 1.0) var stun_chance := 0.0
 ## The user also takes a defensive stance (like "Forsvar") after attacking.
 @export var guard := false
+## Area attack: hits every enemy in a group fight (each rolled on its own).
+@export var aoe := false
 ## Visual effect in the battle scene (see battle_scene.gd SKILL_FX).
 @export var effect := "attack"
 

@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = "pileregn"
 display_name = "Pileregn"
-description = "Tre piler skytes høyt opp og regner ned over fienden."
+description = "Tre salver med piler regner ned over alle fiender."
 unlock_level = 6
 power = 0.8
 hits = 3
@@ -17,4 +17,5 @@ defense_ignore = 0.0
 heal_percent = 0.0
 stun_chance = 0.0
 guard = false
+aoe = true
 effect = "volley"

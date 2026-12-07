@@ -11,6 +11,9 @@ var monster: Resource
 var level := 1
 var encounter_id := ""
 var arena := "forest"
+## Phase 9.5: companions that fight with the leader, [[monster id, level], ...].
+var group: Array = []
+var _companions: Array[Node3D] = []
 
 var _model: Node3D
 var _name_label: Label3D
@@ -21,14 +24,17 @@ var _check_timer := 0.0
 var _radius := 1.25
 
 
-func setup(monster_data: Resource, monster_level: int, id: String, arena_name: String) -> void:
+func setup(monster_data: Resource, monster_level: int, id: String, arena_name: String, companions: Array = []) -> void:
 	monster = monster_data
 	level = monster_level
 	encounter_id = id
 	arena = arena_name
+	group = companions.duplicate(true)
 	interact_verb = "KJEMP"
 	display_name = "%s (nivå %d)" % [monster.display_name, level]
-	_radius = 2.0 if monster.is_boss else 1.25
+	if not group.is_empty():
+		display_name = "%s og %d til (nivå %s)" % [monster.display_name, group.size(), _level_span()]
+	_radius = 2.0 if monster.is_boss or group.size() >= 2 else (1.6 if group.size() == 1 else 1.25)
 	trigger_radius = _radius * 0.7
 	interact_radius = _radius + 1.3
 
@@ -43,11 +49,17 @@ func _ready() -> void:
 		_model.scale = Vector3.ONE * 1.2
 	_model.rotation.y = deg_to_rad(45)  # faces the camera side
 	var top := float(_model.call("get_height")) * _model.scale.y + 0.55
+	_build_companions()
 	# Rows spaced generously: the camera looks steeply down.
-	_level_label = _make_label("Nivå %d" % level, 54, top, Color.WHITE)
-	_name_label = _make_label(str(monster.display_name).to_upper(), 64, top + 0.95, Color("f6e7c8"))
+	var title := str(monster.display_name).to_upper()
+	if not group.is_empty():
+		title += "  +%d" % group.size()
+	_level_label = _make_label("Nivå %s" % _level_span(), 54, top, Color.WHITE)
+	_name_label = _make_label(title, 64, top + 0.95, Color("f6e7c8"))
 	if monster.is_boss:
 		_boss_label = _make_label("BOSS", 56, top + 1.85, Color("ff5a3c"))
+	elif group.size() >= 1:
+		_boss_label = _make_label("GRUPPE: %d FIENDER" % (group.size() + 1), 44, top + 1.8, Color("ffb070"))
 	_beaten_label = _make_label("Beseiret", 50, 1.2, Color(0.8, 0.8, 0.8, 0.9))
 	_beaten_label.visible = false
 	_update_level_color()
@@ -55,10 +67,49 @@ func _ready() -> void:
 	_refresh_availability()
 
 
+## "5" or "4-6" for a group.
+func _level_span() -> String:
+	var lo := level
+	var hi := level
+	for g: Array in group:
+		lo = mini(lo, int(g[1]))
+		hi = maxi(hi, int(g[1]))
+	return str(lo) if lo == hi else "%d-%d" % [lo, hi]
+
+
+func _highest_level() -> int:
+	var hi := level
+	for g: Array in group:
+		hi = maxi(hi, int(g[1]))
+	return hi
+
+
+## Smaller models of the companions around the leader.
+func _build_companions() -> void:
+	var MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
+	var n := group.size()
+	for i in n:
+		var m: Resource = MonsterRegistry.find(str(group[i][0]))
+		if m == null:
+			continue
+		var model := Node3D.new()
+		model.set_script(MonsterModel)
+		add_child(model)
+		model.call("build_monster", m)
+		model.scale = Vector3.ONE * 0.95
+		var tall := float(model.call("get_height")) * model.scale.y
+		if tall > 2.0:
+			model.scale *= 2.0 / tall
+		var angle := PI * 0.75 + TAU * float(i) / float(maxi(n, 2)) * (0.5 if n <= 2 else 1.0)
+		model.position = Vector3(cos(angle), 0, sin(angle)) * (_radius * 0.62)
+		model.rotation.y = deg_to_rad(45)
+		_companions.append(model)
+
+
 func _update_level_color() -> void:
 	if GameState.character == null or _level_label == null:
 		return
-	_level_label.modulate = CombatRules.difficulty_color(level, GameState.character.level)
+	_level_label.modulate = CombatRules.difficulty_color(_highest_level(), GameState.character.level)
 
 
 func _refresh_availability() -> void:
@@ -67,6 +118,8 @@ func _refresh_availability() -> void:
 		return
 	set_enabled(available)
 	_model.visible = available
+	for c in _companions:
+		c.visible = available
 	_level_label.visible = available
 	_name_label.visible = available
 	if _boss_label:
@@ -90,6 +143,8 @@ func _process(delta: float) -> void:
 		if look.length() < 7.0 and look.length() > 0.1:
 			_model.rotation.y = lerp_angle(_model.rotation.y, atan2(look.x, look.z), 1.0 - exp(-4.0 * delta))
 	_model.call("animate", delta, 0.0)
+	for c in _companions:
+		c.call("animate", delta, 0.0)
 
 
 func _trigger() -> void:
@@ -102,4 +157,4 @@ func _trigger() -> void:
 		if away.length() < 0.1:
 			away = Vector3(0, 0, 1)
 		return_pos = global_position + away.normalized() * (_radius + 1.0)
-	GameState.start_battle(monster.id, level, encounter_id, return_pos, arena)
+	GameState.start_battle(monster.id, level, encounter_id, return_pos, arena, group)

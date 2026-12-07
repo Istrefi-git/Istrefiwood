@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = "guddommelig_vrede"
 display_name = "Guddommelig vrede"
-description = "Himmelens vrede slår ned: enorm skade, litt helbredelse og kan lamme."
+description = "Himmelens vrede slår ned over alle fiender: stor skade, litt helbredelse og kan lamme."
 unlock_level = 10
 power = 2.8
 hits = 1
@@ -17,4 +17,5 @@ defense_ignore = 0.0
 heal_percent = 0.1
 stun_chance = 0.2
 guard = false
+aoe = true
 effect = "divine_wrath"

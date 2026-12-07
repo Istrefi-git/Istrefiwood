@@ -41,35 +41,61 @@ const ACTION_FLEE := "flee"
 
 var state: State = State.NOT_STARTED
 var player: Combatant
-var enemy: Combatant
+## Every monster in the fight (phase 9.5: 1-5 enemies), in screen order.
+var enemies: Array = []
+## The monster data of the first enemy (the leader of the group).
 var monster: Resource
 var rng := RandomNumberGenerator.new()
-## Counts full rounds (one player action + one enemy action).
+## Counts rounds: in a duel one player + one enemy action, in a group fight
+## everyone alive acting once.
 var round_number := 1
-## Rewards decided at victory: {"xp", "potions", "gold", "items"}.
+## Rewards decided at victory: {"xp", "potions", "gold", "items", "kills"}.
 var rewards: Dictionary = {}
 ## The hero's character_data.gd (optional): quest drops and class-biased loot.
 var character: RefCounted = null
+## The enemy the player's single-target attacks hit (index into `enemies`).
+var target := 0
+## The enemy whose turn it is (in ENEMY_TURN).
+var active := 0
 
-var _cooldowns: Dictionary = {}
-var _charging: Resource = null
+## Who has acted this round: "p" for the player, enemy indices for monsters.
+var _acted: Dictionary = {}
 
-## Boss state (boss_rules): phases reached, shield, helper and weights.
-var _phases_done := 0
-var _shield_hp := 0
-var _shield_turns := 0
-var _summon_turns := 0
-var _weight_overrides: Dictionary = {}
-var _base_attack := 0
-var _base_speed := 0
+## Extra share of the XP per extra enemy in a group fight.
+const GROUP_XP_BONUS := 0.1
+## Area attacks spread out: each enemy takes this share when there are several.
+const AOE_SPREAD := 0.8
+
+## The current target (kept as `enemy` so 1-on-1 code and tests read as before).
+var enemy: Combatant:
+	get:
+		if enemies.is_empty():
+			return null
+		if target >= 0 and target < enemies.size() and enemies[target].is_alive():
+			return enemies[target]
+		for e: Combatant in enemies:
+			if e.is_alive():
+				return e
+		return enemies[clampi(target, 0, enemies.size() - 1)]
 
 
-func setup(p: Combatant, e: Combatant, seed_value: int = -1) -> void:
+## `e`: one enemy combatant or an Array of them (a group).
+func setup(p: Combatant, e: Variant, seed_value: int = -1) -> void:
 	player = p
-	enemy = e
-	monster = e.source
-	_base_attack = e.attack
-	_base_speed = e.speed
+	enemies = []
+	if e is Array:
+		for c: Combatant in e:
+			enemies.append(c)
+	else:
+		enemies.append(e)
+	for i in enemies.size():
+		var c: Combatant = enemies[i]
+		c.index = i
+		c.base_attack = c.attack
+		c.base_speed = c.speed
+	monster = enemies[0].source
+	target = 0
+	active = 0
 	if seed_value >= 0:
 		rng.seed = seed_value
 	else:
@@ -84,18 +110,109 @@ func is_over() -> bool:
 	return state == State.VICTORY or state == State.DEFEAT or state == State.FLED
 
 
+func living_enemies() -> Array:
+	var out: Array = []
+	for e: Combatant in enemies:
+		if e.is_alive():
+			out.append(e)
+	return out
+
+
+func all_enemies_down() -> bool:
+	return living_enemies().is_empty()
+
+
+## Chooses who the player's attacks hit. Dead enemies cannot be chosen.
+func select_target(index: int) -> bool:
+	if index < 0 or index >= enemies.size() or not enemies[index].is_alive():
+		return false
+	target = index
+	return true
+
+
+## Moves the target to the next (dir 1) or previous (dir -1) living enemy.
+func cycle_target(dir: int = 1) -> int:
+	if enemies.is_empty():
+		return target
+	for step in range(1, enemies.size() + 1):
+		var i := posmod(target + dir * step, enemies.size())
+		if enemies[i].is_alive():
+			target = i
+			break
+	return target
+
+
+func _fix_target() -> void:
+	if target < 0 or target >= enemies.size() or not enemies[target].is_alive():
+		for i in enemies.size():
+			if enemies[i].is_alive():
+				target = i
+				return
+
+
 func start() -> Array:
 	var events: Array = []
-	var title: String = "Bossen %s" % enemy.display_name if monster.is_boss else "En vill %s" % enemy.display_name.to_lower()
-	events.append({"type": "message", "text": "%s (nivå %d) dukker opp!" % [title, enemy.level]})
-	if CombatRules.player_goes_first(player, enemy):
-		events.append({"type": "message", "text": "Du er raskest og handler først."})
-		state = State.PLAYER_TURN
+	if enemies.size() == 1:
+		var title: String = "Bossen %s" % enemy.display_name if monster.is_boss else "En vill %s" % enemy.display_name.to_lower()
+		events.append({"type": "message", "text": "%s (nivå %d) dukker opp!" % [title, enemy.level]})
 	else:
-		events.append({"type": "message", "text": "%s er raskere og angriper først!" % enemy.display_name})
-		state = State.ENEMY_TURN
+		var names: Array = []
+		for e: Combatant in enemies:
+			names.append("%s (nivå %d)" % [e.display_name, e.level])
+		var listed := ", ".join(names.slice(0, names.size() - 1)) + " og " + str(names[-1])
+		events.append({"type": "message", "text": "%d fiender dukker opp: %s!" % [enemies.size(), listed]})
+	_acted.clear()
+	_pick_next()
+	if state == State.PLAYER_TURN:
+		events.append({"type": "message", "text": "Du er raskest og handler først."})
+	else:
+		events.append({"type": "message", "text": "%s er raskere og angriper først!" % enemies[active].display_name})
 	events.append(_turn_event())
 	return events
+
+
+## Who acts next. One enemy left: strict back and forth (as in 1-on-1).
+## Several: everyone alive acts once per round, fastest first (the hero wins
+## ties); dead enemies are skipped.
+func _pick_next() -> void:
+	var alive := living_enemies()
+	if alive.is_empty():
+		return
+	if alive.size() == 1 and not _acted.is_empty():
+		var last_was_player: bool = str(_acted.get("last", "")) == "p"
+		if last_was_player:
+			state = State.ENEMY_TURN
+			active = (alive[0] as Combatant).index
+		else:
+			state = State.PLAYER_TURN
+		return
+	var best: Variant = null
+	var best_speed := -1
+	for e: Combatant in alive:
+		if _acted.has(e.index):
+			continue
+		if e.speed > best_speed:
+			best = e
+			best_speed = e.speed
+	var player_free := not _acted.has("p")
+	if not player_free and best == null:
+		# Everyone has acted: a new round.
+		var last: Variant = _acted.get("last", "")
+		_acted.clear()
+		_acted["last"] = last
+		round_number += 1
+		_pick_next()
+		return
+	if player_free and (best == null or player.speed >= best_speed):
+		state = State.PLAYER_TURN
+	else:
+		state = State.ENEMY_TURN
+		active = (best as Combatant).index
+
+
+func _mark_acted(who: Variant) -> void:
+	_acted[who] = true
+	_acted["last"] = str(who)
 
 
 ## The attack behind an action ("skill_2" -> third equipped attack), or null.
@@ -111,6 +228,11 @@ func skill_for(action: String) -> Resource:
 
 static func skill_action(index: int) -> String:
 	return ACTION_SKILL_PREFIX + str(index)
+
+
+## True if the attack hits every enemy.
+static func is_area_skill(skill: Resource) -> bool:
+	return skill != null and bool(skill.get("aoe"))
 
 
 ## Why an action cannot be used right now ("" = allowed).
@@ -137,134 +259,150 @@ func block_reason(action: String) -> String:
 	return ""
 
 
-func player_act(action: String) -> Array:
+## `target_index` >= 0 picks the enemy a single-target attack hits.
+func player_act(action: String, target_index: int = -1) -> Array:
 	if state != State.PLAYER_TURN:
 		return []
 	var reason := block_reason(action)
 	if reason != "":
 		return [{"type": "blocked", "text": reason}]
+	if target_index >= 0:
+		select_target(target_index)
+	_fix_target()
 	var events: Array = []
 	player.defending = false
 	var skill := skill_for(action)
 	if skill != null:
 		_use_skill(events, skill, action)
-		if not enemy.is_alive():
-			_win(events)
-		else:
-			_check_phases(events)
-			state = State.ENEMY_TURN
-			events.append(_turn_event())
-		return events
-	match action:
-		ACTION_DEFEND:
-			player.defending = true
-			events.append({"type": "defend", "actor": "player",
-				"text": "%s inntar forsvarsstilling. Neste angrep gjør mindre skade." % player.display_name})
-		ACTION_POTION:
-			var amount := CombatRules.potion_heal_amount(player)
-			var drink_name := "helsedrikk"
-			var pick := CombatRules.pick_potion(player.heal_items, player.max_health - player.health, player.max_health)
-			if pick >= 0:
-				var entry: Dictionary = player.heal_items[pick]
-				amount = CombatRules.stock_amount(entry, player.max_health)
-				drink_name = str(entry["name"]).to_lower()
-				entry["count"] = int(entry["count"]) - 1
-				player.used_items[entry["id"]] = int(player.used_items.get(entry["id"], 0)) + 1
-			player.potions -= 1
-			var healed := player.heal(amount)
-			events.append({"type": "action", "actor": "player", "id": ACTION_POTION, "name": "Helsedrikk", "effect": "potion",
-				"text": "%s drikker en %s. (%d igjen)" % [player.display_name, drink_name, player.potions]})
-			events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
-		ACTION_MANA_POTION:
-			var amount := CombatRules.mana_potion_amount(player)
-			var drink_name := "manadrikk"
-			var pick := CombatRules.pick_potion(player.mana_items, player.max_mana - player.mana, player.max_mana)
-			if pick >= 0:
-				var entry: Dictionary = player.mana_items[pick]
-				amount = CombatRules.stock_amount(entry, player.max_mana)
-				drink_name = str(entry["name"]).to_lower()
-				entry["count"] = int(entry["count"]) - 1
-				player.used_items[entry["id"]] = int(player.used_items.get(entry["id"], 0)) + 1
-			player.mana_potions -= 1
-			var restored := player.restore_mana(amount)
-			events.append({"type": "action", "actor": "player", "id": ACTION_MANA_POTION, "name": "Manadrikk", "effect": "mana_potion",
-				"text": "%s drikker en %s. (%d igjen)" % [player.display_name, drink_name, player.mana_potions]})
-			events.append({"type": "mana", "target": "player", "amount": restored, "remaining": player.mana})
-		ACTION_FLEE:
-			state = State.FLED
-			events.append({"type": "message", "text": "%s flykter fra kampen!" % player.display_name})
-			events.append({"type": "fled"})
-			return events
-		_:
-			return []
-
-	if not enemy.is_alive():
-		_win(events)
 	else:
-		state = State.ENEMY_TURN
-		events.append(_turn_event())
+		match action:
+			ACTION_DEFEND:
+				player.defending = true
+				events.append({"type": "defend", "actor": "player",
+					"text": "%s inntar forsvarsstilling. Neste angrep gjør mindre skade." % player.display_name})
+			ACTION_POTION:
+				var amount := CombatRules.potion_heal_amount(player)
+				var drink_name := "helsedrikk"
+				var pick := CombatRules.pick_potion(player.heal_items, player.max_health - player.health, player.max_health)
+				if pick >= 0:
+					var entry: Dictionary = player.heal_items[pick]
+					amount = CombatRules.stock_amount(entry, player.max_health)
+					drink_name = str(entry["name"]).to_lower()
+					entry["count"] = int(entry["count"]) - 1
+					player.used_items[entry["id"]] = int(player.used_items.get(entry["id"], 0)) + 1
+				player.potions -= 1
+				var healed := player.heal(amount)
+				events.append({"type": "action", "actor": "player", "id": ACTION_POTION, "name": "Helsedrikk", "effect": "potion",
+					"text": "%s drikker en %s. (%d igjen)" % [player.display_name, drink_name, player.potions]})
+				events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
+			ACTION_MANA_POTION:
+				var amount := CombatRules.mana_potion_amount(player)
+				var drink_name := "manadrikk"
+				var pick := CombatRules.pick_potion(player.mana_items, player.max_mana - player.mana, player.max_mana)
+				if pick >= 0:
+					var entry: Dictionary = player.mana_items[pick]
+					amount = CombatRules.stock_amount(entry, player.max_mana)
+					drink_name = str(entry["name"]).to_lower()
+					entry["count"] = int(entry["count"]) - 1
+					player.used_items[entry["id"]] = int(player.used_items.get(entry["id"], 0)) + 1
+				player.mana_potions -= 1
+				var restored := player.restore_mana(amount)
+				events.append({"type": "action", "actor": "player", "id": ACTION_MANA_POTION, "name": "Manadrikk", "effect": "mana_potion",
+					"text": "%s drikker en %s. (%d igjen)" % [player.display_name, drink_name, player.mana_potions]})
+				events.append({"type": "mana", "target": "player", "amount": restored, "remaining": player.mana})
+			ACTION_FLEE:
+				state = State.FLED
+				events.append({"type": "message", "text": "%s flykter fra kampen!" % player.display_name})
+				events.append({"type": "fled"})
+				return events
+			_:
+				return []
+
+	if all_enemies_down():
+		_win(events)
+		return events
+	for e: Combatant in living_enemies():
+		_check_phases(events, e)
+	_mark_acted("p")
+	_fix_target()
+	_pick_next()
+	events.append(_turn_event())
 	return events
 
 
 func enemy_act() -> Array:
 	if state != State.ENEMY_TURN:
 		return []
+	if active < 0 or active >= enemies.size() or not enemies[active].is_alive():
+		var alive := living_enemies()
+		if alive.is_empty():
+			return []
+		active = (alive[0] as Combatant).index
+	var e: Combatant = enemies[active]
+	var m: Resource = e.source
 	var events: Array = []
-	enemy.stun_immune = false
-	if enemy.stunned:
+	e.stun_immune = false
+	if e.stunned:
 		# Stunned: the turn is lost, and so is an attack that was charging.
-		enemy.stunned = false
-		enemy.stun_immune = true
-		var text := "%s er lammet og mister turen!" % enemy.display_name
-		if _charging != null:
-			text = "%s er lammet! %s ble avbrutt." % [enemy.display_name, _charging.display_name]
-			_charging = null
-		events.append({"type": "stunned", "target": "enemy", "text": text})
-		player.defending = false
-		_end_enemy_turn(events)
+		e.stunned = false
+		e.stun_immune = true
+		var text := "%s er lammet og mister turen!" % e.display_name
+		if e.charging != null:
+			text = "%s er lammet! %s ble avbrutt." % [e.display_name, e.charging.display_name]
+			e.charging = null
+		events.append({"type": "stunned", "target": "enemy", "index": e.index, "text": text})
+		_drop_guard()
+		_end_enemy_turn(events, e)
 		return events
-	var action: Resource = _charging
+	var action: Resource = e.charging
 	if action != null:
-		_charging = null
+		e.charging = null
 	else:
-		action = EnemyAI.choose_action(enemy, monster, round_number, _cooldowns, rng, _weight_overrides)
+		action = EnemyAI.choose_action(e, m, maxi(round_number, e.turns + 1), e.cooldowns, rng, e.weight_overrides)
 		if action.charge:
-			# Announce the charged attack; it is unleashed on the next enemy turn.
-			_charging = action
-			_set_cooldown(action)
-			events.append({"type": "charge", "actor": "enemy", "name": action.display_name,
-				"text": action.charge_message % enemy.display_name})
-			_end_enemy_turn(events)
+			# Announce the charged attack; it is unleashed on this enemy's next turn.
+			e.charging = action
+			_set_cooldown(e, action)
+			events.append({"type": "charge", "actor": "enemy", "index": e.index, "name": action.display_name,
+				"text": action.charge_message % e.display_name})
+			_end_enemy_turn(events, e)
 			return events
-		_set_cooldown(action)
+		_set_cooldown(e, action)
 
-	events.append({"type": "action", "actor": "enemy", "id": action.id, "name": action.display_name,
-		"effect": action.style, "text": action.message % enemy.display_name})
+	events.append({"type": "action", "actor": "enemy", "index": e.index, "id": action.id, "name": action.display_name,
+		"effect": action.style, "text": action.message % e.display_name})
 	var was_defending := player.defending
 	# An announced (charged) blow can be braced for fully, even an area attack.
 	var aoe: bool = bool(action.aoe) and not (action.charge and was_defending)
 	for i in maxi(1, int(action.hits)):
-		_resolve_hit(events, enemy, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus,
+		_resolve_hit(events, e, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus,
 			action.pierce, aoe)
 		if not player.is_alive():
 			break
 	if was_defending:
 		events.append({"type": "message", "text": "Forsvaret ditt dempet angrepet!"})
-	player.defending = false
-	if action.heal_self_percent > 0.0 and enemy.is_alive():
-		var healed := enemy.heal(roundi(enemy.max_health * float(action.heal_self_percent)))
+	_drop_guard()
+	if action.heal_self_percent > 0.0 and e.is_alive():
+		var healed := e.heal(roundi(e.max_health * float(action.heal_self_percent)))
 		if healed > 0:
-			events.append({"type": "heal", "target": "enemy", "amount": healed, "remaining": enemy.health})
+			events.append({"type": "heal", "target": "enemy", "index": e.index, "amount": healed, "remaining": e.health})
 
 	if player.is_alive():
-		_boss_helpers(events)
+		_boss_helpers(events, e)
 	if not player.is_alive():
 		state = State.DEFEAT
 		events.append({"type": "message", "text": "%s faller om ..." % player.display_name})
 		events.append({"type": "defeat"})
 		return events
-	_end_enemy_turn(events)
+	_end_enemy_turn(events, e)
 	return events
+
+
+## "Forsvar" lasts for one enemy attack in a duel, and for the whole round
+## (until the hero acts again) against a group.
+func _drop_guard() -> void:
+	if living_enemies().size() <= 1:
+		player.defending = false
 
 
 # -----------------------------------------------------------------------------
@@ -274,95 +412,117 @@ func enemy_act() -> Array:
 #   summon: {name, power, turns, text}
 # -----------------------------------------------------------------------------
 
-func _rules() -> Dictionary:
-	var r: Variant = monster.get("boss_rules") if monster != null else null
+func _rules(e: Combatant) -> Dictionary:
+	var r: Variant = e.source.get("boss_rules") if e.source != null else null
 	return r if r is Dictionary else {}
 
 
 ## Starts every phase whose health threshold has been passed.
-func _check_phases(events: Array) -> void:
-	var phases: Array = _rules().get("phases", [])
-	while _phases_done < phases.size() and enemy.health_ratio() < float(phases[_phases_done].get("below", 0.0)):
-		var ph: Dictionary = phases[_phases_done]
-		_phases_done += 1
-		events.append({"type": "phase", "index": _phases_done, "text": str(ph.get("text", ""))})
+func _check_phases(events: Array, e: Combatant) -> void:
+	var phases: Array = _rules(e).get("phases", [])
+	while e.phases_done < phases.size() and e.health_ratio() < float(phases[e.phases_done].get("below", 0.0)):
+		var ph: Dictionary = phases[e.phases_done]
+		e.phases_done += 1
+		events.append({"type": "phase", "index": e.index, "phase": e.phases_done, "text": str(ph.get("text", ""))})
 		if ph.has("atk"):
-			enemy.attack = roundi(_base_attack * float(ph["atk"]))
+			e.attack = roundi(e.base_attack * float(ph["atk"]))
 		if ph.has("speed"):
-			enemy.speed = roundi(_base_speed * float(ph["speed"]))
+			e.speed = roundi(e.base_speed * float(ph["speed"]))
 		if ph.has("weights"):
-			_weight_overrides = (ph["weights"] as Dictionary).duplicate()
+			e.weight_overrides = (ph["weights"] as Dictionary).duplicate()
 		if float(ph.get("shield", 0.0)) > 0.0:
-			_shield_hp = roundi(enemy.max_health * float(ph["shield"]))
-			_shield_turns = int(ph.get("shield_turns", 3))
-			events.append({"type": "shield_up", "amount": _shield_hp,
-				"text": "%s er beskyttet av et skjold (%d)." % [enemy.display_name, _shield_hp]})
+			e.shield_hp = roundi(e.max_health * float(ph["shield"]))
+			e.shield_turns = int(ph.get("shield_turns", 3))
+			events.append({"type": "shield_up", "index": e.index, "amount": e.shield_hp,
+				"text": "%s er beskyttet av et skjold (%d)." % [e.display_name, e.shield_hp]})
 		if ph.get("summon", false):
-			var sm: Dictionary = _rules().get("summon", {})
-			_summon_turns = int(sm.get("turns", 3))
-			events.append({"type": "summon", "name": str(sm.get("name", "Hjelper")), "turns": _summon_turns,
+			var sm: Dictionary = _rules(e).get("summon", {})
+			e.summon_turns = int(sm.get("turns", 3))
+			events.append({"type": "summon", "index": e.index, "name": str(sm.get("name", "Hjelper")), "turns": e.summon_turns,
 				"text": "%s kommer til unnsetning!" % str(sm.get("name", "En hjelper"))})
 
 
-## After the boss has acted: its helper strikes, and the shield fades.
-func _boss_helpers(events: Array) -> void:
-	if _summon_turns > 0:
-		var sm: Dictionary = _rules().get("summon", {})
-		events.append({"type": "summon_attack", "name": str(sm.get("name", "Hjelper")),
+## After a boss has acted: its helper strikes, and the shield fades.
+func _boss_helpers(events: Array, e: Combatant) -> void:
+	if e.summon_turns > 0:
+		var sm: Dictionary = _rules(e).get("summon", {})
+		events.append({"type": "summon_attack", "index": e.index, "name": str(sm.get("name", "Hjelper")),
 			"text": str(sm.get("text", "Hjelperen angriper!"))})
-		_resolve_hit(events, enemy, player, float(sm.get("power", 0.4)), false, 0.9, 0.0, 0.0)
-		_summon_turns -= 1
-		if _summon_turns == 0:
-			events.append({"type": "summon_gone", "text": "%s flykter inn i mørket." % str(sm.get("name", "Hjelperen"))})
-	if _shield_hp > 0:
-		_shield_turns -= 1
-		if _shield_turns <= 0:
-			_shield_hp = 0
-			events.append({"type": "shield_down", "text": "Skjoldet rundt %s blekner bort." % enemy.display_name})
+		_resolve_hit(events, e, player, float(sm.get("power", 0.4)), false, 0.9, 0.0, 0.0)
+		e.summon_turns -= 1
+		if e.summon_turns == 0:
+			events.append({"type": "summon_gone", "index": e.index,
+				"text": "%s flykter inn i mørket." % str(sm.get("name", "Hjelperen"))})
+	if e.shield_hp > 0:
+		e.shield_turns -= 1
+		if e.shield_turns <= 0:
+			e.shield_hp = 0
+			events.append({"type": "shield_down", "index": e.index, "text": "Skjoldet rundt %s blekner bort." % e.display_name})
 
 
-## True while the enemy is winding up a charged attack (the hero should defend).
+## True while a living enemy is winding up a charged attack (the hero should defend).
 func enemy_charging() -> bool:
-	return _charging != null
+	for e: Combatant in living_enemies():
+		if e.charging != null:
+			return true
+	return false
 
 
-## Shield left on the boss (for the UI).
-func shield_left() -> int:
-	return _shield_hp
+## Shield left on an enemy (the current target by default), for the UI.
+func shield_left(index: int = -1) -> int:
+	var e: Combatant = enemy if index < 0 or index >= enemies.size() else enemies[index]
+	return e.shield_hp if e != null else 0
 
 
 # -----------------------------------------------------------------------------
 
 ## The player's attack: pay mana, roll every hit, then heal / stun / guard.
+## Area attacks (skill `aoe`) hit every living enemy, each rolled separately.
 func _use_skill(events: Array, skill: Resource, action: String) -> void:
 	var cost := CombatRules.skill_mana_cost(skill)
 	var hits := maxi(1, int(skill.hits))
 	var text := "%s angriper!" % player.display_name
 	if skill != BASIC_ATTACK and skill.id != BASIC_ATTACK.id:
 		text = "%s bruker %s!" % [player.display_name, skill.display_name]
+	var targets: Array = [enemy]
+	var area := is_area_skill(skill) and living_enemies().size() > 1
+	if area:
+		targets = living_enemies()
+	var indices: Array = []
+	for t: Combatant in targets:
+		indices.append(t.index)
 	events.append({"type": "action", "actor": "player", "id": action, "name": skill.display_name,
-		"effect": skill.effect, "text": text, "hits": hits})
+		"effect": skill.effect, "text": text, "hits": hits, "targets": indices, "area": area})
 	if cost > 0:
 		player.mana -= cost
 		events.append({"type": "mana", "target": "player", "amount": -cost, "remaining": player.mana})
-	var landed := 0
+	var power: float = skill.power * (AOE_SPREAD if area else 1.0)
+	var landed := {}
 	for i in hits:
-		if _resolve_hit(events, player, enemy, skill.power, skill.is_magic(), skill.accuracy,
-				skill.crit_bonus, skill.defense_ignore):
-			landed += 1
-		if not enemy.is_alive():
+		for t: Combatant in targets:
+			if not t.is_alive():
+				continue
+			if _resolve_hit(events, player, t, power, skill.is_magic(), skill.accuracy,
+					skill.crit_bonus, skill.defense_ignore):
+				landed[t.index] = true
+		if all_enemies_down():
+			break
+		if not area and not targets[0].is_alive():
 			break
 	if float(skill.heal_percent) > 0.0 and player.health < player.max_health:
 		var healed := player.heal(CombatRules.skill_heal_amount(player, skill.heal_percent))
 		if healed > 0:
 			events.append({"type": "heal", "target": "player", "amount": healed, "remaining": player.health})
-	if landed > 0 and enemy.is_alive() and float(skill.stun_chance) > 0.0:
-		if enemy.stun_immune:
-			pass  # was just stunned: cannot be stunned two turns in a row
-		elif rng.randf() < CombatRules.stun_chance_against(skill, enemy):
-			enemy.stunned = true
-			events.append({"type": "stun", "target": "enemy", "text": "%s er lammet!" % enemy.display_name})
-	if skill.guard and enemy.is_alive():
+	if float(skill.stun_chance) > 0.0:
+		for t: Combatant in targets:
+			if not landed.has(t.index) or not t.is_alive():
+				continue
+			if t.stun_immune:
+				continue  # was just stunned: cannot be stunned two turns in a row
+			if rng.randf() < CombatRules.stun_chance_against(skill, t):
+				t.stunned = true
+				events.append({"type": "stun", "target": "enemy", "index": t.index, "text": "%s er lammet!" % t.display_name})
+	if skill.guard and not all_enemies_down():
 		player.defending = true
 		events.append({"type": "defend", "actor": "player",
 			"text": "%s går i forsvarsstilling." % player.display_name})
@@ -371,24 +531,29 @@ func _use_skill(events: Array, skill: Resource, action: String) -> void:
 ## Rolls one hit. Returns true if it landed.
 func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power: float, magic: bool,
 		accuracy: float, crit_bonus: float, defense_ignore: float, aoe: bool = false) -> bool:
-	var target := "enemy" if defender == enemy else "player"
+	var on_enemy := not defender.is_player
+	var who := "enemy" if on_enemy else "player"
+	var idx := defender.index if on_enemy else attacker.index
 	var result := CombatRules.roll_damage(attacker, defender, power, rng, magic, accuracy, crit_bonus, defense_ignore, aoe)
 	if not result["hit"]:
-		events.append({"type": "miss", "target": target, "text": "%s bommer!" % attacker.display_name})
+		events.append({"type": "miss", "target": who, "index": idx, "text": "%s bommer!" % attacker.display_name})
 		return false
 	var damage: int = result["damage"]
-	if defender == enemy and _shield_hp > 0:
-		var absorbed := mini(damage, _shield_hp)
-		_shield_hp -= absorbed
+	if on_enemy and defender.shield_hp > 0:
+		var absorbed := mini(damage, defender.shield_hp)
+		defender.shield_hp -= absorbed
 		damage -= absorbed
-		events.append({"type": "shield_hit", "absorbed": absorbed, "remaining": _shield_hp})
-		if _shield_hp <= 0:
-			events.append({"type": "shield_down", "text": "Skjoldet rundt %s brister!" % enemy.display_name})
+		events.append({"type": "shield_hit", "index": idx, "absorbed": absorbed, "remaining": defender.shield_hp})
+		if defender.shield_hp <= 0:
+			events.append({"type": "shield_down", "index": idx, "text": "Skjoldet rundt %s brister!" % defender.display_name})
 		if damage <= 0:
 			return true
 	var taken := defender.take_damage(damage)
-	events.append({"type": "hit", "target": target, "amount": taken, "crit": result["crit"], "remaining": defender.health,
+	events.append({"type": "hit", "target": who, "index": idx, "amount": taken, "crit": result["crit"],
+		"remaining": defender.health, "max": defender.max_health,
 		"frost": attacker.is_player and float(attacker.effects.get("frost", 0.0)) > 0.0})
+	if on_enemy and not defender.is_alive():
+		events.append({"type": "down", "index": idx, "text": "%s faller!" % defender.display_name})
 	# Gear that heals on hit (lifesteal).
 	var steal := float(attacker.effects.get("lifesteal", 0.0)) if attacker.is_player else 0.0
 	if steal > 0.0 and taken > 0 and attacker.is_alive():
@@ -398,26 +563,44 @@ func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power
 	return true
 
 
+## Victory: every enemy is down. Each one gives its own XP and loot; a group
+## gives a little extra XP for the harder fight.
 func _win(events: Array) -> void:
 	state = State.VICTORY
-	rewards = CombatRules.roll_rewards(monster, enemy.level, rng, character)
-	events.append({"type": "message", "text": "%s er beseiret!" % enemy.display_name})
+	rewards = {"xp": 0, "potions": 0, "gold": 0, "items": [], "kills": []}
+	for e: Combatant in enemies:
+		var r := CombatRules.roll_rewards(e.source, e.level, rng, character)
+		rewards["xp"] += int(r["xp"])
+		rewards["potions"] += int(r["potions"])
+		rewards["gold"] += int(r["gold"])
+		(rewards["items"] as Array).append_array(r["items"])
+		(rewards["kills"] as Array).append(str(e.source.id))
+	if enemies.size() > 1:
+		rewards["xp"] = roundi(rewards["xp"] * (1.0 + GROUP_XP_BONUS * (enemies.size() - 1)))
+		events.append({"type": "message", "text": "Alle fiendene er beseiret!"})
+	else:
+		events.append({"type": "message", "text": "%s er beseiret!" % enemies[0].display_name})
 	events.append({"type": "victory", "rewards": rewards})
 
 
-func _end_enemy_turn(events: Array) -> void:
-	for id: String in _cooldowns.keys():
-		_cooldowns[id] = maxi(0, int(_cooldowns[id]) - 1)
-	round_number += 1
-	state = State.PLAYER_TURN
+func _end_enemy_turn(events: Array, e: Combatant) -> void:
+	for id: String in e.cooldowns.keys():
+		e.cooldowns[id] = maxi(0, int(e.cooldowns[id]) - 1)
+	e.turns += 1
+	if living_enemies().size() <= 1:
+		round_number += 1  # a duel: every enemy turn ends a round
+	_mark_acted(e.index)
+	_pick_next()
 	events.append(_turn_event())
 
 
-func _set_cooldown(action: Resource) -> void:
+func _set_cooldown(e: Combatant, action: Resource) -> void:
 	if int(action.cooldown) > 0:
 		# +1 because the countdown runs at the end of this same turn.
-		_cooldowns[action.id] = int(action.cooldown) + 1
+		e.cooldowns[action.id] = int(action.cooldown) + 1
 
 
 func _turn_event() -> Dictionary:
-	return {"type": "turn", "who": "player" if state == State.PLAYER_TURN else "enemy"}
+	if state == State.PLAYER_TURN:
+		return {"type": "turn", "who": "player"}
+	return {"type": "turn", "who": "enemy", "index": active}

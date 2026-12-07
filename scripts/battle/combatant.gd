@@ -35,6 +35,22 @@ var effects: Dictionary = {}
 ## Monster: its monster_data.gd.
 var source: Resource = null
 
+## Monster battle state (battle_controller.gd), one set per enemy so a group
+## of monsters keeps separate cooldowns, charged attacks and boss phases.
+## Place in the enemy group (0 = the first / leader).
+var index := 0
+## Own turns taken (the monster AI's "round").
+var turns := 0
+var cooldowns: Dictionary = {}
+var charging: Resource = null
+var phases_done := 0
+var shield_hp := 0
+var shield_turns := 0
+var summon_turns := 0
+var weight_overrides: Dictionary = {}
+var base_attack := 0
+var base_speed := 0
+
 
 func is_alive() -> bool:
 	return health > 0

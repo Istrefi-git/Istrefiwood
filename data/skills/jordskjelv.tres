@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = "jordskjelv"
 display_name = "Jordskjelv"
-description = "Sverdet slås i bakken så jorden rister. Enorm skade og kan lamme fienden."
+description = "Sverdet slås i bakken så jorden rister. Treffer alle fiender og kan lamme dem."
 unlock_level = 10
 power = 2.6
 hits = 1
@@ -17,4 +17,5 @@ defense_ignore = 0.0
 heal_percent = 0.0
 stun_chance = 0.3
 guard = false
+aoe = true
 effect = "earthquake"

@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = "virvelvind"
 display_name = "Virvelvind"
-description = "Krigeren snurrer rundt med sverdet og treffer tre ganger."
+description = "Krigeren snurrer rundt med sverdet og treffer alle fiender tre ganger."
 unlock_level = 6
 power = 0.75
 hits = 3
@@ -17,4 +17,5 @@ defense_ignore = 0.0
 heal_percent = 0.0
 stun_chance = 0.0
 guard = false
+aoe = true
 effect = "whirlwind"

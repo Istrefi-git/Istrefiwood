@@ -397,14 +397,15 @@ func collect_pending_rewards() -> Array:
 
 ## Leaves the world for the battle scene. `return_position` is where the
 ## player reappears afterwards (unless defeated).
+## `group` (phase 9.5): companions fighting alongside, [[monster id, level], ...].
 func start_battle(monster_id: String, level: int, spawn_id: String, return_position: Vector3,
-		arena: String = "forest") -> void:
+		arena: String = "forest", group: Array = []) -> void:
 	if in_battle or character == null:
 		return
 	in_battle = true
 	in_dialogue = false
 	pending_battle = {"monster_id": monster_id, "level": level, "spawn_id": spawn_id,
-		"return_position": return_position, "arena": arena}
+		"return_position": return_position, "arena": arena, "group": group.duplicate(true)}
 	spawn_position = return_position
 	save_game()
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.45)
@@ -438,11 +439,19 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 	match outcome:
 		"victory":
 			defeated_spawns[str(pending_battle.get("spawn_id", ""))] = Time.get_ticks_msec()
-			var monster_id := str(pending_battle.get("monster_id", ""))
-			_record_boss(monster_id, str(pending_battle.get("spawn_id", "")))
-			report["recipes"] = c.learn_unlocked_by("boss", monster_id)
+			# Every monster of the fight counts (a group gives one kill each).
+			var kills: Array = rewards.get("kills", [])
+			if kills.is_empty():
+				kills = [str(pending_battle.get("monster_id", ""))]
+			var progressed: Array = []
+			for monster_id: String in kills:
+				_record_boss(monster_id, str(pending_battle.get("spawn_id", "")))
+				report["recipes"].append_array(c.learn_unlocked_by("boss", monster_id))
+				for q: Variant in c.quests.record_kill(monster_id):
+					if not progressed.has(q):
+						progressed.append(q)
+			report["quests_progressed"] = progressed
 			note_tutorial("battle")
-			report["quests_progressed"] = c.quests.record_kill(monster_id)
 			report["xp"] = int(rewards.get("xp", 0))
 			report["potions_found"] = int(rewards.get("potions", 0))
 			report["potions_added"] = c.add_potions(report["potions_found"])

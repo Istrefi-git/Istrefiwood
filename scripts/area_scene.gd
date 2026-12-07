@@ -76,7 +76,7 @@ func _ready() -> void:
 		var circle := Node3D.new()
 		circle.set_script(EncounterCircle)
 		circle.name = "Encounter_" + str(e["id"])
-		circle.call("setup", monster, int(e["level"]), str(e["id"]), str(area.arena))
+		circle.call("setup", monster, int(e["level"]), str(e["id"]), str(area.arena), e.get("group", []))
 		_put(circle, e["position"])
 
 	for pk: Dictionary in area.pickups:
