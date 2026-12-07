@@ -178,9 +178,11 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 		badge.add_child(UIStyle.make_label("BOSS", 15, Color("ffe08a"), 3))
 		top.add_child(badge)
 	# Long names (and the BOSS badge) get a smaller font so the card stays narrow.
-	var name_len: int = monster.display_name.length() + (5 if monster.is_boss else 0)
+	var shown_name: String = ("ELITE " if bool(enemy.get("elite")) else "") + str(monster.display_name)
+	var name_len: int = shown_name.length() + (5 if monster.is_boss else 0)
 	var name_size := 22 if name_len <= 18 else (19 if name_len <= 22 else 16)
-	_enemy_name = UIStyle.make_label(monster.display_name.to_upper(), name_size, UIStyle.PARCHMENT, 5)
+	_enemy_name = UIStyle.make_label(shown_name.to_upper(), name_size,
+		Color("ffb060") if bool(enemy.get("elite")) else UIStyle.PARCHMENT, 5)
 	top.add_child(_enemy_name)
 	_enemy_level = UIStyle.make_label("-  NIVÅ %d" % enemy.level, mini(18, name_size),
 		CombatRules.difficulty_color(enemy.level, player_level), 4)
@@ -250,8 +252,9 @@ func _build_enemy_list(enemies: Array, player_level: int) -> void:
 		var tag := UIStyle.make_label("%d" % (i + 1), 15, UIStyle.GOLD, 3)
 		tag.custom_minimum_size = Vector2(18, 0)
 		top.add_child(tag)
-		var label_text: String = ("BOSS " if m.is_boss else "") + str(m.display_name).to_upper()
-		var name_label := UIStyle.make_label(label_text, 15 if label_text.length() > 16 else 17, UIStyle.PARCHMENT, 4)
+		var label_text: String = ("BOSS " if m.is_boss else ("ELITE " if bool(e.get("elite")) else "")) + str(m.display_name).to_upper()
+		var name_label := UIStyle.make_label(label_text, 15 if label_text.length() > 16 else 17,
+			Color("ffb060") if bool(e.get("elite")) else UIStyle.PARCHMENT, 4)
 		top.add_child(name_label)
 		var lvl := UIStyle.make_label("NIVÅ %d" % e.level, 14, CombatRules.difficulty_color(e.level, player_level), 3)
 		lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

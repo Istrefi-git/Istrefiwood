@@ -64,7 +64,14 @@ func _refresh() -> void:
 		return
 	var reason := GameState.area_lock_reason(str(area.id))
 	_locked = reason != ""
-	_lock_label.text = ("LÅST – " + reason.trim_suffix(".")).to_upper() if _locked else ("BOSSROM" if _has_boss() else "")
+	var tag := "BOSSROM" if _has_boss() else ""
+	var arena: Variant = area.layout.get("arena")
+	if arena is Dictionary:
+		# Arenas (phase 9.5): floors x rooms, and how often it was cleared.
+		var floors: Array = (arena as Dictionary).get("floors", [])
+		var done := int(GameState.flags.get("run_done_" + str(area.id), 0))
+		tag = "ARENA · %d ETASJER" % floors.size() + ("  ·  FULLFØRT %dx" % done if done > 0 else "")
+	_lock_label.text = ("LÅST – " + reason.trim_suffix(".")).to_upper() if _locked else tag
 	if circle:
 		circle.call("set_active", not _locked)
 	if _level_label != null:

@@ -35,6 +35,9 @@ var effects: Dictionary = {}
 ## Monster: its monster_data.gd.
 var source: Resource = null
 
+## Phase 9.5: an elite monster (stronger, pays more; combat_rules.gd make_elite).
+var elite := false
+
 ## Monster battle state (battle_controller.gd), one set per enemy so a group
 ## of monsters keeps separate cooldowns, charged attacks and boss phases.
 ## Place in the enemy group (0 = the first / leader).

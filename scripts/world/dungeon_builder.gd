@@ -8,6 +8,7 @@ extends "res://scripts/world/area_builder.gd"
 ##   hule       wolf cave: bones, straw dens, torches
 ##   skyggehule the dark cave of Skyggenes skog: violet glow, bones
 ##   ruin       ruined halls: broken columns, statues, coffins, green ghost light
+##   arena      an arena hall (phase 9.5): sand, pillars, braziers, banners
 ##   rotkammer  a root chamber under the forest: roots, moss, green light
 ##
 ## area.layout:
@@ -67,6 +68,11 @@ const THEMES := {
 		"env": ["080a0a", "9aa8a0", 1.0, "141c1a", 0.0, "d8ffe8", 0.5],
 		"floor": ["7a7668", "6e6a5c", "847f70"], "wall": "8a8474", "wall_top": "5a6a4a",
 		"light": "9fe8c8", "glow": "7affc8", "dark": "040505",
+	},
+	"arena": {
+		"env": ["0c0a08", "b4aca0", 1.05, "1e1812", 0.0, "fff2e2", 0.62],
+		"floor": ["8e8270", "857a68", "978a76"], "wall": "7a6e60", "wall_top": "4e443a",
+		"light": "ffcf90", "glow": "ffd890", "dark": "060504",
 	},
 	"rotkammer": {
 		"env": ["050a06", "7a9a80", 1.05, "122016", 0.0, "d0ffd8", 0.5],
@@ -337,6 +343,12 @@ func _room_prop(kind: String, i: int) -> Node3D:
 			return _root_arch() if i % 2 == 0 else _glow_mushrooms()
 		"ice":
 			return _ice_spire() if i % 3 != 2 else _crystals(Color(_theme["glow"]))
+	if kind == "arena":
+		match i % 4:
+			0: return _pillar()
+			1: return _brazier()
+			2: return NP.create_banner_pole(Color("8a1e14") if i % 8 < 4 else Color("c9a24a"))
+			_: return PropFactory.create_crate(0.7) if i % 8 < 4 else PropFactory.create_barrel()
 	if kind == "boss":
 		match theme:
 			"leir": return _totem() if i % 3 == 0 else _bones()

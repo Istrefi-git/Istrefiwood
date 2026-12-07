@@ -8,6 +8,7 @@ signal closed
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const MapView := preload("res://scripts/ui/world_map_view.gd")
+const ArenaRun := preload("res://scripts/core/arena_run.gd")
 const Catalog := preload("res://scripts/data/world_map_catalog.gd")
 const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const AreaData := preload("res://scripts/data/area_data.gd")
@@ -172,6 +173,9 @@ func _select(id: String) -> void:
 	var type_text := str(Catalog.GREENVALE["type"]) if id == "" else str(Catalog.KIND_NAMES.get(int(area.kind), "Sted"))
 	if area != null and area.kind == AreaData.Kind.DUNGEON and _has_boss(area):
 		type_text = "Bossrom" if area.encounters.size() == 1 else "Dungeon med boss"
+	if area != null and ArenaRun.is_arena(id):
+		var adef: Dictionary = ArenaRun.def_of(id)
+		type_text = "Arena · %d etasjer" % (adef.get("floors", []) as Array).size()
 	var parent_text := ""
 	if area != null:
 		parent_text = "  ·  i " + AreaRegistry.name_of(str(area.parent))

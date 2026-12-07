@@ -18,6 +18,7 @@ const SIZE := Vector2(1000, 700)
 const PLACES := {
 	"": Vector2(470, 565),
 	"forlatt_hus": Vector2(388, 572),
+	"provearenaen": Vector2(418, 530),
 	"ulvehiet": Vector2(552, 578),
 	"skogvokterens_lund": Vector2(452, 492),
 	"vokterens_kammer": Vector2(486, 470),

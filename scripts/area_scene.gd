@@ -31,6 +31,7 @@ const BUILDERS := {
 	"skyggehule": "res://scripts/world/dungeon_builder.gd",
 	"ruin": "res://scripts/world/dungeon_builder.gd",
 	"rotkammer": "res://scripts/world/dungeon_builder.gd",
+	"arena": "res://scripts/world/dungeon_builder.gd",
 }
 const CHEST_SCRIPT := "res://scripts/world/chest.gd"
 
@@ -68,7 +69,15 @@ func _ready() -> void:
 		entrance.call("setup", child, false)
 		_put(entrance, child.entrance_position)
 
-	for e: Dictionary in area.encounters:
+	# Arenas show one room at a time (arena_room.gd places its fights).
+	var arena_room: Node3D = null
+	if area.layout.get("arena") is Dictionary:
+		arena_room = Node3D.new()
+		arena_room.name = "ArenaRoom"
+		arena_room.set_script(load("res://scripts/world/arena_room.gd"))
+		arena_room.call("setup", area, builder)
+		add_child(arena_room)
+	for e: Dictionary in ([] if arena_room != null else area.encounters):
 		var monster: Resource = MonsterRegistry.find(str(e["monster"]))
 		if monster == null:
 			push_warning("Ukjent monster i %s: %s" % [area.id, e["monster"]])
@@ -76,7 +85,7 @@ func _ready() -> void:
 		var circle := Node3D.new()
 		circle.set_script(EncounterCircle)
 		circle.name = "Encounter_" + str(e["id"])
-		circle.call("setup", monster, int(e["level"]), str(e["id"]), str(area.arena), e.get("group", []))
+		circle.call("setup", monster, int(e["level"]), str(e["id"]), str(area.arena), e.get("group", []), bool(e.get("elite", false)))
 		_put(circle, e["position"])
 
 	for pk: Dictionary in area.pickups:

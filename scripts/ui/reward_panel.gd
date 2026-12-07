@@ -13,16 +13,20 @@ var _opened_msec := 0
 func show_report(report: Dictionary) -> void:
 	_opened_msec = Time.get_ticks_msec()
 	var quest := QuestRegistry.find(str(report.get("quest", "")))
-	var heading := UIStyle.make_label("OPPDRAG FULLFØRT!", 40, UIStyle.GOLD, 8)
+	# Arenas (phase 9.5) reuse the panel with their own heading and title.
+	var heading := UIStyle.make_label(str(report.get("heading", "OPPDRAG FULLFØRT!")), 40, UIStyle.GOLD, 8)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(heading)
-	var title := _label(_box, str(quest.get("title", "")), 22, UIStyle.PARCHMENT)
+	var title := _label(_box, str(report.get("title", quest.get("title", ""))), 22, UIStyle.PARCHMENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var xp := _label(_box, "+%d XP     +%d gull" % [int(report["xp"]), int(report["gold"])], 28, Color("ffd84a"))
 	xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if int(report.get("levels_gained", 0)) > 0:
 		var lvl := _label(_box, "NIVÅ OPP!  Du er nå nivå %d" % GameState.character.level, 22, Color("7dffb2"))
 		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for line: String in report.get("notes", []):
+		var n := _label(_box, line, 16, Color("9fd0ff"), 460)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not report["items"].is_empty():
 		_label(_box, "Gjenstander:", 16, UIStyle.GOLD)
 		RewardList.add_rows(_box, report["items"], 50.0, 460.0)

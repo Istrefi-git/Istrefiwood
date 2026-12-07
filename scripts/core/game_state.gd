@@ -13,6 +13,7 @@ const EXPLORE_GOLD := 5.0
 const Crafting := preload("res://scripts/core/crafting.gd")
 const TutorialState := preload("res://scripts/core/tutorial_state.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
+const ArenaRun := preload("res://scripts/core/arena_run.gd")
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const WORLD_SCENE := "res://scenes/main.tscn"
 const AREA_SCENE := "res://scenes/area.tscn"
@@ -80,7 +81,9 @@ func _process(delta: float) -> void:
 	_regen_timer += delta
 	if _regen_timer >= 1.0:
 		_regen_timer -= 1.0
-		_regenerate()
+		# No free healing between arena rooms: potions and skills only.
+		if not in_arena():
+			_regenerate()
 
 
 ## Restores a little health and mana per second outside battle.
@@ -413,13 +416,13 @@ func collect_pending_rewards() -> Array:
 ## player reappears afterwards (unless defeated).
 ## `group` (phase 9.5): companions fighting alongside, [[monster id, level], ...].
 func start_battle(monster_id: String, level: int, spawn_id: String, return_position: Vector3,
-		arena: String = "forest", group: Array = []) -> void:
+		arena: String = "forest", group: Array = [], elite: bool = false) -> void:
 	if in_battle or character == null:
 		return
 	in_battle = true
 	in_dialogue = false
 	pending_battle = {"monster_id": monster_id, "level": level, "spawn_id": spawn_id,
-		"return_position": return_position, "arena": arena, "group": group.duplicate(true)}
+		"return_position": return_position, "arena": arena, "group": group.duplicate(true), "elite": elite}
 	spawn_position = return_position
 	save_game()
 	await _fade_out(Color(0.02, 0.02, 0.03), 0.45)
@@ -676,8 +679,11 @@ func _close_run(root: String, left: bool) -> void:
 
 
 ## After a won fight: the whole place cleared registers the run as done.
+## (Arenas finish room by room instead, see arena_room_finished.)
 func _check_run_done(root: String) -> bool:
-	if root == "" or not RunState.all_cleared(runs, root) or not RunState.complete(runs, root):
+	if root == "" or ArenaRun.is_arena(root):
+		return false
+	if not RunState.all_cleared(runs, root) or not RunState.complete(runs, root):
 		return false
 	flags["run_done_" + root] = int(flags.get("run_done_" + root, 0)) + 1
 	Events.notification_requested.emit("%s er ryddet! (fullført %d gang%s)" % [_place_name(root),
@@ -698,10 +704,64 @@ func run_lines() -> Array:
 	var root := RunState.root_of(current_area)
 	if not RunState.is_active(runs, root):
 		return []
+	if ArenaRun.is_arena(root):
+		return ArenaRun.hud_lines(runs, root)
 	var p := RunState.progress(runs, root)
 	if RunState.is_completed(runs, root):
 		return [[_place_name(root), Color("e9c46a")], ["  Ryddet! Gå ut for en ny runde.", Color("7dffb2")]]
 	return [[_place_name(root), Color("e9c46a")], ["  %d / %d kamper vunnet" % [p.x, p.y], Color(1, 1, 1, 0.85)]]
+
+
+# -----------------------------------------------------------------------------
+# Arenas (phase 9.5, arena_run.gd)
+# -----------------------------------------------------------------------------
+
+func in_arena() -> bool:
+	return ArenaRun.is_arena(current_area)
+
+
+## The room the hero stands in: {index, total, floor, room, floors, rooms_in_floor, def, done}.
+func arena_info() -> Dictionary:
+	if not in_arena():
+		return {}
+	return ArenaRun.info(runs, current_area)
+
+
+## A room without fights is done (chest opened, puzzle solved, lever found).
+func arena_mark_done() -> void:
+	if in_arena():
+		ArenaRun.mark_done(runs, current_area)
+		save_game()
+
+
+## Called when the current room is done: floor and arena rewards (once per
+## run). Returns a reward report for the panel ({} if nothing new).
+func arena_room_finished() -> Dictionary:
+	if not in_arena():
+		return {}
+	var rep := ArenaRun.finish_room(runs, current_area, character, flags)
+	if not rep.is_empty():
+		if int(rep.get("levels_gained", 0)) > 0:
+			_after_xp(int(rep["levels_gained"]))
+		save_game()
+		stats_changed.emit()
+		inventory_changed.emit()
+		quests_changed.emit()
+	return rep
+
+
+## Through the gate to the next room (the scene is rebuilt for it).
+func arena_advance() -> void:
+	if not in_arena() or _changing_location or not ArenaRun.advance(runs, current_area):
+		return
+	_changing_location = true
+	spawn_position = null
+	player_node = null
+	save_game()
+	await _fade_out(Color(0.02, 0.02, 0.03), 0.35)
+	returning_from_battle = true
+	_changing_location = false
+	get_tree().change_scene_to_file(AREA_SCENE)
 
 
 func _place_name(root: String) -> String:

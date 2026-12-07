@@ -570,6 +570,11 @@ func _win(events: Array) -> void:
 	rewards = {"xp": 0, "potions": 0, "gold": 0, "items": [], "kills": []}
 	for e: Combatant in enemies:
 		var r := CombatRules.roll_rewards(e.source, e.level, rng, character)
+		if e.elite:
+			# Elites: more XP and gold, and a second loot roll.
+			r["xp"] = roundi(int(r["xp"]) * CombatRules.ELITE_XP)
+			r["gold"] = roundi(int(r["gold"]) * CombatRules.ELITE_GOLD)
+			(r["items"] as Array).append_array(CombatRules.roll_rewards(e.source, e.level, rng, character)["items"])
 		rewards["xp"] += int(r["xp"])
 		rewards["potions"] += int(r["potions"])
 		rewards["gold"] += int(r["gold"])

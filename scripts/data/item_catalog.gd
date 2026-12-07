@@ -73,6 +73,9 @@ const ITEMS := {
 		"desc": "Et grønt, pulserende frø fra hjertet av Skogvokteren. Smeden ville gitt mye for å arbeide med den."},
 
 	# --- Fase 6: materialer fra nord ---
+	"arenamerke": {"name": "Arenamerke", "cat": "materiale", "rarity": 1, "stack": 50, "value": 18,
+		"icon": "metal", "color": "ffcf5a",
+		"desc": "Et bronsemerke med to kryssede sverd. Bevis på at du har stått i arenaen og vunnet."},
 	"rovermerke": {"name": "Røvermerke", "cat": "materiale", "rarity": 0, "stack": 20, "value": 10,
 		"icon": "metal", "color": "a08050",
 		"desc": "Et kobbermerke med et kråkehode. Alle røverne i Ravnedalen bærer ett."},

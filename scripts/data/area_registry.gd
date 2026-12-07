@@ -7,6 +7,7 @@ extends RefCounted
 const AreaData := preload("res://scripts/data/area_data.gd")
 const AreaCatalog := preload("res://scripts/data/area_catalog.gd")
 const CombatAreaCatalog := preload("res://scripts/data/combat_area_catalog.gd")
+const ArenaCatalog := preload("res://scripts/data/arena_catalog.gd")
 
 const AREA_PATHS := [
 	"res://data/areas/forlatt_hus.tres",
@@ -29,6 +30,9 @@ static func get_all() -> Array[Resource]:
 		out.append(_from_dict(id, AreaCatalog.AREAS[id]))
 	for id: String in CombatAreaCatalog.AREAS:
 		out.append(_from_dict(id, CombatAreaCatalog.AREAS[id]))
+	var arenas := ArenaCatalog.areas()
+	for id: String in arenas:
+		out.append(_from_dict(id, arenas[id]))
 	_link_doors(out)
 	_cache = out
 	return out

@@ -168,13 +168,18 @@ func _ready() -> void:
 
 	var player := CombatRules.make_player_combatant(GameState.character, skills)
 	var foes: Array = [CombatRules.make_monster_combatant(monster, level)]
-	# Phase 9.5: companions fight alongside the leader ([[monster id, level], ...]).
+	if bool(info.get("elite", false)):
+		CombatRules.make_elite(foes[0])
+	# Phase 9.5: companions fight alongside the leader ([[monster id, level(, elite)], ...]).
 	for g: Variant in info.get("group", []):
 		if foes.size() >= 5:
 			break
 		var gm: Resource = MonsterRegistry.find(str(g[0])) if g is Array else null
 		if gm != null:
-			foes.append(CombatRules.make_monster_combatant(gm, int(g[1])))
+			var foe := CombatRules.make_monster_combatant(gm, int(g[1]))
+			if (g as Array).size() > 2 and bool(g[2]):
+				CombatRules.make_elite(foe)
+			foes.append(foe)
 	controller = BattleController.new()
 	controller.character = GameState.character
 	controller.setup(player, foes)
@@ -332,6 +337,8 @@ func _build_fighters() -> void:
 		var scale := MONSTER_MODEL_SCALE if n <= 2 else 1.15
 		if not m.is_boss:
 			model.scale = Vector3.ONE * scale
+		if controller.enemies[i].elite:
+			model.scale *= 1.12
 		# Big monsters (trolls, golems, giants) are shrunk to fit the screen.
 		var limit := (4.3 if m.is_boss else 2.9) * (1.0 if n <= 2 else 0.85)
 		var tall := float(model.call("get_height")) * model.scale.y

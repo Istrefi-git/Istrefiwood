@@ -262,6 +262,29 @@ static func standard_gold(level: int) -> float:
 	return MonsterCurve.gold(level)
 
 
+## Phase 9.5: elite monsters. Clearly stronger (not just more health) and
+## worth more: more XP, more gold and an extra loot roll.
+const ELITE_HP := 1.6
+const ELITE_ATK := 1.2
+const ELITE_DEF := 1.15
+const ELITE_SPD := 1.1
+const ELITE_XP := 2.5
+const ELITE_GOLD := 2.0
+
+
+static func make_elite(c: Combatant) -> Combatant:
+	if c.elite:
+		return c
+	c.elite = true
+	c.display_name = "%s (elite)" % c.display_name
+	c.max_health = roundi(c.max_health * ELITE_HP)
+	c.health = c.max_health
+	c.attack = roundi(c.attack * ELITE_ATK)
+	c.defense = roundi(c.defense * ELITE_DEF)
+	c.speed = roundi(c.speed * ELITE_SPD)
+	return c
+
+
 static func make_monster_combatant(monster: Resource, level: int) -> Combatant:
 	var stats := monster_stats_for_level(monster, level)
 	var c := Combatant.new()

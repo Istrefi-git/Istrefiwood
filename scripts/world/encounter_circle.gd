@@ -13,6 +13,8 @@ var encounter_id := ""
 var arena := "forest"
 ## Phase 9.5: companions that fight with the leader, [[monster id, level], ...].
 var group: Array = []
+## Phase 9.5: the leader is an elite monster.
+var elite := false
 var _companions: Array[Node3D] = []
 
 var _model: Node3D
@@ -24,8 +26,10 @@ var _check_timer := 0.0
 var _radius := 1.25
 
 
-func setup(monster_data: Resource, monster_level: int, id: String, arena_name: String, companions: Array = []) -> void:
+func setup(monster_data: Resource, monster_level: int, id: String, arena_name: String, companions: Array = [],
+		is_elite: bool = false) -> void:
 	monster = monster_data
+	elite = is_elite
 	level = monster_level
 	encounter_id = id
 	arena = arena_name
@@ -58,6 +62,8 @@ func _ready() -> void:
 	_name_label = _make_label(title, 64, top + 0.95, Color("f6e7c8"))
 	if monster.is_boss:
 		_boss_label = _make_label("BOSS", 56, top + 1.85, Color("ff5a3c"))
+	elif elite or _has_elite():
+		_boss_label = _make_label("ELITE" if group.is_empty() else "ELITE · %d FIENDER" % (group.size() + 1), 50, top + 1.8, Color("ff9a2a"))
 	elif group.size() >= 1:
 		_boss_label = _make_label("GRUPPE: %d FIENDER" % (group.size() + 1), 44, top + 1.8, Color("ffb070"))
 	_beaten_label = _make_label("Beseiret", 50, 1.2, Color(0.8, 0.8, 0.8, 0.9))
@@ -65,6 +71,13 @@ func _ready() -> void:
 	_update_level_color()
 	GameState.stats_changed.connect(_update_level_color)
 	_refresh_availability()
+
+
+func _has_elite() -> bool:
+	for g: Array in group:
+		if g.size() > 2 and bool(g[2]):
+			return true
+	return false
 
 
 ## "5" or "4-6" for a group.
@@ -157,4 +170,4 @@ func _trigger() -> void:
 		if away.length() < 0.1:
 			away = Vector3(0, 0, 1)
 		return_pos = global_position + away.normalized() * (_radius + 1.0)
-	GameState.start_battle(monster.id, level, encounter_id, return_pos, arena, group)
+	GameState.start_battle(monster.id, level, encounter_id, return_pos, arena, group, elite)

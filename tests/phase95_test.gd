@@ -63,6 +63,7 @@ func _run() -> void:
 	_test_duel_unchanged()
 	_test_runs()
 	_test_xp_balance()
+	_test_arena()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -533,3 +534,106 @@ func _test_xp_balance() -> void:
 	check(gs.turn_in_quest("et_nytt_ansikt").is_empty() and gs.character.xp == after, "kan ikke levere to ganger")
 	gs.load_saved_game()
 	check(gs.turn_in_quest("et_nytt_ansikt").is_empty() and gs.character.xp == after, "ingen ny belønning etter lasting")
+
+
+func _test_arena() -> void:
+	var gs := _gs()
+	var ArenaRun = load("res://scripts/core/arena_run.gd")
+	gs.start_new_character("Arena", "kriger")
+	for i in 7:
+		gs.character.add_xp(gs.character.xp_to_next_level)
+	var id := "provearenaen"
+	check(ArenaRun.is_arena(id) and not ArenaRun.is_arena("gruve"), "Prøvearenaen er en arena")
+	var all: Array = ArenaRun.rooms(id)
+	var floors: Array = ArenaRun.def_of(id)["floors"]
+	check(floors.size() == 3 and all.size() == 15, "testarenaen har 3 etasjer x 5 rom (%d/%d)" % [floors.size(), all.size()])
+	var types := {}
+	for r: Dictionary in all:
+		types[str(r["def"]["type"])] = true
+	for t in ["kamp", "gruppe", "flere", "elite", "boss", "kiste", "mekanisme", "utforsk"]:
+		check(types.has(t), "romtype finnes: %s" % t)
+	# Enter: a new run at room 1.
+	gs.current_area = ""
+	gs._switch_run("", id)
+	gs.current_area = id
+	var inf: Dictionary = gs.arena_info()
+	check(inf["index"] == 0 and inf["floor"] == 0 and not inf["done"], "arenaen starter i etasje 1, rom 1")
+	check(not ArenaRun.advance(gs.runs, id), "kan ikke gå videre før rommet er ferdig")
+	check(gs.in_arena(), "i arena: ingen automatisk helse mellom rom")
+	gs.character.set_health(10)
+	gs._regenerate() if not gs.in_arena() else null
+	check(gs.character.health == 10, "helsen fylles ikke opp av seg selv i arenaen")
+	# Play through every room.
+	var floor_bonus := 0
+	var completed := false
+	var xp_first := 0
+	for i in all.size():
+		inf = gs.arena_info()
+		check(int(inf["index"]) == i, "rom %d i rekkefølge" % (i + 1)) if i < 2 else null
+		var fights: Array = inf["fights"]
+		if fights.is_empty():
+			gs.arena_mark_done()
+		else:
+			for f: String in fights:
+				_win_spawn(f)
+		check(gs.arena_info()["done"], "rom %d blir ferdig" % (i + 1)) if i < 3 else null
+		var rep: Dictionary = gs.arena_room_finished()
+		if str(rep.get("heading", "")) == "ETASJE FULLFØRT!":
+			floor_bonus += 1
+		if str(rep.get("heading", "")) == "ARENAEN FULLFØRT!":
+			completed = true
+			xp_first = int(rep["xp"])
+		check(gs.arena_room_finished().is_empty(), "rombelønning gis bare én gang") if i == 4 else null
+		if i < all.size() - 1:
+			ArenaRun.advance(gs.runs, id)
+	check(floor_bonus == 2 and completed, "etasjebonus for etasje 1-2 og fullføring på slutten (%d)" % floor_bonus)
+	check(xp_first > 0 and int(gs.flags.get("run_done_" + id, 0)) == 1, "første fullføring gir XP og registreres")
+	check(not ArenaRun.advance(gs.runs, id), "ingen rom etter det siste")
+	# A dungeon-style check must not complete the arena early.
+	check(not gs._check_run_done(id), "arenaen fullføres rom for rom, ikke av kampene alene")
+	# Replay: fresh run, less XP.
+	gs._switch_run(id, "")
+	gs.current_area = ""
+	gs._switch_run("", id)
+	gs.current_area = id
+	check(int(gs.arena_info()["index"]) == 0, "ny run starter i rom 1 igjen")
+	var xp_repeat := 0
+	for i in all.size():
+		var fights: Array = gs.arena_info()["fights"]
+		if fights.is_empty():
+			gs.arena_mark_done()
+		else:
+			for f: String in fights:
+				_win_spawn(f)
+		var rep: Dictionary = gs.arena_room_finished()
+		if str(rep.get("heading", "")) == "ARENAEN FULLFØRT!":
+			xp_repeat = int(rep["xp"])
+		ArenaRun.advance(gs.runs, id)
+	check(xp_repeat > 0 and xp_repeat < xp_first, "gjentatt arena gir mindre XP (%d < %d)" % [xp_repeat, xp_first])
+	check(int(gs.flags.get("run_done_" + id, 0)) == 2, "arenaen kan gjentas uten grense")
+	# Leaving early resets.
+	gs._switch_run(id, "")
+	gs._switch_run("", id)
+	gs.current_area = id
+	_win_spawn(gs.arena_info()["fights"][0])
+	ArenaRun.advance(gs.runs, id)
+	check(int(gs.arena_info()["index"]) == 1, "andre rom etter første kamp")
+	gs.save_game()
+	gs.load_saved_game()
+	check(gs.current_area == id and int(gs.arena_info()["index"]) == 1, "lagring/lasting midt i arenaen beholder rommet")
+	gs._switch_run(id, "")
+	gs.current_area = ""
+	gs._switch_run("", id)
+	gs.current_area = id
+	check(int(gs.arena_info()["index"]) == 0 and not gs.arena_info()["done"], "å gå ut tidlig nullstiller arenaen")
+	# Elites are stronger and pay more.
+	var m: Resource = MonsterRegistry.find("ulv")
+	var normal := CombatRules.make_monster_combatant(m, 4)
+	var elite := CombatRules.make_elite(CombatRules.make_monster_combatant(m, 4))
+	check(elite.max_health > normal.max_health and elite.attack > normal.attack and elite.elite, "elite er sterkere")
+	var c1 := BattleController.new()
+	c1.setup(CombatRules.make_player_combatant(gs.character, gs.character.get_equipped_skills()), [elite], 1)
+	elite.health = 0
+	c1.state = BattleController.State.PLAYER_TURN
+	c1._win([])
+	check(int(c1.rewards["xp"]) > CombatRules.monster_xp_reward(m, 4, gs.character.level), "elite gir mer XP")

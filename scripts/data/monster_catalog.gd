@@ -124,6 +124,53 @@ static func all() -> Dictionary:
 	}
 
 	# =====================================================================
+	# Arenas (phase 9.5): fighters of any level, the arena masters
+	# =====================================================================
+	M["arenakjemper"] = {"name": "Arenakjemper", "family": "menneske", "model": "HUMANOID",
+		"desc": "En leiesoldat som kjemper for gull og ære i arenaen. Skjoldet er fullt av hakk.",
+		"look": {"armor": 3, "headgear": 3, "weapon": 1, "cape": false, "bulk": 1.05,
+			"primary": "8a5a3a", "secondary": "4a3020", "accent": "d0a050", "cape_color": "6a2a1a",
+			"skin": "d9a07a", "hair": "5a3a1a", "aura": "e0a050"},
+		"mult": {"hp": 1.05, "atk": 1.0, "def": 1.15, "spd": 0.95, "xp": 1.1},
+		"actions": [
+			_a("sverdhogg", "Sverdhogg", "%s hugger med kortsverdet!", 1.0, "slash", {"weight": 55}),
+			_a("skjoldstot", "Skjoldstøt", "%s støter skjoldet mot deg!", 0.85, "slam", {"weight": 25, "cd": 2}),
+			_a("publikum", "For publikum!", "%s hever sverdet mot tribunen ...", 2.0, "heavy_slash",
+				{"weight": 20, "cd": 3, "min_round": 2, "charge": "%s hever sverdet og publikum jubler ..."}),
+		],
+		"potion": [0.3, 1],
+		"loot": {"gold": 1.4, "drops": [{"item": "arenamerke", "chance": 0.5}],
+			"gear": {"chance": 0.14, "rarity": [45, 38, 14, 3]}},
+	}
+	M["arenamester"] = {"name": "Arenamesteren", "family": "menneske", "model": "HUMANOID", "boss": true,
+		"desc": "Mesteren av Prøvearenaen. Han har aldri tapt en kamp han selv har valgt.",
+		"look": {"armor": 3, "headgear": 3, "weapon": 3, "cape": true, "bulk": 1.25,
+			"primary": "6a2a2a", "secondary": "2a1a14", "accent": "ffcf5a", "cape_color": "8a1e14",
+			"skin": "c99068", "hair": "2a1a10", "aura": "ffb040"},
+		"scale": 1.35,
+		"mult": {"hp": 2.6, "atk": 1.08, "def": 1.1, "spd": 1.0, "xp": 6.0},
+		"actions": [
+			_a("mesterhogg", "Mesterhogg", "%s hugger med et presist, tungt slag!", 1.0, "heavy_slash", {"weight": 45}),
+			_a("sandvirvel", "Sandvirvel", "%s virvler opp sand og slår to ganger!", 0.65, "claws", {"hits": 2, "weight": 30, "cd": 1}),
+			_a("dommerslag", "Arenaens dom", "%s peker sverdet mot deg ...", 2.7, "heavy_slash",
+				{"weight": 25, "enrage": 45, "cd": 3, "min_round": 2, "charge": "%s peker sverdet mot deg. Tribunen blir stille ..."}),
+		],
+		"potion": [1.0, 2],
+		"respawn": 600.0,
+		"loot": {"gold": 6.0, "drops": [{"item": "arenamerke", "chance": 1.0, "count": [3, 5]}],
+			"gear": {"chance": 1.0, "rarity": [0, 45, 42, 13]}},
+		"boss_rules": {
+			"phases": [
+				{"below": 0.6, "text": "Arenamesteren roper: «Kjempere, til meg!»", "summon": true},
+				{"below": 0.3, "text": "Arenamesteren hever skjoldet og kjemper for livet!", "shield": 0.15, "shield_turns": 3,
+					"atk": 1.15},
+			],
+			"summon": {"name": "Arenakjemper", "power": 0.3, "turns": 3,
+				"text": "En arenakjemper løper inn og hugger etter deg!"},
+		},
+	}
+
+	# =====================================================================
 	# Skyggenes skog (level 20-30)
 	# =====================================================================
 	M["skyggeulv"] = {"name": "Skyggeulv", "family": "beist", "model": "WOLF",
