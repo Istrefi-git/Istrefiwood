@@ -5,7 +5,11 @@ extends RefCounted
 
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 
-const DEFAULT_CAPACITY := 30
+## Phase 10: 30 -> 40 slots; bag upgrades add more (character_data.gd).
+const DEFAULT_CAPACITY := 40
+## Order of categories when sorting (phase 10).
+const SORT_ORDER := ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor",
+	"helsedrikk", "manadrikk", "eliksir", "oppgradering", "oppskrift", "materiale", "oppdrag"]
 
 var capacity := DEFAULT_CAPACITY
 ## Each entry: {"id": String, "count": int}. No empty entries.
@@ -111,6 +115,50 @@ func discard_block_reason(index: int) -> String:
 	if item.is_quest_item():
 		return "Oppdragsgjenstander kan ikke kastes."
 	return ""
+
+
+## Phase 10: tidies the bag: stacks are merged, then everything is ordered
+## by kind (gear first), rarity (best first), level (highest first), name.
+func sort() -> void:
+	var counts := {}
+	var order: Array = []
+	for e: Dictionary in entries:
+		var id := str(e["id"])
+		if not counts.has(id):
+			order.append(id)
+		counts[id] = int(counts.get(id, 0)) + int(e["count"])
+	order.sort_custom(_sort_before)
+	entries = []
+	for id: String in order:
+		add(id, int(counts[id]))
+
+
+static func _sort_key(id: String) -> Array:
+	var item: RefCounted = ItemRegistry.find(id)
+	if item == null:
+		return [99, 0, 0, id]
+	var cat := SORT_ORDER.find(item.category)
+	return [cat if cat >= 0 else 98, -int(item.rarity), -int(item.level_required), str(item.display_name)]
+
+
+static func _sort_before(a: String, b: String) -> bool:
+	var ka := _sort_key(a)
+	var kb := _sort_key(b)
+	for i in ka.size():
+		if ka[i] != kb[i]:
+			return ka[i] < kb[i]
+	return a < b
+
+
+## Moves the whole stack in slot `index` into `other` (as much as fits).
+## Returns how many moved.
+func move_to(index: int, other: RefCounted) -> int:
+	if index < 0 or index >= entries.size():
+		return 0
+	var id := str(entries[index]["id"])
+	var moved: int = other.add(id, int(entries[index]["count"]))
+	remove_at(index, moved)
+	return moved
 
 
 func to_array() -> Array:

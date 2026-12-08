@@ -100,8 +100,12 @@ func _refit() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(_panel):
 		return
-	var avail := get_viewport().get_visible_rect().size - Vector2(12, 12)
+	var screen := get_viewport().get_visible_rect().size
+	var avail := screen - Vector2(12, 12)
 	var fit := minf(1.0, minf(avail.x / _panel.size.x, avail.y / _panel.size.y))
 	_panel.pivot_offset = _panel.size * 0.5
 	_panel.scale = Vector2.ONE * fit
+	# Re-centre: after a rebuild with a new size the old offsets can leave the
+	# panel off centre (and cut off on small screens).
+	_panel.position = (screen - _panel.size) * 0.5
 	_panel.modulate.a = 1.0

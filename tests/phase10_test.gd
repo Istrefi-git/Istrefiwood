@@ -16,6 +16,8 @@ const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 const Loot := preload("res://scripts/core/loot.gd")
+const Inventory := preload("res://scripts/core/inventory.gd")
+const ShopCatalog := preload("res://scripts/data/shop_catalog.gd")
 
 var fails := 0
 var checks := 0
@@ -65,6 +67,7 @@ func _run() -> void:
 	_test_levels_and_points()
 	_test_paths()
 	_test_gear()
+	_test_inventory()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -412,3 +415,68 @@ func _test_gear() -> void:
 		seen_named = seen_named or it.no_drop
 		seen_high = seen_high or int(it.level_required) >= 55
 	check(seen_high and not seen_named, "Dropp på nivå 62 gir Askelandets nivåutstyr, aldri navngitt")
+
+
+# -----------------------------------------------------------------------------
+# Inventory: bigger bag, sorting, storage
+# -----------------------------------------------------------------------------
+
+func _index_of(inv: RefCounted, id: String) -> int:
+	for i in inv.entries.size():
+		if str(inv.entries[i]["id"]) == id:
+			return i
+	return -1
+
+
+func _test_inventory() -> void:
+	var ch := _hero("jeger", 45)
+	check(ch.inventory.capacity == 40, "Sekken har 40 plasser")
+	# Sorting: gear first (best first), then potions, then materials; stacks merge.
+	var inv := Inventory.new()
+	inv.entries = [{"id": "jernmalm", "count": 3}, {"id": "helsedrikk", "count": 2}, {"id": "jeger_vapen_45", "count": 1},
+		{"id": "jernmalm", "count": 4}, {"id": "svovelbuen", "count": 1}, {"id": "jeger_hjelm_50", "count": 1}]
+	inv.sort()
+	var ids: Array = []
+	for e: Dictionary in inv.entries:
+		ids.append(str(e["id"]))
+	check(ids[0] == "svovelbuen" and ids[1] == "jeger_vapen_45" and ids[2] == "jeger_hjelm_50", "Sortering: våpen først, beste først (%s)" % str(ids))
+	check(ids.find("helsedrikk") < ids.find("jernmalm"), "Sortering: drikker før materialer")
+	check(inv.count_of("jernmalm") == 7 and ids.count("jernmalm") == 1, "Sortering slår sammen stabler")
+	# Bag upgrades in order.
+	ch.inventory.add("reisesekk", 1)
+	check(not ch.use_item(_index_of(ch.inventory, "reisesekk"))["ok"], "Reisesekk krever lærsekk først")
+	ch.inventory.add("laersekk", 1)
+	check(ch.use_item(_index_of(ch.inventory, "laersekk"))["ok"] and ch.inventory.capacity == 50, "Lærsekk gir 50 plasser")
+	check(ch.use_item(_index_of(ch.inventory, "reisesekk"))["ok"] and ch.inventory.capacity == 60, "Reisesekk gir 60 plasser")
+	ch.inventory.add("laersekk", 1)
+	check(not ch.use_item(_index_of(ch.inventory, "laersekk"))["ok"], "En mindre sekk hjelper ikke")
+	ch.inventory.add("eventyrersekk", 1)
+	check(ch.use_item(_index_of(ch.inventory, "eventyrersekk"))["ok"] and ch.inventory.capacity == 70, "Eventyrersekk gir 70 plasser")
+	# Storage.
+	check(ch.stash.capacity == 60, "Lageret har 60 plasser")
+	ch.inventory.add("jernmalm", 15)
+	var moved: int = ch.inventory.move_to(_index_of(ch.inventory, "jernmalm"), ch.stash)
+	check(moved > 0 and ch.stash.count_of("jernmalm") == moved, "Flytter til lageret")
+	# Save and load.
+	var copy := CharacterData.new()
+	copy.load_dict(ch.to_dict())
+	check(copy.inventory.capacity == 70 and copy.bag_upgrades == 3, "Sekkstørrelse lagres")
+	check(copy.stash.count_of("jernmalm") == moved, "Lageret lagres")
+	var old_save: Dictionary = ch.to_dict()
+	old_save.erase("stash")
+	old_save.erase("bag_upgrades")
+	var copy2 := CharacterData.new()
+	copy2.load_dict(old_save)
+	check(copy2.inventory.capacity == 40 and copy2.stash.entries.is_empty(), "Gamle lagringer får 40 plasser og tomt lager")
+	# Shops sell the bags.
+	check("laersekk" in ShopCatalog.wares("greenvale_rustning") and "reisesekk" in ShopCatalog.wares("frostheim_rustning"),
+		"Sekker selges i butikkene")
+	# Towns.
+	var gs := _gs()
+	gs.current_area = ""
+	check(gs.in_town(), "Greenvale er en by (lager)")
+	gs.current_area = "frostheim"
+	check(gs.in_town(), "Frostheim er en by (lager)")
+	gs.current_area = "gruve"
+	check(not gs.in_town(), "Gruva er ingen by")
+	gs.current_area = ""

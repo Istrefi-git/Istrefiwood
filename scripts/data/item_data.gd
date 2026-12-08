@@ -17,6 +17,7 @@ const Category := {
 	ELIXIR = "eliksir",
 	MATERIAL = "materiale",
 	RECIPE = "oppskrift",
+	UPGRADE = "oppgradering",
 	QUEST = "oppdrag",
 }
 
@@ -35,6 +36,7 @@ const CATEGORY_NAMES := {
 	"eliksir": "Eliksirer",
 	"materiale": "Materialer",
 	"oppskrift": "Oppskrifter",
+	"oppgradering": "Oppgraderinger",
 	"oppdrag": "Oppdragsgjenstander",
 }
 
@@ -108,6 +110,8 @@ var buff_pct := 0.0
 var buff_battles := 0
 var recipe := ""
 var upgrade := 0
+## Phase 10: bag upgrades (use "bag"): which step this bag is (1, 2, 3).
+var bag_tier := 0
 var base_id := ""
 
 ## Effect key -> Norwegian text ("%d" = percent).
@@ -144,6 +148,7 @@ static func from_dict(item_id: String, d: Dictionary) -> RefCounted:
 	item.set_id = str(d.get("set", ""))
 	item.no_drop = bool(d.get("no_drop", false))
 	item.buff = str(d.get("buff", ""))
+	item.bag_tier = int(d.get("bag_tier", 0))
 	item.buff_pct = float(d.get("buff_pct", 0.0))
 	item.buff_battles = int(d.get("buff_battles", 0))
 	item.recipe = str(d.get("recipe", ""))
@@ -229,4 +234,6 @@ func use_text() -> String:
 			return "+%d %% %s i de neste %d kampene" % [roundi(buff_pct * 100.0), str(STAT_NAMES.get(buff, buff)).to_lower(), buff_battles]
 		"recipe":
 			return "Lærer deg en ny oppskrift"
+		"bag":
+			return "Gir sekken din 10 plasser til (trinn %d av 3)" % bag_tier
 	return ""

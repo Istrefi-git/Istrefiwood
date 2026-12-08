@@ -4,6 +4,8 @@ extends "res://scripts/ui/modal_panel.gd"
 ##   right: the bag as a grid of icons, with category filters
 ## Tapping an item opens its info card with Utstyr / Ta av / Bruk / Kast
 ## and a comparison with what is worn in the same slot.
+## Phase 10: "Sorter" tidies the bag, the grid scrolls, and in towns the
+## "Lager" view shows the storage next to the bag (tap to move items).
 
 const ItemIcon := preload("res://scripts/ui/item_icon.gd")
 const CharacterModel := preload("res://scripts/characters/character_model.gd")
@@ -24,7 +26,7 @@ const FILTERS := [
 	["alle", "Alle", []],
 	["utstyr", "Utstyr", ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor"]],
 	["drikker", "Drikker", ["helsedrikk", "manadrikk", "eliksir"]],
-	["materialer", "Materialer", ["materiale", "oppskrift"]],
+	["materialer", "Materialer", ["materiale", "oppskrift", "oppgradering"]],
 	["oppdrag", "Oppdrag", ["oppdrag"]],
 ]
 
@@ -40,6 +42,10 @@ var _filter := "alle"
 var _popup: PanelContainer
 var _discard_armed := false
 var _message: Label
+## Phase 10: "sekk" (the normal view) or "lager" (storage next to the bag).
+var _view := "sekk"
+## Rows of the bag grid shown before it scrolls.
+const VISIBLE_ROWS := 5
 
 
 func _ready() -> void:
@@ -62,10 +68,20 @@ func _build() -> void:
 	_clear(_box)
 	var c := _character()
 	var cls: Resource = c.get_class_data()
-	var header := _header("Inventar")
+	var in_town: bool = GameState.has_method("in_town") and GameState.in_town()
+	if not in_town:
+		_view = "sekk"
+	var header := _header("Lager" if _view == "lager" else "Inventar")
 	var gold := UIStyle.make_label("Gull: %d" % c.gold, 22, UIStyle.GOLD, 4)
 	gold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(gold)
+	if in_town:
+		var stash_button := UIStyle.make_button("Utstyr" if _view == "lager" else "Lager", false, 16, Vector2(110, 40))
+		stash_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		stash_button.pressed.connect(func() -> void:
+			_view = "sekk" if _view == "lager" else "lager"
+			_build())
+		header.add_child(stash_button)
 	_close_button(header)
 	_box.add_child(header)
 
@@ -73,13 +89,16 @@ func _build() -> void:
 	content.add_theme_constant_override("separation", 22)
 	_box.add_child(content)
 
-	# --- Left: profile and equipment ---
+	# --- Left: profile and equipment (or the storage) ---
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 6)
 	content.add_child(left)
-	_label(left, "%s  -  %s, nivå %d" % [c.character_name, cls.display_name, c.level], 17, cls.aura_color.lightened(0.3))
-	_build_paperdoll(left, c)
-	_build_stats(left, c)
+	if _view == "lager":
+		_build_stash(left, c)
+	else:
+		_label(left, "%s  -  %s, nivå %d" % [c.character_name, cls.display_name, c.level], 17, cls.aura_color.lightened(0.3))
+		_build_paperdoll(left, c)
+		_build_stats(left, c)
 
 	# --- Right: the bag ---
 	var right := VBoxContainer.new()
@@ -96,11 +115,15 @@ func _build() -> void:
 			_filter = id
 			_build())
 		tabs.add_child(tab)
-	var grid := GridContainer.new()
-	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	right.add_child(grid)
+	var sort := UIStyle.make_button("Sorter", false, 14, Vector2(0, 34))
+	sort.custom_minimum_size.x = 70
+	sort.pressed.connect(func() -> void:
+		c.inventory.sort()
+		GameState.save_game()
+		_build()
+		_flash("Sekken er sortert."))
+	tabs.add_child(sort)
+	var grid := _scroll_grid(right)
 	var shown := 0
 	var categories: Array = _filter_categories()
 	for i in c.inventory.entries.size():
@@ -108,7 +131,10 @@ func _build() -> void:
 		if item == null or (not categories.is_empty() and not item.category in categories):
 			continue
 		var index: int = i
-		var button := _icon_button(item, int(c.inventory.entries[i]["count"]), CELL, func() -> void: _show_bag_info(index))
+		var on_press := func() -> void: _show_bag_info(index)
+		if _view == "lager":
+			on_press = func() -> void: _move(c.inventory, index, c.stash, "lageret")
+		var button := _icon_button(item, int(c.inventory.entries[i]["count"]), CELL, on_press)
 		if item.is_equipment():
 			var icon: Control = button.get_child(0)
 			if not item.classes.is_empty() and not c.class_id in item.classes:
@@ -137,7 +163,8 @@ func _build() -> void:
 		var collect := UIStyle.make_button("Hent belønninger (%d)" % c.pending_count(), true, 14, Vector2(0, 32))
 		collect.pressed.connect(_collect_pending)
 		footer.add_child(collect)
-	_message = _label(_box, "", 15, Color("ffcf6a"))
+	_message = _label(_box, "Trykk på en ting for å flytte den. Lageret er det samme i alle byer." if _view == "lager" else "",
+		15, Color("ffcf6a"))
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_refit()
 
@@ -239,6 +266,65 @@ func _process(delta: float) -> void:
 		_drag_spin = lerpf(_drag_spin, 0.0, 1.0 - exp(-4.0 * delta))
 	if is_instance_valid(_preview_model):
 		_preview_model.call("animate", delta, 0.0)
+
+
+## A bag grid inside a scroll box that shows VISIBLE_ROWS rows at a time.
+func _scroll_grid(parent: Control) -> GridContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(COLUMNS * (CELL + 6.0) + 10.0, VISIBLE_ROWS * (CELL + 6.0))
+	parent.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(grid)
+	return grid
+
+
+## Phase 10: the town storage, on the left in the "Lager" view.
+func _build_stash(parent: Control, c: RefCounted) -> void:
+	# One row (title + sort) so the storage is as tall as the bag beside it.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var title := _label(row, "Lageret  %d / %d" % [c.stash.used_slots(), c.stash.capacity], 17, UIStyle.GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sort := UIStyle.make_button("Sorter", false, 14, Vector2(70, 34))
+	sort.pressed.connect(func() -> void:
+		c.stash.sort()
+		GameState.save_game()
+		_build())
+	row.add_child(sort)
+	var grid := _scroll_grid(parent)
+	for i in c.stash.entries.size():
+		var item: RefCounted = c.stash.item_at(i)
+		if item == null:
+			continue
+		var index: int = i
+		grid.add_child(_icon_button(item, int(c.stash.entries[i]["count"]), CELL,
+			func() -> void: _move(c.stash, index, c.inventory, "sekken")))
+	for k in maxi(0, c.stash.capacity - c.stash.entries.size()):
+		var empty := ItemIcon.new()
+		empty.custom_minimum_size = Vector2(CELL, CELL)
+		grid.add_child(empty)
+
+
+func _move(from: RefCounted, index: int, to: RefCounted, to_name: String) -> void:
+	var item: RefCounted = from.item_at(index)
+	if item == null:
+		return
+	if item.is_quest_item() and to_name == "lageret":
+		_flash("Oppdragsgjenstander må bli i sekken.")
+		return
+	var moved: int = from.move_to(index, to)
+	if moved <= 0:
+		_flash("Det er ikke plass i %s." % to_name)
+		return
+	GameState.save_game()
+	GameState.inventory_changed.emit()  # rebuilds the window
+	_flash("%s flyttet til %s." % [item.display_name, to_name])
 
 
 func _filter_categories() -> Array:

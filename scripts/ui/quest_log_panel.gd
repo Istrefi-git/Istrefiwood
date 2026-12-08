@@ -58,10 +58,16 @@ func _build() -> void:
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 16)
 	_box.add_child(content)
+	# The list scrolls (phase 10: many more quests), so the window keeps
+	# its size instead of shrinking to fit a long list.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(264, 360)
+	content.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 6)
-	list.custom_minimum_size = Vector2(250, 330)
-	content.add_child(list)
+	list.custom_minimum_size = Vector2(250, 0)
+	scroll.add_child(list)
 	var ids := _ids(_tab)
 	if ids.is_empty():
 		_label(list, _empty_text(), 16, Color(1, 1, 1, 0.65), 240)
@@ -74,7 +80,7 @@ func _build() -> void:
 	style.content_margin_left = 16
 	style.content_margin_right = 16
 	detail.add_theme_stylebox_override("panel", style)
-	detail.custom_minimum_size = Vector2(DETAIL_WIDTH + 32, 330)
+	detail.custom_minimum_size = Vector2(DETAIL_WIDTH + 32, 360)
 	content.add_child(detail)
 	if _selected != "":
 		_build_detail(detail, _selected)

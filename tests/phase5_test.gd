@@ -406,7 +406,9 @@ func _test_saving() -> void:
 	broken["inventory"] = [{"id": "finnes_ikke", "count": 3}, {"id": "helsedrikk", "count": 999}, "tull"]
 	broken["equipment"] = {"vapen": "jernbrynje", "hjelm": "laerhette"}
 	m.load_dict(broken)
-	check(m.inventory.count_of("helsedrikk") == 300 and m.inventory.used_slots() == 30,
+	# (Phase 10: the bag holds 40 slots.)
+	var cap: int = m.inventory.capacity
+	check(m.inventory.count_of("helsedrikk") == mini(999, cap * 10) and m.inventory.used_slots() == mini(100, cap),
 		"23: ødelagte stabler deles opp og kan aldri overstige plassene")
 	check(m.equipment.slots["vapen"] == "" and m.equipment.slots["hjelm"] == "laerhette", "23: gjenstand i feil plass ignoreres")
 

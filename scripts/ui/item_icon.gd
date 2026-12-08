@@ -327,6 +327,13 @@ func _draw_shape(kind: String, color: Color, area: Rect2, ghost: bool = false) -
 			_poly([Vector2(0.1, 0.55), Vector2(0.35, 0.2), Vector2(0.75, 0.15), Vector2(0.92, 0.45), Vector2(0.7, 0.85), Vector2(0.25, 0.85)], color)
 			_line(Vector2(0.35, 0.3), Vector2(0.7, 0.7), color.lightened(0.3), 0.05)
 			_circle(Vector2(0.6, 0.35), 0.06, Color("8a4a2a"))
+		"backpack":
+			# Phase 10: bag upgrades.
+			_poly([Vector2(0.22, 0.28), Vector2(0.78, 0.28), Vector2(0.85, 0.9), Vector2(0.15, 0.9)], color)
+			_poly([Vector2(0.3, 0.28), Vector2(0.38, 0.1), Vector2(0.62, 0.1), Vector2(0.7, 0.28)], color.darkened(0.25))
+			_poly([Vector2(0.26, 0.5), Vector2(0.74, 0.5), Vector2(0.72, 0.78), Vector2(0.28, 0.78)], color.lightened(0.15))
+			_line(Vector2(0.26, 0.5), Vector2(0.74, 0.5), color.darkened(0.4), 0.03)
+			_circle(Vector2(0.5, 0.56), 0.05, Color("e0c070"))
 		_:
 			_poly([Vector2(0.2, 0.3), Vector2(0.8, 0.3), Vector2(0.88, 0.92), Vector2(0.12, 0.92)], color)
 			_line(Vector2(0.35, 0.3), Vector2(0.5, 0.08), wood, 0.05)

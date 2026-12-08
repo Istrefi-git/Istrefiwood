@@ -75,6 +75,14 @@ var recently_learned: Array[String] = []
 var learned_recipes: Array[String] = []
 ## Active elixirs: stat key -> {"pct": share, "battles": battles left}.
 var buffs: Dictionary = {}
+## Phase 10: bag upgrades bought (0-3, +BAG_STEP slots each) and the town
+## storage ("Lager"), shared by every town.
+var bag_upgrades := 0
+var stash := Inventory.new()
+const BAG_STEP := 10
+const MAX_BAG_UPGRADES := 3
+const STASH_CAPACITY := 60
+
 ## Phase 10: the chosen specialisation (path_catalog.gd id, "" = none yet).
 var path := ""
 ## Phase 10: trained attacks {skill id: rank (2..MAX_RANK)}. Rank 1 is not stored.
@@ -110,6 +118,9 @@ func setup_new(new_name: String, class_data: Resource) -> void:
 	buffs = {}
 	path = ""
 	skill_ranks = {}
+	bag_upgrades = 0
+	stash = Inventory.new()
+	stash.capacity = STASH_CAPACITY
 
 
 func get_class_data() -> Resource:
@@ -393,6 +404,8 @@ func to_dict() -> Dictionary:
 		"buffs": buffs.duplicate(true),
 		"path": path,
 		"skill_ranks": skill_ranks.duplicate(),
+		"bag_upgrades": bag_upgrades,
+		"stash": stash.to_array(),
 	}
 
 
@@ -467,6 +480,12 @@ func _load_crafting(data: Dictionary) -> void:
 ## "helsedrikk" items in an otherwise empty bag.
 func _load_items(data: Dictionary) -> void:
 	inventory = Inventory.new()
+	# Phase 10: bigger bags and the town storage (missing in older saves).
+	bag_upgrades = clampi(int(data.get("bag_upgrades", 0)), 0, MAX_BAG_UPGRADES)
+	inventory.capacity = Inventory.DEFAULT_CAPACITY + BAG_STEP * bag_upgrades
+	stash = Inventory.new()
+	stash.capacity = STASH_CAPACITY
+	stash.load_array(data.get("stash", []))
 	equipment = Equipment.new()
 	quests = QuestLog.new()
 	gold = maxi(0, int(data.get("gold", 0)))
@@ -677,6 +696,15 @@ func use_item(index: int) -> Dictionary:
 			buffs[item.buff] = {"pct": item.buff_pct, "battles": item.buff_battles}
 			inventory.remove_at(index, 1)
 			return {"ok": true, "text": "%s: %s" % [item.display_name, item.use_text()]}
+		"bag":
+			if bag_upgrades >= item.bag_tier:
+				return {"ok": false, "text": "Sekken din er allerede minst like stor."}
+			if bag_upgrades < item.bag_tier - 1:
+				return {"ok": false, "text": "Du må ha den mindre sekken først."}
+			inventory.remove_at(index, 1)
+			bag_upgrades = item.bag_tier
+			inventory.capacity = Inventory.DEFAULT_CAPACITY + BAG_STEP * bag_upgrades
+			return {"ok": true, "text": "Sekken har nå %d plasser!" % inventory.capacity}
 		"recipe":
 			var learned := learn_recipes(item.recipe)
 			if learned.is_empty():

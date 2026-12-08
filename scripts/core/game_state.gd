@@ -370,6 +370,14 @@ func pick_up_item(item_id: String, count: int, pickup_id: String) -> bool:
 ## does not fit waits in pending_rewards, so nothing is lost), marks the
 ## chest opened and saves in the same step: the contents can never be taken
 ## twice. Returns {"gold", "items", "added", "pending"} or {} if it is shut.
+## Phase 10: true in Greenvale and in town areas (the storage is open there).
+func in_town() -> bool:
+	if current_area == "":
+		return true
+	var area := AreaRegistry.find(current_area)
+	return area != null and bool(area.is_town)
+
+
 func open_chest(area_id: String, chest_id: String) -> Dictionary:
 	var ChestCatalog := preload("res://scripts/data/chest_catalog.gd")
 	var area := AreaRegistry.find(area_id)

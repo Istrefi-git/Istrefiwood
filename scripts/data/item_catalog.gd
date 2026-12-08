@@ -365,4 +365,14 @@ const ITEMS := {
 		"type": "Amulett", "stats": {"max_health": 40, "max_mana": 30, "attack": 5, "defense": 5, "speed": 2}, "value": 1200,
 		"icon": "gem", "color": "ff9a2e",
 		"desc": "En glødende splint av selve Hjertesteinen, revet løs av Skogvokteren for lenge siden. Den varmer som sola."},
+	# --- Phase 10: bigger bags (use: +10 slots each, in order) ---
+	"laersekk": {"name": "Lærsekk", "cat": "oppgradering", "rarity": 1, "level": 8, "use": "bag", "bag_tier": 1,
+		"value": 300, "icon": "backpack", "color": "a0703a",
+		"desc": "En solid sekk av lær med plass til mye mer enn den gamle. Bruk den for å få 10 plasser til."},
+	"reisesekk": {"name": "Reisesekk", "cat": "oppgradering", "rarity": 2, "level": 22, "use": "bag", "bag_tier": 2,
+		"value": 1200, "icon": "backpack", "color": "5a7aa0",
+		"desc": "En stor reisesekk med mange lommer, sydd i Frostheim. Krever lærsekken først."},
+	"eventyrersekk": {"name": "Eventyrersekk", "cat": "oppgradering", "rarity": 3, "level": 42, "use": "bag", "bag_tier": 3,
+		"value": 4000, "icon": "backpack", "color": "c05a3a",
+		"desc": "Sekken til en ekte eventyrer, laget av drakeskinn fra Askelandet. Krever reisesekken først."},
 }
