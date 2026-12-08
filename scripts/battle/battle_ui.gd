@@ -35,6 +35,7 @@ var _enemy_name: Label
 var _enemy_level: Label
 ## One entry per enemy: {"panel", "style", "hp", "text", "tag", "name"}.
 var _enemy_cards: Array = []
+var _single_status: HBoxContainer
 var _target := -1
 var _banner: PanelContainer
 var _banner_label: Label
@@ -50,6 +51,8 @@ var actions: Array[String] = []
 var _skills: Array = []
 var _toast: Label
 var _player_sub: Label
+## Phase 10: rows of status chips (player card, and one per enemy card).
+var _player_status: HBoxContainer
 var _class_name := ""
 var _player_max_hp := 1
 var _player_max_mana := 1
@@ -74,7 +77,7 @@ func build(player: RefCounted, cls: Resource, skills: Array, enemies: Array) -> 
 	_build_player_card(player, cls)
 	if enemies.size() == 1:
 		_build_enemy_card(enemies[0], enemies[0].source, player.level)
-		_enemy_cards = [{"hp": _enemy_hp, "text": _enemy_hp_text}]
+		_enemy_cards = [{"hp": _enemy_hp, "text": _enemy_hp_text, "status": _single_status}]
 	else:
 		_build_enemy_list(enemies, player.level)
 	_build_banner()
@@ -167,6 +170,7 @@ func _build_player_card(player: RefCounted, cls: Resource) -> void:
 	var mana := _bar_row(box, "Mana", UIStyle.MANA_COLOR, 14)
 	_player_mana = mana[0]
 	_player_mana_text = mana[1]
+	_player_status = _status_row(box)
 	_player_potions = UIStyle.make_label("", 14, Color("ff9b9b"), 3)
 	box.add_child(_player_potions)
 	# Phones: the potion count is already on the Helsedrikk button.
@@ -219,6 +223,7 @@ func _build_enemy_card(enemy: RefCounted, monster: Resource, player_level: int) 
 			mark.offset_left = -1.5
 			mark.offset_right = 1.5
 			_enemy_hp.add_child(mark)
+	_single_status = _status_row(box)
 	var desc := UIStyle.make_label(monster.description, 12, Color(1, 1, 1, 0.7), 2)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(280, 0)
@@ -282,7 +287,46 @@ func _build_enemy_list(enemies: Array, player_level: int) -> void:
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		bar.add_child(text)
-		_enemy_cards.append({"panel": panel, "style": style, "hp": bar, "text": text, "tag": tag, "name": name_label})
+		var status := _status_row(box)
+		_enemy_cards.append({"panel": panel, "style": style, "hp": bar, "text": text, "tag": tag, "name": name_label,
+			"status": status})
+
+
+## An (empty, hidden) row for status chips under a card's bars.
+func _status_row(parent: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.visible = false
+	parent.add_child(row)
+	return row
+
+
+## Phase 10: shows the status effects on the hero (`on_player`) or an enemy.
+## `chips`: [[text, colour], ...] (status_effects.gd chips()).
+func set_statuses(on_player: bool, index: int, chips: Array) -> void:
+	var row: HBoxContainer = _player_status
+	if not on_player:
+		if index < 0 or index >= _enemy_cards.size():
+			return
+		row = _enemy_cards[index].get("status")
+	if row == null:
+		return
+	for child in row.get_children():
+		child.queue_free()
+	for chip: Array in chips:
+		var panel := PanelContainer.new()
+		var col: Color = chip[1]
+		var st := UIStyle.panel(col.darkened(0.7), col, 6, 1)
+		st.content_margin_left = 4
+		st.content_margin_right = 4
+		st.content_margin_top = 0
+		st.content_margin_bottom = 0
+		panel.add_theme_stylebox_override("panel", st)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(UIStyle.make_label(str(chip[0]), 11 if ScreenScale.compact else 12, col.lightened(0.2), 2))
+		row.add_child(panel)
+	row.visible = not chips.is_empty()
 
 
 func _on_card_input(event: InputEvent, index: int) -> void:

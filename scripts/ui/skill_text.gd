@@ -3,6 +3,7 @@ extends RefCounted
 ## and its special properties. Used by the attack choice panel.
 
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
+const StatusEffects := preload("res://scripts/battle/status_effects.gd")
 
 
 static func cost_text(skill: Resource) -> String:
@@ -34,6 +35,17 @@ static func tags(skill: Resource) -> String:
 		out.append("Helbreder %d %%" % roundi(skill.heal_percent * 100.0))
 	if skill.guard:
 		out.append("Gir forsvar")
+	if bool(skill.aoe):
+		out.append("Treffer alle")
+	var st := str(skill.get("status")) if skill.get("status") != null else ""
+	if st != "" and float(skill.status_chance) > 0.0:
+		out.append("%s %d %%" % [StatusEffects.display_name(st), roundi(skill.status_chance * 100.0)])
+	var own := str(skill.get("self_status")) if skill.get("self_status") != null else ""
+	if own != "":
+		out.append("Gir %s" % StatusEffects.display_name(own).to_lower())
+	var rank := int(skill.get("rank")) if skill.get("rank") != null else 1
+	if rank > 1:
+		out.append("Rang %d" % rank)
 	return "  -  ".join(out)
 
 

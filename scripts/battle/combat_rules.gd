@@ -6,6 +6,7 @@ extends RefCounted
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 const MonsterCurve := preload("res://scripts/data/monster_curve.gd")
+const StatusEffects := preload("res://scripts/battle/status_effects.gd")
 
 ## Higher = defense matters less. Damage is multiplied by K / (K + defense).
 const DEFENSE_CONSTANT := 30.0
@@ -94,11 +95,19 @@ static func spell_power(c: Combatant) -> float:
 
 
 static func crit_chance(c: Combatant, bonus: float = 0.0) -> float:
-	return clampf(BASE_CRIT_CHANCE + c.speed * CRIT_PER_SPEED + bonus, 0.0, 0.75)
+	return clampf(BASE_CRIT_CHANCE + c.speed * CRIT_PER_SPEED + bonus + StatusEffects.crit_bonus(c), 0.0, 0.75)
+
+
+## Speed after status effects (frost slows, haste speeds up): used for turn
+## order and dodging.
+static func speed_of(c: Combatant) -> int:
+	if c.statuses.is_empty():
+		return c.speed
+	return maxi(1, roundi(c.speed * StatusEffects.speed_mult(c)))
 
 
 static func hit_chance(attacker: Combatant, defender: Combatant, accuracy: float) -> float:
-	var evade := clampf((defender.speed - attacker.speed) * EVADE_PER_SPEED, 0.0, MAX_EVADE)
+	var evade := clampf((speed_of(defender) - speed_of(attacker)) * EVADE_PER_SPEED, 0.0, MAX_EVADE)
 	return accuracy - evade
 
 
@@ -128,7 +137,21 @@ static func expected_damage(attacker: Combatant, defender: Combatant, power: flo
 	if magic:
 		def *= MAGIC_DEFENSE_FACTOR if attacker.is_player else MONSTER_MAGIC_DEFENSE_FACTOR
 	return maxf(1.0, atk * power * DEFENSE_CONSTANT / (DEFENSE_CONSTANT + maxf(0.0, def)) * level_gap_factor(attacker, defender)
-		* gear_damage_factor(attacker, defender, magic))
+		* gear_damage_factor(attacker, defender, magic)
+		* StatusEffects.attack_mult(attacker) * StatusEffects.taken_mult(defender))
+
+
+## Damage per turn of a damage-over-time effect, fixed when it lands: the
+## attacker's blow at the effect's power against half the victim's defense
+## (ignoring buffs and debuffs, so it does not snowball).
+static func dot_amount(attacker: Combatant, defender: Combatant, status_id: String) -> int:
+	var d := StatusEffects.def(status_id)
+	if not d.has("dot"):
+		return 0
+	var atk := spell_power(attacker) if attacker.is_player else float(attacker.attack)
+	var def := defender.defense * 0.5
+	return maxi(1, roundi(atk * float(d["dot"]) * DEFENSE_CONSTANT / (DEFENSE_CONSTANT + maxf(0.0, def))
+		* level_gap_factor(attacker, defender)))
 
 
 ## Extra damage from the hero's gear effects: frost on every hit, magic
@@ -160,7 +183,7 @@ static func level_gap_factor(attacker: Combatant, defender: Combatant) -> float:
 
 ## Who acts first: the faster fighter; ties go to the player.
 static func player_goes_first(player: Combatant, enemy: Combatant) -> bool:
-	return player.speed >= enemy.speed
+	return speed_of(player) >= speed_of(enemy)
 
 
 static func potion_heal_amount(c: Combatant) -> int:
@@ -194,7 +217,27 @@ static func skill_value(skill: Resource) -> float:
 	var extras := float(skill.heal_percent) * VALUE_PER_HEAL + float(skill.stun_chance) * VALUE_PER_STUN
 	if skill.guard:
 		extras += VALUE_OF_GUARD
+	# Phase 10: status effects on the enemy (area attacks spread them to
+	# everyone, which the area spread already accounts for) and on the user.
+	var st := str(skill.get("status")) if skill.get("status") != null else ""
+	if st != "":
+		extras += StatusEffects.value(st, float(skill.status_chance), int(skill.status_turns))
+	var own := str(skill.get("self_status")) if skill.get("self_status") != null else ""
+	if own != "":
+		extras += StatusEffects.value(own, 1.0, int(skill.self_status_turns))
 	return damage + extras
+
+
+## Phase 10: power of an attack at its rank. Every rank above 1 adds
+## RANK_POWER of the base power; the mana cost stays that of rank 1, so
+## training an attack makes it better value.
+const RANK_POWER := 0.08
+const MAX_RANK := 5
+
+
+static func skill_power(skill: Resource) -> float:
+	var rank := int(skill.get("rank")) if skill.get("rank") != null else 1
+	return float(skill.power) * (1.0 + RANK_POWER * float(clampi(rank, 1, MAX_RANK) - 1))
 
 
 ## Mana cost: free for attacks no better than a plain hit, otherwise

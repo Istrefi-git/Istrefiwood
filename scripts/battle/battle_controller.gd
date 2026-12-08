@@ -23,10 +23,15 @@ extends RefCounted
 ##   shield_hit {absorbed, remaining}   shield_down {text}
 ##   summon {name, text, turns}         summon_attack {name, text}
 ##   summon_gone {text}
+##   Phase 10 status effects (status_effects.gd):
+##   status {target, index, id, name, turns, text}
+##   status_tick {target, index, id, amount, remaining, max, text}
+##   status_end {target, index, id, text}
 
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const EnemyAI := preload("res://scripts/battle/enemy_ai.gd")
+const StatusEffects := preload("res://scripts/battle/status_effects.gd")
 ## The plain attack (also used for the "attack" action in tests).
 const BASIC_ATTACK := preload("res://data/skills/angrep.tres")
 
@@ -192,9 +197,10 @@ func _pick_next() -> void:
 	for e: Combatant in alive:
 		if _acted.has(e.index):
 			continue
-		if e.speed > best_speed:
+		var sp := CombatRules.speed_of(e)
+		if sp > best_speed:
 			best = e
-			best_speed = e.speed
+			best_speed = sp
 	var player_free := not _acted.has("p")
 	if not player_free and best == null:
 		# Everyone has acted: a new round.
@@ -204,7 +210,7 @@ func _pick_next() -> void:
 		round_number += 1
 		_pick_next()
 		return
-	if player_free and (best == null or player.speed >= best_speed):
+	if player_free and (best == null or CombatRules.speed_of(player) >= best_speed):
 		state = State.PLAYER_TURN
 	else:
 		state = State.ENEMY_TURN
@@ -334,6 +340,11 @@ func player_act(action: String, target_index: int = -1) -> Array:
 		return events
 	for e: Combatant in living_enemies():
 		_check_phases(events, e)
+	# Phase 10: poison, fire and the like hurt at the end of the hero's turn.
+	events.append_array(StatusEffects.tick(player))
+	if not player.is_alive():
+		_lose(events)
+		return events
 	_mark_acted("p")
 	_fix_target()
 	_pick_next()
@@ -385,11 +396,17 @@ func enemy_act() -> Array:
 	var was_defending := player.defending
 	# An announced (charged) blow can be braced for fully, even an area attack.
 	var aoe: bool = bool(action.aoe) and not (action.charge and was_defending)
+	var landed := false
 	for i in maxi(1, int(action.hits)):
-		_resolve_hit(events, e, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus,
-			action.pierce, aoe)
+		if _resolve_hit(events, e, player, action.power, bool(action.magic), action.accuracy, action.crit_bonus,
+				action.pierce, aoe):
+			landed = true
 		if not player.is_alive():
 			break
+	var st := str(action.get("status")) if action.get("status") != null else ""
+	if landed and st != "" and player.is_alive() \
+			and rng.randf() < float(action.status_chance) * StatusEffects.MONSTER_CHANCE:
+		_put_status(events, e, player, st, int(action.status_turns))
 	if was_defending:
 		events.append({"type": "message", "text": "Forsvaret ditt dempet angrepet!"})
 	_drop_guard()
@@ -401,12 +418,28 @@ func enemy_act() -> Array:
 	if player.is_alive():
 		_boss_helpers(events, e)
 	if not player.is_alive():
-		state = State.DEFEAT
-		events.append({"type": "message", "text": "%s faller om ..." % player.display_name})
-		events.append({"type": "defeat"})
+		_lose(events)
 		return events
 	_end_enemy_turn(events, e)
 	return events
+
+
+func _lose(events: Array) -> void:
+	state = State.DEFEAT
+	events.append({"type": "message", "text": "%s faller om ..." % player.display_name})
+	events.append({"type": "defeat"})
+
+
+## Puts a status effect on `target` and reports it. Damage over time is
+## worked out from `source` now (combat_rules.gd dot_amount).
+func _put_status(events: Array, source: Combatant, target: Combatant, id: String, turns: int) -> void:
+	if not StatusEffects.exists(id) or not target.is_alive():
+		return
+	StatusEffects.apply(target, id, turns, CombatRules.dot_amount(source, target, id))
+	var who := "player" if target.is_player else "enemy"
+	events.append({"type": "status", "target": who, "index": target.index, "id": id,
+		"name": StatusEffects.display_name(id), "turns": int(target.statuses[id]["turns"]),
+		"text": str(StatusEffects.def(id).get("land", "%s er rammet!")) % target.display_name})
 
 
 ## "Forsvar" lasts for one enemy attack in a duel, and for the whole round
@@ -507,7 +540,7 @@ func _use_skill(events: Array, skill: Resource, action: String) -> void:
 	if cost > 0:
 		player.mana -= cost
 		events.append({"type": "mana", "target": "player", "amount": -cost, "remaining": player.mana})
-	var power: float = skill.power * (AOE_SPREAD if area else 1.0)
+	var power: float = CombatRules.skill_power(skill) * (AOE_SPREAD if area else 1.0)
 	var landed := {}
 	for i in hits:
 		for t: Combatant in targets:
@@ -533,6 +566,15 @@ func _use_skill(events: Array, skill: Resource, action: String) -> void:
 			if rng.randf() < CombatRules.stun_chance_against(skill, t):
 				t.stunned = true
 				events.append({"type": "stun", "target": "enemy", "index": t.index, "text": "%s er lammet!" % t.display_name})
+	var st := str(skill.get("status")) if skill.get("status") != null else ""
+	if st != "" and float(skill.status_chance) > 0.0:
+		for t: Combatant in targets:
+			if landed.has(t.index) and t.is_alive() \
+					and rng.randf() < StatusEffects.chance_against(st, float(skill.status_chance), t):
+				_put_status(events, player, t, st, int(skill.status_turns))
+	var own := str(skill.get("self_status")) if skill.get("self_status") != null else ""
+	if own != "" and not all_enemies_down():
+		_put_status(events, player, player, own, int(skill.self_status_turns))
 	if skill.guard and not all_enemies_down():
 		player.defending = true
 		events.append({"type": "defend", "actor": "player",
@@ -600,6 +642,14 @@ func _win(events: Array) -> void:
 
 
 func _end_enemy_turn(events: Array, e: Combatant) -> void:
+	# Phase 10: status effects on this enemy tick at the end of its turn.
+	if e.is_alive() and not e.statuses.is_empty():
+		events.append_array(StatusEffects.tick(e))
+		if not e.is_alive():
+			events.append({"type": "down", "index": e.index, "text": "%s faller!" % e.display_name})
+			if all_enemies_down():
+				_win(events)
+				return
 	for id: String in e.cooldowns.keys():
 		e.cooldowns[id] = maxi(0, int(e.cooldowns[id]) - 1)
 	e.turns += 1

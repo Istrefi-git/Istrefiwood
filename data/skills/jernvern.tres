@@ -18,3 +18,5 @@ heal_percent = 0.0
 stun_chance = 0.0
 guard = true
 effect = "guard_strike"
+self_status = "steinhud"
+self_status_turns = 2

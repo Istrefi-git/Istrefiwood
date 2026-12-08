@@ -18,3 +18,5 @@ heal_percent = 0.0
 stun_chance = 0.25
 guard = false
 effect = "frost"
+status = "frost"
+status_chance = 0.5

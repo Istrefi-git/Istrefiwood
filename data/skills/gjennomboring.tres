@@ -18,3 +18,5 @@ heal_percent = 0.0
 stun_chance = 0.0
 guard = false
 effect = "pierce_shot"
+status = "blodning"
+status_chance = 0.4

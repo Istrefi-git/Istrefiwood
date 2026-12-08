@@ -35,6 +35,9 @@ var effects: Dictionary = {}
 ## Monster: its monster_data.gd.
 var source: Resource = null
 
+## Phase 10: active status effects {id: {"turns", "amount"}} (status_effects.gd).
+var statuses: Dictionary = {}
+
 ## Phase 9.5: an elite monster (stronger, pays more; combat_rules.gd make_elite).
 var elite := false
 

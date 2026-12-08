@@ -18,6 +18,8 @@ const CharacterModel := preload("res://scripts/characters/character_model.gd")
 const MonsterModel := preload("res://scripts/monsters/creature_model.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 const CharacterClass := preload("res://scripts/data/character_class.gd")
+const StatusEffects := preload("res://scripts/battle/status_effects.gd")
+const Combatant := preload("res://scripts/battle/combatant.gd")
 
 const PLAYER_HOME := Vector3(-2.5, 0, 0.3)
 const ENEMY_HOME := Vector3(2.5, 0, 0.0)
@@ -637,6 +639,8 @@ func _play(events: Array) -> void:
 				_vfx.sparkles(_eroot(idx).position + Vector3(0, _height_of(idx) + 0.2, 0), Color(1.0, 0.9, 0.4), 18)
 				_clear_charge(idx)
 				await _wait(0.8)
+			"status", "status_tick", "status_end":
+				await _play_status(ev)
 			"phase":
 				await _play_phase(ev)
 			"shield_up":
@@ -1276,6 +1280,41 @@ func _play_heal(ev: Dictionary) -> void:
 		_ui.set_enemy_health(_shown_enemy_hp[idx], controller.enemies[idx].max_health, true, idx)
 		_update_bar(idx)
 		_ui.add_log("%s henter seg inn igjen (+%d helse)." % [controller.enemies[idx].display_name, amount], COLOR_LOG_ENEMY)
+
+
+## Phase 10: a status effect lands, hurts (damage over time) or wears off.
+func _play_status(ev: Dictionary) -> void:
+	var target: String = ev["target"]
+	var idx := int(ev.get("index", 0))
+	var on_player := target == "player"
+	var root := _player_root if on_player else _eroot(idx)
+	var top := root.position + Vector3(0, _height(target, idx) + 0.1, 0)
+	var id := str(ev.get("id", ""))
+	var col := StatusEffects.color(id)
+	var c: Combatant = controller.player if on_player else controller.enemies[idx]
+	match str(ev["type"]):
+		"status":
+			_ui.add_log(ev["text"], col)
+			_vfx.damage_number(top + Vector3(0, 0.4, 0), "%s!" % str(ev.get("name", "")), col)
+			_vfx.sparkles(root.position + Vector3(0, _height(target, idx) * 0.6, 0), col, 16)
+			_ui.set_statuses(on_player, idx, StatusEffects.chips(c))
+			await _wait(0.4)
+		"status_tick":
+			_ui.add_log("%s (-%d)" % [str(ev["text"]), int(ev["amount"])], col)
+			_vfx.damage_number(top, str(int(ev["amount"])), col, false, StatusEffects.display_name(id).to_upper())
+			_vfx.burst(root.position + Vector3(0, _height(target, idx) * 0.5, 0), col, 12, 2.0)
+			if on_player:
+				_shown_player_hp = int(ev["remaining"])
+				_refresh_player_bars()
+			else:
+				_shown_enemy_hp[idx] = int(ev["remaining"])
+				_ui.set_enemy_health(_shown_enemy_hp[idx], controller.enemies[idx].max_health, true, idx)
+				_update_bar(idx)
+			await _wait(0.4)
+		"status_end":
+			_ui.add_log(ev["text"], Color(col, 0.75))
+			_ui.set_statuses(on_player, idx, StatusEffects.chips(c))
+			await _wait(0.15)
 
 
 func _play_charge(ev: Dictionary) -> void:

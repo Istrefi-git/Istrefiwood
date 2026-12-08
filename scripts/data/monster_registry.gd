@@ -40,6 +40,10 @@ static func find(id: String) -> Resource:
 	return _by_id.get(id, null)
 
 
+## Phase 10: element -> [status, chance] for attacks without their own status.
+const ELEMENT_STATUS := {"gift": ["gift", 0.3], "frost": ["frost", 0.25]}
+
+
 static func _from_dict(d: Dictionary) -> Resource:
 	var m: Resource = MonsterData.new()
 	m.id = str(d["id"])
@@ -96,4 +100,14 @@ static func _action(a: Dictionary) -> Resource:
 	r.element = str(a.get("element", ""))
 	r.aoe = bool(a.get("aoe", false))
 	r.pierce = float(a.get("pierce", 0.0))
+	# Phase 10: status effects. Written as "status": [id, chance(, turns)];
+	# poison and frost attacks without one get a small default chance.
+	var st: Variant = a.get("status", null)
+	if st is Array and (st as Array).size() >= 2:
+		r.status = str(st[0])
+		r.status_chance = float(st[1])
+		r.status_turns = int(st[2]) if (st as Array).size() > 2 else 0
+	elif ELEMENT_STATUS.has(r.element):
+		r.status = str(ELEMENT_STATUS[r.element][0])
+		r.status_chance = float(ELEMENT_STATUS[r.element][1])
 	return r

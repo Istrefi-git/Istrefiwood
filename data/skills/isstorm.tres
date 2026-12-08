@@ -19,3 +19,5 @@ stun_chance = 0.2
 guard = false
 aoe = true
 effect = "ice_storm"
+status = "frost"
+status_chance = 0.3

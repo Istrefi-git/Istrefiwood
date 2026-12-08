@@ -32,6 +32,23 @@ enum DamageType { PHYSICAL, MAGIC }
 @export var guard := false
 ## Area attack: hits every enemy in a group fight (each rolled on its own).
 @export var aoe := false
+## Phase 10: status effect put on every enemy the attack hits
+## (status_effects.gd id, e.g. "gift", "brann", "svekket"), its chance and
+## how many of the victim's turns it lasts (0 = the effect's default).
+@export var status := ""
+@export_range(0.0, 1.0) var status_chance := 0.0
+@export var status_turns := 0
+## Phase 10: a helpful effect the user gets ("raseri", "steinhud", "fokus",
+## "hast", "fornyelse"), and for how many turns (0 = default).
+@export var self_status := ""
+@export var self_status_turns := 0
+## Phase 10: skill rank (raised with skill points, character_data.gd). Each
+## rank above 1 adds RANK_POWER to the attack's power. Set on the copy the
+## hero carries into battle, never on the shared resource.
+@export var rank := 1
+## Phase 10: the specialisation (character_data.gd path) the attack belongs
+## to ("" = every hero of the class learns it).
+@export var path := ""
 ## Visual effect in the battle scene (see battle_scene.gd SKILL_FX).
 @export var effect := "attack"
 

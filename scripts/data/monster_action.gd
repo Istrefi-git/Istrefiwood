@@ -36,3 +36,9 @@ extends Resource
 ## "branch", "roots", "wrath", and for phase 6 monsters "slam", "spell",
 ## "shadow", "frost", "arrow", "rock", "breath", "smite".
 @export var style := "slash"
+
+## Phase 10: status effect the attack may put on the hero (status_effects.gd
+## id), its chance per landed attack and how many turns it lasts (0 = default).
+@export var status := ""
+@export_range(0.0, 1.0) var status_chance := 0.0
+@export var status_turns := 0
