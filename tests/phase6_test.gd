@@ -624,7 +624,7 @@ func _test_gear() -> void:
 		if item.display_name in named and item.category == "vapen" and not item.effects.is_empty():
 			found += 1
 	check(found == named.size(), "Utstyr: alle %d navngitte våpen finnes, med effekter (%d)" % [named.size(), found])
-	# Nothing above level 40, and new gear is not old gear with a new name.
+	# Nothing above level 70, and new gear is not old gear with a new name.
 	var old_names := {}
 	var old_stats := {}
 	for id: String in ItemCatalog.ITEMS:
@@ -637,14 +637,14 @@ func _test_gear() -> void:
 	var dup_names := []
 	for id: String in GearCatalog.items():
 		var d: Dictionary = GearCatalog.items()[id]
-		if int(d["level"]) > 40:
+		if int(d["level"]) > 70:  # phase 10: Askelandet goes to 70
 			too_high.append(id)
 		if old_names.has(str(d["name"])) or old_stats.has(str(d["cat"]) + str(d["stats"])):
 			copies.append(id)
 		if names.has(str(d["name"])):
 			dup_names.append(str(d["name"]))
 		names[str(d["name"])] = true
-	check(too_high.is_empty(), "Utstyr: ingenting over nivå 40")
+	check(too_high.is_empty(), "Utstyr: ingenting over nivå 70")
 	check(copies.is_empty(), "Utstyr: ingen gjenbruk av Greenvale-utstyr med nytt navn (%s)" % str(copies))
 	check(dup_names.is_empty(), "Utstyr: alle navn er unike (%s)" % str(dup_names))
 	# Greenvale stays capped: no monster up to level 20 drops gear above 20,

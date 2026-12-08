@@ -84,11 +84,12 @@ func total_effects() -> Dictionary:
 
 static func add_effects(into: Dictionary, fx: Dictionary) -> void:
 	for key: String in fx:
-		if key == "vs":
-			var vs: Dictionary = into.get("vs", {})
-			for fam: String in fx["vs"]:
-				vs[fam] = float(vs.get(fam, 0.0)) + float(fx["vs"][fam])
-			into["vs"] = vs
+		if key == "vs" or key == "on_hit":
+			# Dictionaries of shares (family or status effect -> share) add up per key.
+			var sub: Dictionary = (into.get(key, {}) as Dictionary).duplicate()
+			for k: String in fx[key]:
+				sub[k] = float(sub.get(k, 0.0)) + float(fx[key][k])
+			into[key] = sub
 		else:
 			into[key] = float(into.get(key, 0.0)) + float(fx[key])
 

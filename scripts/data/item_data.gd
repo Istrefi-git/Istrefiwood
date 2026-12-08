@@ -117,6 +117,7 @@ const EFFECT_TEXTS := {
 	"magic": "+%d %% magisk skade",
 	"lifesteal": "Leger %d %% av skaden du gjør",
 	"defense_pct": "+%d %% forsvar",
+	"resist": "-%d %% magisk skade mot deg",
 }
 
 
@@ -203,9 +204,14 @@ func bonus_text(separator: String = "  ") -> String:
 ## Effect lines in Norwegian ("+12 % frostskade", "+15 % skade mot Kjempe").
 static func effect_texts(fx: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	for key: String in ["frost", "magic", "crit", "lifesteal", "defense_pct"]:
+	for key: String in ["frost", "magic", "crit", "lifesteal", "defense_pct", "resist"]:
 		if float(fx.get(key, 0.0)) > 0.0:
 			out.append(EFFECT_TEXTS[key] % roundi(float(fx[key]) * 100.0))
+	# Phase 10: status effects on hit.
+	var on_hit: Dictionary = fx.get("on_hit", {})
+	var SE: GDScript = load("res://scripts/battle/status_effects.gd")
+	for st: String in on_hit:
+		out.append("%d %% sjanse for %s ved treff" % [roundi(float(on_hit[st]) * 100.0), SE.display_name(st).to_lower()])
 	var vs: Dictionary = fx.get("vs", {})
 	var names: Dictionary = (load("res://scripts/data/monster_catalog.gd") as GDScript).FAMILY_NAMES
 	for fam: String in vs:

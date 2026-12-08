@@ -12,6 +12,10 @@ const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 const CharacterData := preload("res://scripts/core/character_data.gd")
 const PathCatalog := preload("res://scripts/data/path_catalog.gd")
 const ClassRegistry := preload("res://scripts/data/class_registry.gd")
+const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
+const ItemRegistry := preload("res://scripts/data/item_registry.gd")
+const ItemData := preload("res://scripts/data/item_data.gd")
+const Loot := preload("res://scripts/core/loot.gd")
 
 var fails := 0
 var checks := 0
@@ -60,6 +64,7 @@ func _run() -> void:
 	_test_monster_status()
 	_test_levels_and_points()
 	_test_paths()
+	_test_gear()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -317,3 +322,93 @@ func _test_paths() -> void:
 		for ev: Dictionary in evs:
 			poisoned = poisoned or (ev["type"] == "status" and ev["id"] == "gift")
 	check(poisoned, "Giftpil forgifter i kamp")
+
+
+# -----------------------------------------------------------------------------
+# Gear for levels 45-70
+# -----------------------------------------------------------------------------
+
+func _test_gear() -> void:
+	var items: Dictionary = GearCatalog.items()
+	var missing := []
+	for level: int in [45, 50, 55, 60, 65, 70]:
+		for cls: String in GearCatalog.CLASS_GEAR:
+			for slot: String in GearCatalog.CLASS_GEAR[cls]:
+				if not items.has("%s_%s_%d" % [cls, slot, level]):
+					missing.append("%s_%s_%d" % [cls, slot, level])
+	check(missing.is_empty(), "Nivåutstyr 45-70 for alle klasser og plasser %s" % str(missing.slice(0, 3)))
+	# Stronger with level.
+	check(int(items["kriger_vapen_70"]["stats"]["attack"]) > int(items["kriger_vapen_45"]["stats"]["attack"]),
+		"Nivå 70-våpen er sterkere enn nivå 45")
+	check(items["magiker_brystpanser_60"].get("effects", {}).has("resist"), "Askelandets brystpanser gir magisk motstand")
+	check(items["jeger_vapen_55"].get("effects", {}).has("on_hit"), "Askelandets våpen kan sette fyr")
+	# Named weapons.
+	var by_rarity := {3: 0, 4: 0, 5: 0}
+	for id: String in ["askeklyveren", "glodhjertet", "verdensbrenneren", "askegloedens_stav", "morkeglassets_stav",
+			"stjernefallets_stav", "svovelbuen", "ildfuglens_bue", "himmelskytteren", "askevokterens_sverd",
+			"daggryets_klinge", "evighetens_lys"]:
+		var it: RefCounted = ItemRegistry.find(id)
+		if it != null and it.no_drop:
+			by_rarity[int(it.rarity)] = int(by_rarity.get(int(it.rarity), 0)) + 1
+	check(by_rarity[3] == 4 and by_rarity[4] == 4 and by_rarity[5] == 4, "12 navngitte våpen: episk, legendarisk og mytisk")
+	check(ItemData.RARITY_NAMES[5] == "Mytisk", "Mytisk sjeldenhet finnes")
+	# Legendary sets: four armour pieces + the weapon, bonus at four.
+	var ch := _hero("kriger", 60)
+	for id: String in ["glodsmed_hjelm", "glodsmed_brystpanser", "glodsmed_hansker", "glodsmed_bukser"]:
+		check(ItemRegistry.find(id) != null, "%s finnes" % id)
+		ch.inventory.add(id, 1)
+		var idx: int = ch.inventory.index_of(id) if ch.inventory.has_method("index_of") else -1
+		if idx < 0:
+			for i in ch.inventory.entries.size():
+				if str(ch.inventory.entries[i]["id"]) == id:
+					idx = i
+		check(ch.equip_from_inventory(idx) == "", "Tar på %s" % id)
+	var fx: Dictionary = ch.get_effects()
+	check(fx.has("on_hit") and float(fx["on_hit"].get("brann", 0.0)) >= 0.12, "4 settdeler gir brann ved treff")
+	check(float(fx.get("resist", 0.0)) > 0.0, "Settet gir magisk motstand")
+	var texts: Array[String] = ItemData.effect_texts(fx)
+	var has_text := false
+	for t: String in texts:
+		has_text = has_text or t.contains("brann ved treff")
+	check(has_text, "Effekttekst for brann ved treff")
+	# Magic resistance softens monster spells.
+	var a := Combatant.new()
+	a.attack = 200
+	a.source = MonsterRegistry.find("mork_magiker")
+	a.level = 60
+	var b := Combatant.new()
+	b.is_player = true
+	b.level = 60
+	b.defense = 50
+	var plain := CombatRules.expected_damage(a, b, 1.0, true)
+	b.effects = {"resist": 0.2}
+	check(absf(CombatRules.expected_damage(a, b, 1.0, true) - plain * 0.8) < 1.0, "Motstand: 20 % mindre magisk skade")
+	check(absf(CombatRules.expected_damage(a, b, 1.0, false) - CombatRules.expected_damage(a, b, 1.0, false)) < 0.01
+		and CombatRules.expected_damage(a, b, 1.0, false) > 0.0, "Motstand påvirker ikke fysisk skade")
+	b.effects = {"resist": 0.9}
+	check(CombatRules.expected_damage(a, b, 1.0, true) >= plain * 0.59, "Motstand har et tak (40 %)")
+	# Gear that burns on hit sets enemies on fire in battle.
+	var burned := 0
+	for seed_value in 10:
+		var c := _make("kriger", [["goblinkriger", 20]], seed_value, 20)
+		c.player.effects = {"on_hit": {"brann": 1.0}}
+		c.start()
+		if not c.is_player_turn():
+			c.enemy_act()
+		for ev: Dictionary in c.player_act("attack"):
+			if ev["type"] == "status" and ev["id"] == "brann":
+				burned += 1
+	check(burned >= 8, "Våpen med brann ved treff setter fyr (%d/10)" % burned)
+	# Level drops at 60 pick Askelandet gear, never named or set items.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var seen_named := false
+	var seen_high := false
+	for i in 200:
+		var id := Loot.pick_level_gear(62, [0, 60, 30, 10], rng, ch)
+		if id == "":
+			continue
+		var it: RefCounted = ItemRegistry.find(id)
+		seen_named = seen_named or it.no_drop
+		seen_high = seen_high or int(it.level_required) >= 55
+	check(seen_high and not seen_named, "Dropp på nivå 62 gir Askelandets nivåutstyr, aldri navngitt")

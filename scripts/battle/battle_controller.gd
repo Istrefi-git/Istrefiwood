@@ -572,6 +572,13 @@ func _use_skill(events: Array, skill: Resource, action: String) -> void:
 			if landed.has(t.index) and t.is_alive() \
 					and rng.randf() < StatusEffects.chance_against(st, float(skill.status_chance), t):
 				_put_status(events, player, t, st, int(skill.status_turns))
+	# Phase 10: gear that sets enemies on fire, poisons them, ... on a hit.
+	var on_hit: Dictionary = player.effects.get("on_hit", {})
+	for gear_status: String in on_hit:
+		for t: Combatant in targets:
+			if landed.has(t.index) and t.is_alive() and not StatusEffects.has(t, gear_status) \
+					and rng.randf() < StatusEffects.chance_against(gear_status, float(on_hit[gear_status]), t):
+				_put_status(events, player, t, gear_status, 0)
 	var own := str(skill.get("self_status")) if skill.get("self_status") != null else ""
 	if own != "" and not all_enemies_down():
 		_put_status(events, player, player, own, int(skill.self_status_turns))

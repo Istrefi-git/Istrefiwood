@@ -1,6 +1,7 @@
 extends RefCounted
-## Gear for levels 10-40 (phase 6), built from gear_budget.gd so that shops,
-## drops and the monster curve agree on how strong gear is.
+## Gear for levels 10-70 (phase 6, phase 10: 45-70), built from
+## gear_budget.gd so that shops, drops and the monster curve agree on how
+## strong gear is.
 ##
 ##  - TIER gear: every class gets a full "Uvanlig" set (all its slots) at
 ##    levels 10, 15, 20, 25, 30, 35 and 40. Levels 10-20 belong to Greenvale
@@ -20,10 +21,13 @@ extends RefCounted
 ##   lifesteal    heals this share of the damage you deal
 ##   defense_pct  extra defense (share of your total defense)
 ##   vs           {family: share} extra damage against a monster family
+##   resist       (phase 10) less damage from magic attacks
+##   on_hit       (phase 10) {status: chance} puts a status effect
+##                (status_effects.gd) on enemies you hit with an attack
 
 const GearBudget := preload("res://scripts/data/gear_budget.gd")
 
-const TIER_LEVELS := [10, 15, 20, 25, 30, 35, 40]
+const TIER_LEVELS := [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70]
 
 ## Per tier: the name that goes in front ("Ravnedalens stridshjelm"), the
 ## colour of the icons and a line for the description.
@@ -42,6 +46,19 @@ const TIERS := {
 		"desc": "Etter mønster fra de gamle ruinene, der steinvoktere fortsatt holder vakt."},
 	40: {"word": "Nordlysets", "color": "8affd0",
 		"desc": "Smidd under nordlyset. Det skimrer grønt og blått når du beveger deg."},
+	# Phase 10: Askelandet, the burnt land beyond the ruins (levels 40-70).
+	45: {"word": "Askevandrerens", "color": "a89a8a",
+		"desc": "Båret av dem som krysser askeslettene. Det lukter fortsatt røyk av det."},
+	50: {"word": "Glødsmedens", "color": "e08a4a",
+		"desc": "Smidd i essene i Glødhavn, der ilden fra fjellet aldri slukner."},
+	55: {"word": "Obsidianvokterens", "color": "6a5a7a",
+		"desc": "Svart og blankt som vulkansk glass. Laget etter mønster fra vokterne i tårnet."},
+	60: {"word": "Ildherdede", "color": "ff7a3a",
+		"desc": "Herdet i lavaen under Ildfjellet. Varmt å ta på, selv om vinteren."},
+	65: {"word": "Dragebeins", "color": "e8dcc0",
+		"desc": "Laget av bein fra drakene som en gang styrte Askelandet. Lett, men nesten umulig å knuse."},
+	70: {"word": "Stjernesmidde", "color": "c8d8ff",
+		"desc": "Smidd av metall som falt fra himmelen. Det glitrer som natthimmelen."},
 }
 
 ## Per class and slot: [noun, gear type, icon]. The slots a class has.
@@ -87,7 +104,14 @@ const CLASS_GEAR := {
 
 ## Frost runes on Frostheim's weapons from level 30 (Ulf: "Våpnene med
 ## frostrunen biter hardere").
-const TIER_WEAPON_EFFECTS := {30: {"frost": 0.05}, 35: {"frost": 0.06}, 40: {"frost": 0.08}}
+const TIER_WEAPON_EFFECTS := {30: {"frost": 0.05}, 35: {"frost": 0.06}, 40: {"frost": 0.08},
+	# Phase 10: Askelandet's weapons burn.
+	45: {"on_hit": {"brann": 0.08}}, 50: {"on_hit": {"brann": 0.1}}, 55: {"on_hit": {"brann": 0.12}},
+	60: {"on_hit": {"brann": 0.14}}, 65: {"on_hit": {"brann": 0.15}, "crit": 0.03},
+	70: {"on_hit": {"brann": 0.16}, "crit": 0.05}}
+## Phase 10: Askelandet's helmets and chests resist magic (share at each tier;
+## helmets get half).
+const TIER_RESIST := {45: 0.03, 50: 0.04, 55: 0.05, 60: 0.06, 65: 0.07, 70: 0.08}
 
 ## Gold value by slot (share of a weapon).
 const SLOT_VALUE := {"vapen": 1.0, "brystpanser": 0.8, "skjold": 0.7, "hjelm": 0.55, "bukser": 0.6,
@@ -140,6 +164,50 @@ const NAMED := {
 	"nordlysets_hellige_klinge": {"class": "paladin", "level": 40, "rarity": 4, "name": "Nordlysets hellige klinge",
 		"focus": {"attack": 1.15, "defense": 1.2}, "effects": {"lifesteal": 0.1, "defense_pct": 0.06}, "color": "b8ffe8",
 		"desc": "Klingen er laget av lys som falt fra himmelen en vinternatt. Mørket viker der den går."},
+	# --- Phase 10: Askelandet (levels 50, 60 and 70) ---
+	"askeklyveren": {"class": "kriger", "level": 50, "rarity": 3, "name": "Askekløyveren",
+		"focus": {"attack": 1.12}, "effects": {"on_hit": {"brann": 0.2}, "crit": 0.04}, "color": "e08a4a",
+		"desc": "Et storsverd med glør i eggen. Der det hugger, tar det fyr."},
+	"glodhjertet": {"class": "kriger", "level": 60, "rarity": 4, "name": "Glødhjertet", "set": "glodsmed",
+		"focus": {"attack": 1.18, "max_health": 1.3}, "effects": {"on_hit": {"blodning": 0.25}, "lifesteal": 0.05, "crit": 0.06},
+		"color": "ff6a3a",
+		"desc": "Smeden la sitt eget hjerte i essa. Sverdet banker i takt med den som bærer det."},
+	"verdensbrenneren": {"class": "kriger", "level": 70, "rarity": 5, "name": "Verdensbrenneren",
+		"focus": {"attack": 1.25, "max_health": 1.3}, "effects": {"on_hit": {"brann": 0.3}, "crit": 0.1, "lifesteal": 0.06},
+		"color": "ffb04a",
+		"desc": "Sverdet til Askefyrsten. Det sies at det en gang brente ned en hel by."},
+	"askegloedens_stav": {"class": "magiker", "level": 50, "rarity": 3, "name": "Askeglødens stav",
+		"focus": {"max_mana": 1.2}, "effects": {"magic": 0.14, "on_hit": {"brann": 0.15}}, "color": "e0905a",
+		"desc": "En svidd stav med en glo som aldri slukner. Trolldommen lukter av røyk."},
+	"morkeglassets_stav": {"class": "magiker", "level": 60, "rarity": 4, "name": "Mørkeglassets stav", "set": "askevever",
+		"focus": {"max_mana": 1.3, "attack": 1.08}, "effects": {"magic": 0.2, "crit": 0.04, "on_hit": {"svekket": 0.2}},
+		"color": "8a6aaa",
+		"desc": "Hogd ut av ett stykke obsidian. Fiender som ser inn i den, mister motet."},
+	"stjernefallets_stav": {"class": "magiker", "level": 70, "rarity": 5, "name": "Stjernefallets stav",
+		"focus": {"max_mana": 1.35, "attack": 1.12}, "effects": {"magic": 0.28, "crit": 0.06, "on_hit": {"brann": 0.25}},
+		"color": "c8d8ff",
+		"desc": "Toppen er en bit av en stjerne som falt over Askelandet. Den er fortsatt varm."},
+	"svovelbuen": {"class": "jeger", "level": 50, "rarity": 3, "name": "Svovelbuen",
+		"focus": {"attack": 1.1, "speed": 1.3}, "effects": {"crit": 0.08, "on_hit": {"gift": 0.25}}, "color": "d8d06a",
+		"desc": "Strengen er dyppet i svovel. Pilene etterlater gule, giftige sår."},
+	"ildfuglens_bue": {"class": "jeger", "level": 60, "rarity": 4, "name": "Ildfuglens bue", "set": "ildfugl",
+		"focus": {"attack": 1.15, "speed": 1.5}, "effects": {"crit": 0.1, "on_hit": {"brann": 0.25}}, "color": "ff8a4a",
+		"desc": "Laget av fjær fra ildfuglen som bor i krateret. Pilene flammer i lufta."},
+	"himmelskytteren": {"class": "jeger", "level": 70, "rarity": 5, "name": "Himmelskytteren",
+		"focus": {"attack": 1.22, "speed": 1.6}, "effects": {"crit": 0.14, "on_hit": {"sarbar": 0.25}, "vs": {"drage": 0.2}},
+		"color": "e8f0ff",
+		"desc": "En bue spent med en stråle av stjernelys. Den finner det svakeste punktet på alt."},
+	"askevokterens_sverd": {"class": "paladin", "level": 50, "rarity": 3, "name": "Askevokterens sverd",
+		"focus": {"attack": 1.1}, "effects": {"lifesteal": 0.06, "on_hit": {"brann": 0.15}}, "color": "f0c08a",
+		"desc": "Båret av vokterne som holdt asken borte fra Glødhavn. Klingen gløder når fare nærmer seg."},
+	"daggryets_klinge": {"class": "paladin", "level": 60, "rarity": 4, "name": "Daggryets klinge", "set": "solvokter",
+		"focus": {"attack": 1.12, "defense": 1.2}, "effects": {"lifesteal": 0.08, "defense_pct": 0.06, "on_hit": {"svekket": 0.2}},
+		"color": "ffe0a0",
+		"desc": "Klingen fanger det første lyset hver morgen og holder på det hele dagen."},
+	"evighetens_lys": {"class": "paladin", "level": 70, "rarity": 5, "name": "Evighetens lys",
+		"focus": {"attack": 1.18, "defense": 1.25}, "effects": {"lifesteal": 0.1, "defense_pct": 0.08, "crit": 0.06, "on_hit": {"brann": 0.2}},
+		"color": "fff6d0",
+		"desc": "Et sverd av rent lys. Ingen vet hvem som smidde det, bare at det aldri har tapt."},
 }
 
 ## Set armour pieces (level 35, Episk): class -> [set id, name word, colour, desc].
@@ -150,6 +218,15 @@ const CLASS_SETS := {
 	"paladin": ["evig_vokter", "Den evige vokters", "ffe08a", "Den evige vokters panser, båret av templets voktere før fallet."],
 }
 const SET_SLOTS := ["hjelm", "brystpanser", "hansker"]
+## Phase 10: legendary sets of Askelandet (level 60): class -> [set id, word,
+## colour, desc]. Four armour pieces plus the class's level 60 weapon.
+const CLASS_SETS_60 := {
+	"kriger": ["glodsmed", "Glødhjertets", "ff7a3a", "Glødhjertets rustning, smidd for å stå midt i ilden."],
+	"magiker": ["askevever", "Askeveverens", "a88ac8", "Askeveverens drakt, vevd av tråd som tåler både ild og trolldom."],
+	"jeger": ["ildfugl", "Ildfuglens", "ff9a5a", "Ildfuglens utrustning, lett som fjær og varm som glør."],
+	"paladin": ["solvokter", "Solvokterens", "ffd88a", "Solvokterens panser, som skinner som morgensola."],
+}
+const SET_SLOTS_60 := ["hjelm", "brystpanser", "hansker", "bukser"]
 
 ## Set bonuses: pieces needed -> {stats, effects}.
 const SETS := {
@@ -161,6 +238,14 @@ const SETS := {
 		"bonus": {2: {"stats": {"attack": 10, "speed": 3}}, 4: {"effects": {"crit": 0.08, "vs": {"beist": 0.12}}}}},
 	"evig_vokter": {"name": "Den evige vokters panser", "classes": ["paladin"],
 		"bonus": {2: {"stats": {"defense": 16, "max_health": 60}}, 4: {"effects": {"lifesteal": 0.06, "defense_pct": 0.08}}}},
+	"glodsmed": {"name": "Glødhjertets rustning", "classes": ["kriger"],
+		"bonus": {2: {"stats": {"attack": 20, "max_health": 120}}, 4: {"effects": {"crit": 0.06, "on_hit": {"brann": 0.12}}}}},
+	"askevever": {"name": "Askeveverens drakt", "classes": ["magiker"],
+		"bonus": {2: {"stats": {"max_mana": 160, "max_health": 60}}, 4: {"effects": {"magic": 0.14, "resist": 0.1}}}},
+	"ildfugl": {"name": "Ildfuglens utrustning", "classes": ["jeger"],
+		"bonus": {2: {"stats": {"attack": 20, "speed": 6}}, 4: {"effects": {"crit": 0.08, "on_hit": {"brann": 0.12}}}}},
+	"solvokter": {"name": "Solvokterens panser", "classes": ["paladin"],
+		"bonus": {2: {"stats": {"defense": 30, "max_health": 120}}, 4: {"effects": {"lifesteal": 0.06, "resist": 0.1}}}},
 	"gruveherre": {"name": "Gruveherrens arv", "classes": [],
 		"bonus": {2: {"stats": {"max_health": 50, "defense": 8}}, 3: {"effects": {"vs": {"goblin": 0.15, "konstrukt": 0.15}}}}},
 }
@@ -191,6 +276,16 @@ const RARE := {
 	"vokterens_hjerte": {"cat": "tilbehor", "level": 40, "rarity": 4, "name": "Vokterens hjerte",
 		"icon": "gem", "type": "Relikvie", "color": "e0c8ff", "effects": {"lifesteal": 0.06, "crit": 0.05, "vs": {"and": 0.15, "vandod": 0.15}},
 		"desc": "Det som var igjen av Den falne vokteren da skyggene slapp ham. Det banker fortsatt, svakt."},
+	# --- Phase 10: Askelandet ---
+	"askeringen": {"cat": "tilbehor", "level": 48, "rarity": 3, "name": "Askeringen",
+		"icon": "ring", "type": "Ring", "color": "b0a090", "effects": {"resist": 0.08, "crit": 0.03},
+		"desc": "En ring av grå stein fra askeslettene. Trolldom preller av den som bærer den."},
+	"lavahjertet": {"cat": "tilbehor", "level": 58, "rarity": 3, "name": "Lavahjertet",
+		"icon": "gem", "type": "Relikvie", "color": "ff6a2a", "effects": {"on_hit": {"brann": 0.12}, "magic": 0.06},
+		"desc": "En stein som banker og gløder. Hvert slag du slår, sender gnister mot fienden."},
+	"dragebeinsamulett": {"cat": "tilbehor", "level": 66, "rarity": 4, "name": "Dragebeinsamulett",
+		"icon": "amulet", "type": "Amulett", "color": "f0e4c8", "effects": {"resist": 0.1, "lifesteal": 0.04, "vs": {"drage": 0.2}},
+		"desc": "Et stykke av en drakes ryggrad på en kjede. Drakene kjenner den igjen og blir redde."},
 }
 
 static var _items: Dictionary = {}
@@ -216,6 +311,9 @@ static func items() -> Dictionary:
 				d["tier"] = level
 				if slot == "vapen" and TIER_WEAPON_EFFECTS.has(level):
 					d["effects"] = (TIER_WEAPON_EFFECTS[level] as Dictionary).duplicate(true)
+				elif (slot == "brystpanser" or slot == "hjelm") and TIER_RESIST.has(level):
+					var res: float = TIER_RESIST[level] * (1.0 if slot == "brystpanser" else 0.5)
+					d["effects"] = {"resist": snappedf(res, 0.005)}
 				out["%s_%s_%d" % [class_id, slot, level]] = d
 	for id: String in NAMED:
 		var n: Dictionary = NAMED[id]
@@ -245,6 +343,21 @@ static func items() -> Dictionary:
 			d["set"] = s[0]
 			d["no_drop"] = true
 			out["%s_%s" % [s[0], slot]] = d
+	for class_id: String in CLASS_SETS_60:
+		var s60: Array = CLASS_SETS_60[class_id]
+		for slot: String in SET_SLOTS_60:
+			var g: Array = CLASS_GEAR[class_id][slot]
+			var d := _base(class_id, slot, 60, 4, {})
+			d["name"] = "%s %s" % [s60[1], g[0]]
+			d["type"] = g[1]
+			d["icon"] = g[2]
+			d["color"] = s60[2]
+			d["desc"] = s60[3]
+			d["set"] = s60[0]
+			d["no_drop"] = true
+			if slot == "brystpanser" or slot == "hjelm":
+				d["effects"] = {"resist": 0.06 if slot == "brystpanser" else 0.03}
+			out["%s_%s" % [s60[0], slot]] = d
 	for id: String in RARE:
 		var r: Dictionary = RARE[id]
 		var slot := str(r["cat"])

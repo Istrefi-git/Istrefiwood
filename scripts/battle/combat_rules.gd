@@ -157,6 +157,9 @@ static func dot_amount(attacker: Combatant, defender: Combatant, status_id: Stri
 ## Extra damage from the hero's gear effects: frost on every hit, magic
 ## damage for spells and bonus damage against the monster's family.
 static func gear_damage_factor(attacker: Combatant, defender: Combatant, magic: bool) -> float:
+	# Phase 10: the hero's magic resistance ("resist" on gear) against spells.
+	if magic and defender.is_player and not attacker.is_player:
+		return 1.0 - clampf(float(defender.effects.get("resist", 0.0)), 0.0, MAX_RESIST)
 	var fx: Dictionary = attacker.effects
 	if fx.is_empty():
 		return 1.0
@@ -167,6 +170,10 @@ static func gear_damage_factor(attacker: Combatant, defender: Combatant, magic: 
 	if family != "":
 		f += float((fx.get("vs", {}) as Dictionary).get(family, 0.0))
 	return f
+
+
+## Phase 10: the most magic damage gear can take away.
+const MAX_RESIST := 0.4
 
 
 ## Damage factor from the level gap between hero and a phase 6 monster

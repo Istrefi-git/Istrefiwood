@@ -21,7 +21,8 @@ extends RefCounted
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const GearCatalog := preload("res://scripts/data/gear_catalog.gd")
 
-const MAX_GEAR_LEVEL := 40
+## Phase 10: Askelandet's shops sell up to level 70.
+const MAX_GEAR_LEVEL := 70
 ## Selling gives this share of the item's value.
 const SELL_SHARE := 0.25
 
