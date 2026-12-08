@@ -18,6 +18,10 @@ const ItemData := preload("res://scripts/data/item_data.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 const Inventory := preload("res://scripts/core/inventory.gd")
 const ShopCatalog := preload("res://scripts/data/shop_catalog.gd")
+const AreaRegistry := preload("res://scripts/data/area_registry.gd")
+const QuestCatalog := preload("res://scripts/data/quest_catalog.gd")
+const ChestCatalog := preload("res://scripts/data/chest_catalog.gd")
+const MapCatalog := preload("res://scripts/data/world_map_catalog.gd")
 
 var fails := 0
 var checks := 0
@@ -68,6 +72,8 @@ func _run() -> void:
 	_test_paths()
 	_test_gear()
 	_test_inventory()
+	_test_region()
+	_test_mana_shield()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -480,3 +486,201 @@ func _test_inventory() -> void:
 	gs.current_area = "gruve"
 	check(not gs.in_town(), "Gruva er ingen by")
 	gs.current_area = ""
+
+
+# -----------------------------------------------------------------------------
+# Askelandet (phase 10.5)
+# -----------------------------------------------------------------------------
+
+const REGION := ["glodhavn", "glodhavn_vapen", "glodhavn_rustning", "glodhavn_alkymist", "glodhavn_vertshus",
+	"askesletta", "ildfjellet", "svovelgrotta", "svovelmorens_reir", "askeleiren", "obsidiantarnet",
+	"drakeredet", "ildfjellets_hjerte"]
+const NEW_MONSTERS := ["askeulv", "svovelkryper", "glodand", "askekultist", "lavagolem", "obsidianridder",
+	"ildprest", "askekjempe", "flammedrake", "svovelmoren", "obsidianvokteren", "askefyrsten"]
+
+
+func _in_region(id: String) -> bool:
+	var a: Resource = AreaRegistry.find(id)
+	var guard := 0
+	while a != null and guard < 20:
+		if str(a.id) == "glodhavn":
+			return true
+		a = AreaRegistry.find(str(a.parent))
+		guard += 1
+	return false
+
+
+func _test_region() -> void:
+	var missing: Array = []
+	for id: String in REGION:
+		if AreaRegistry.find(id) == null:
+			missing.append(id)
+	check(missing.is_empty(), "Askelandet: alle %d steder finnes %s" % [REGION.size(), missing])
+	var town: Resource = AreaRegistry.find("glodhavn")
+	check(town.is_town and str(town.parent) == "ruiner" and int(town.requires_level) == 40,
+		"Askelandet: Glødhavn er en by bak De gamle ruinene (nivå 40)")
+	check(str(AreaRegistry.find("askesletta").parent) == "glodhavn" and str(AreaRegistry.find("ildfjellet").parent) == "glodhavn",
+		"Askelandet: Askesletta og Ildfjellet nås fra Glødhavn")
+	check(AreaRegistry.home_town("ildfjellets_hjerte") == "glodhavn", "Askelandet: en beseiret helt våkner i Glødhavn")
+	var big := 0
+	for id: String in ["askesletta", "ildfjellet"]:
+		var a: Resource = AreaRegistry.find(id)
+		if a.size.x * a.size.y > 64 * 60:
+			big += 1
+	check(big == 2, "Askelandet: villmarkene er de største områdene i spillet")
+	check(AreaRegistry.level_range(AreaRegistry.find("ruiner")) == Vector2i(30, 40), "Askelandet: ruinene viser fortsatt nivå 30-40")
+	var sl := AreaRegistry.level_range(AreaRegistry.find("askesletta"))
+	var il := AreaRegistry.level_range(AreaRegistry.find("ildfjellet"))
+	var gl := AreaRegistry.level_range(town)
+	check(sl.x >= 40 and sl.y <= 50, "Askelandet: Askesletta har nivå %d-%d (40-50)" % [sl.x, sl.y])
+	check(il.x >= 55 and il.y == 70, "Askelandet: Ildfjellet har nivå %d-%d (55-70)" % [il.x, il.y])
+	check(gl == Vector2i(sl.x, 70), "Askelandet: Glødhavn viser hele regionen (%d-%d)" % [gl.x, gl.y])
+	# Every combat place: 1-4 fights of 1-4 enemies, monsters that exist.
+	var bad_fights: Array = []
+	var bad_monsters: Array = []
+	for a in AreaRegistry.get_all():
+		if not _in_region(str(a.id)) or a.encounters.is_empty():
+			continue
+		if a.encounters.size() > 4:
+			bad_fights.append(str(a.id))
+		for e: Dictionary in a.encounters:
+			var size := 1 + (e.get("group", []) as Array).size()
+			if size > 4:
+				bad_fights.append(str(e["id"]))
+			if MonsterRegistry.find(str(e["monster"])) == null:
+				bad_monsters.append(str(e["monster"]))
+	check(bad_fights.is_empty(), "Askelandet: 1-4 kamper per sted og 1-4 fiender per kamp %s" % [bad_fights])
+	check(bad_monsters.is_empty(), "Askelandet: alle monstre i kampene finnes %s" % [bad_monsters])
+	var mon_bad: Array = []
+	for id: String in NEW_MONSTERS:
+		var m: Resource = MonsterRegistry.find(id)
+		if m == null or m.actions.is_empty():
+			mon_bad.append(id)
+	check(mon_bad.is_empty(), "Askelandet: %d nye monstre med angrep %s" % [NEW_MONSTERS.size(), mon_bad])
+	var bosses := 0
+	for id: String in ["svovelmoren", "obsidianvokteren", "askefyrsten"]:
+		var m2: Resource = MonsterRegistry.find(id)
+		if m2 != null and m2.is_boss:
+			bosses += 1
+	check(bosses == 3, "Askelandet: tre bosser (Svovelmoren, Obsidianvokteren, Askefyrsten)")
+	var fire := 0
+	for id: String in NEW_MONSTERS:
+		for act: Resource in MonsterRegistry.find(id).actions:
+			if str(act.status) != "":
+				fire += 1
+				break
+	check(fire == NEW_MONSTERS.size(), "Askelandet: alle nye monstre kan gi statuseffekter")
+	# Shops: tier gear up to 70 and the big bag.
+	var wares := ShopCatalog.wares("glodhavn_vapen")
+	var top := 0
+	for w: String in wares:
+		var it: RefCounted = ItemRegistry.find(w)
+		if it != null:
+			top = maxi(top, int(it.level_required))
+	check(top == 70, "Askelandet: Glohammeren selger våpen helt opp til nivå 70 (%d)" % top)
+	check("eventyrersekk" in ShopCatalog.wares("glodhavn_rustning"), "Askelandet: Askeskjoldet selger eventyrersekken")
+	check(ShopCatalog.info("glodhavn_vertshus").get("rest", 0) > 0, "Askelandet: vertshuset har senger")
+	# Quests: givers stand somewhere, targets exist.
+	var npcs := {}
+	for a in AreaRegistry.get_all():
+		for n: Dictionary in a.npcs:
+			npcs[str(n["id"])] = true
+	var region_quests: Array = []
+	var quest_bad: Array = []
+	for qid: String in QuestCatalog.QUESTS:
+		var q: Dictionary = QuestCatalog.QUESTS[qid]
+		if int(q.get("level", 0)) < 40:
+			continue
+		region_quests.append(qid)
+		if not npcs.has(str(q["giver"])) and str(q["giver"]) != "ragnhild":
+			quest_bad.append(qid + ":giver")
+		for o: Dictionary in q["objectives"]:
+			match str(o["type"]):
+				"kill":
+					if MonsterRegistry.find(str(o["monster"])) == null:
+						quest_bad.append(qid + ":" + str(o["monster"]))
+				"collect":
+					if not ItemRegistry.exists(str(o["item"])):
+						quest_bad.append(qid + ":" + str(o["item"]))
+				"visit", "clear":
+					if AreaRegistry.find(str(o["area"])) == null:
+						quest_bad.append(qid + ":" + str(o["area"]))
+				"talk":
+					if not npcs.has(str(o["npc"])):
+						quest_bad.append(qid + ":" + str(o["npc"]))
+	check(region_quests.size() >= 12, "Askelandet: %d nye oppdrag" % region_quests.size())
+	check(quest_bad.is_empty(), "Askelandet: oppdragsgivere og mål finnes %s" % [quest_bad])
+	var kinds := {}
+	for qid2: String in region_quests:
+		for o2: Dictionary in QuestCatalog.QUESTS[qid2]["objectives"]:
+			kinds[str(o2["type"])] = true
+	check(kinds.size() >= 5, "Askelandet: oppdragene varierer (%s)" % [kinds.keys()])
+	var invasions := 0
+	for qid3: String in region_quests:
+		if "nvasjon" in str(QuestCatalog.QUESTS[qid3]["title"]):
+			invasions += 1
+	check(invasions >= 2, "Askelandet: invasjonsoppdrag (%d)" % invasions)
+	var finale: Dictionary = QuestCatalog.QUESTS.get("askefyrstens_fall", {})
+	var finale_ok := true
+	for cls_id: String in ["kriger", "magiker", "jeger", "paladin"]:
+		var item: RefCounted = ItemRegistry.find(str(finale.get("rewards", {}).get("class_items", {}).get(cls_id, "")))
+		if item == null or int(item.level_required) != 70 or int(item.rarity) != 5:
+			finale_ok = false
+	check(finale_ok, "Askelandet: Askefyrstens fall gir et mytisk nivå 70-våpen for hver klasse")
+	# Boss treasure: the level 60 set and the rares.
+	var ch := _hero("kriger", 60)
+	var t1 := ChestCatalog._boss_treasure("obsidianvokteren", ch)
+	check(t1.begins_with("glodsmed_") or t1 == "glodhjertet", "Askelandet: Obsidianvokterens skatt er en del av krigerens nivå 60-sett (%s)" % t1)
+	check(ChestCatalog._boss_treasure("askefyrsten", ch) == "dragebeinsamulett", "Askelandet: Askefyrstens skatt starter med dragebeinsamuletten")
+	check(ChestCatalog._boss_treasure("svovelmoren", ch) == "askeringen", "Askelandet: Svovelmorens skatt er askeringen")
+	# Map.
+	var map_missing: Array = []
+	for id2: String in ["glodhavn", "askesletta", "ildfjellet", "svovelgrotta", "svovelmorens_reir", "askeleiren",
+			"obsidiantarnet", "drakeredet", "ildfjellets_hjerte"]:
+		if not MapCatalog.PLACES.has(id2):
+			map_missing.append(id2)
+	check(map_missing.is_empty(), "Askelandet: alle steder står på kartet %s" % [map_missing])
+	check(MapCatalog.PLACES["glodhavn"].x > MapCatalog.PLACES["ruiner"].x, "Askelandet: Glødhavn ligger øst for ruinene på kartet")
+	# A level 70 boss fight starts and its arena is the lava cave.
+	check(str(AreaRegistry.find("ildfjellets_hjerte").arena) == "lava", "Askelandet: kampene i krateret står i lavagrotta")
+	var c := _make("paladin", [["askefyrsten", 70]], 3, 70)
+	check(c.enemies.size() == 1 and c.enemies[0].source.is_boss, "Askelandet: kampen mot Askefyrsten kan starte")
+
+
+# -----------------------------------------------------------------------------
+# The mage's mana shield (from level 41)
+# -----------------------------------------------------------------------------
+
+func _test_mana_shield() -> void:
+	check(CombatRules.mage_mana_shield(_hero("magiker", 40)) == 0.0, "Manaskjold: ingen skjold på nivå 40")
+	check(is_equal_approx(CombatRules.mage_mana_shield(_hero("magiker", 45)), 0.1), "Manaskjold: 10 % på nivå 45")
+	check(is_equal_approx(CombatRules.mage_mana_shield(_hero("magiker", 62)), CombatRules.MANA_SHIELD_MAX), "Manaskjold: fullt skjold fra nivå 55")
+	check(CombatRules.mage_mana_shield(_hero("kriger", 62)) == 0.0, "Manaskjold: bare magikeren har det")
+	var c := _make("magiker", [["obsidianridder", 60]], 3, 60)
+	check(float(c.player.effects.get("mana_shield", 0.0)) > 0.0, "Manaskjold: magikerens kampfigur har skjoldet")
+	c.start()
+	var mana_before: int = c.player.mana
+	var paid := 0
+	var hp_hit := 0
+	var guard := 0
+	while hp_hit == 0 and not c.is_over() and guard < 30:
+		guard += 1
+		var evs: Array = c.player_act("defend", -1) if c.is_player_turn() else c.enemy_act()
+		for e in evs:
+			if e is Dictionary and e.get("type") == "mana" and e.has("absorbed"):
+				paid += int(e["absorbed"])
+			if e is Dictionary and e.get("type") == "hit" and e.get("target") == "player":
+				hp_hit += int(e["amount"])
+	check(paid > 0 and c.player.mana == mana_before - paid, "Manaskjold: en del av slaget betales med mana (%d)" % paid)
+	check(hp_hit > paid, "Manaskjold: mesteparten tas fortsatt av helsen (%d helse, %d mana)" % [hp_hit, paid])
+	c.player.mana = 0
+	var hp := c.player.health
+	guard = 0
+	paid = 0
+	while c.player.health == hp and not c.is_over() and guard < 30:
+		guard += 1
+		var evs2: Array = c.player_act("defend", -1) if c.is_player_turn() else c.enemy_act()
+		for e in evs2:
+			if e is Dictionary and e.get("type") == "mana" and e.has("absorbed"):
+				paid += int(e["absorbed"])
+	check(paid == 0 and c.player.mana == 0, "Manaskjold: uten mana tar helsen hele slaget")

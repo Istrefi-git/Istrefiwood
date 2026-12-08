@@ -7,12 +7,14 @@ extends "res://scripts/battle/battle_arena.gd"
 ##   "mine"       - Den forlatte gruven: timber props, rails, ore and lanterns
 ##   "temple"     - Skyggetempelet: obsidian floor, pillars, violet fire
 ##   "isgrotte"   - an ice cave of blue crystals
+##   "lava"       - Askelandet (phase 10): a cave of black basalt, lava and embers
+##   "obsidian"   - Obsidiantårnet: black glass pillars and red-violet fire
 ## Every other theme goes to battle_arena.gd (forest, house, cave).
 
 const NP := preload("res://scripts/world/nordic_props.gd")
 const SnowShader := preload("res://assets/shaders/snow_ground.gdshader")
 
-const NORTH := ["darkforest", "mountain", "snow", "ruins", "mine", "temple", "isgrotte"]
+const NORTH := ["darkforest", "mountain", "snow", "ruins", "mine", "temple", "isgrotte", "lava", "obsidian"]
 
 
 func build(boss: bool, theme: String = "forest") -> void:
@@ -33,6 +35,10 @@ func build(boss: bool, theme: String = "forest") -> void:
 			_build_temple(boss)
 		"isgrotte":
 			_build_ice_cave(boss)
+		"lava":
+			_build_lava(boss, false)
+		"obsidian":
+			_build_lava(boss, true)
 
 
 # -----------------------------------------------------------------------------
@@ -373,3 +379,50 @@ func _build_ice_cave(boss: bool) -> void:
 	for p: Vector3 in [Vector3(-6.5, 0, -4.5), Vector3(5.5, 0, -5.5), Vector3(-9.0, 0, 0.5), Vector3(9.0, 0, -1.0)]:
 		_glow_crystals(p, Color("9fe0ff"), 5, true)
 	_particles(Color(0.8, 0.95, 1.0, 0.6), 50, false)
+
+
+# -----------------------------------------------------------------------------
+# Askelandet (phase 10)
+# -----------------------------------------------------------------------------
+
+## Black basalt, glowing lava cracks and pools, embers in the air. The
+## obsidian tower is the same with glass pillars and a violet-red glow.
+func _build_lava(boss: bool, obsidian: bool) -> void:
+	var glow := Color("ff6a1a") if not obsidian else Color("ff4a6a")
+	_indoor_environment(Color("0c0605"), Color("c08060") if not obsidian else Color("a07090"), 0.8,
+		Color("2a1008"), 0.025 if boss else 0.018, Color("ffb070"), 0.45)
+	_flat_ground(Color("2e2624") if not obsidian else Color("1e1a22"), 50.0)
+	_floor_circle(Color("1a1412"), Color("4a3c36") if not obsidian else Color("3a3040"))
+	# Glowing cracks in the floor around the circle.
+	for k in 18:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(5.8, 11.0)
+		var p := Vector3(cos(a) * r * 1.2, 0.02, sin(a) * r * 0.8 - 1.0)
+		if p.z > 2.5:
+			continue
+		PropFactory.add_box(self, Vector3(_rng.randf_range(0.8, 2.2), 0.03, 0.08), glow, p, Vector3(0, _rng.randf() * 180.0, 0), 2.5)
+	# Rock walls (or obsidian pillars) behind.
+	for i in 38:
+		var a2 := _rng.randf_range(-PI * 1.08, PI * 0.08)
+		var r2 := _rng.randf_range(8.5, 13.5)
+		var p2 := Vector3(cos(a2) * r2 * 1.25, 0, sin(a2) * r2 * 0.75 - 1.0)
+		if p2.z > 2.5:
+			continue
+		var h := _rng.randf_range(3.0, 7.5)
+		if obsidian:
+			PropFactory.add_prism(self, Vector3(_rng.randf_range(0.8, 1.6), h, _rng.randf_range(0.8, 1.6)), Color("181420"),
+				p2 + Vector3(0, h * 0.5, 0), Vector3(_rng.randf_range(-8, 8), _rng.randf() * 90.0, _rng.randf_range(-8, 8)))
+		else:
+			PropFactory.add_cylinder(self, _rng.randf_range(0.4, 0.9), _rng.randf_range(1.5, 2.6), h, Color("3a302c").darkened(_rng.randf() * 0.3),
+				p2 + Vector3(0, h * 0.5, 0), 6)
+	# Lava pools with light.
+	for p3: Vector3 in [Vector3(-7.5, 0, -4.0), Vector3(6.5, 0, -5.0), Vector3(-10.0, 0, 1.0), Vector3(10.0, 0, -0.5)]:
+		var pr := _rng.randf_range(1.0, 1.8)
+		PropFactory.add_cylinder(self, pr + 0.35, pr + 0.45, 0.12, Color("1a1210"), p3 + Vector3(0, 0.03, 0), 14)
+		PropFactory.add_cylinder(self, pr, pr, 0.13, glow, p3 + Vector3(0, 0.06, 0), 14, Vector3.ZERO, 2.2)
+		_torch_light(p3 + Vector3(0, 1.0, 0), glow, 1.6, 7.0)
+	if obsidian:
+		for p4: Vector3 in [Vector3(-5.5, 0, -6.5), Vector3(5.0, 0, -7.0)]:
+			_glow_crystals(p4, Color("c070ff"), 4, true)
+	_particles(Color(1.0, 0.55, 0.2, 0.75), 70, false, 0.05)
+	_particles(Color(0.35, 0.32, 0.3, 0.7), 40, true, 0.07)

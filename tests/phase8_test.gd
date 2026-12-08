@@ -384,7 +384,7 @@ func _test_world_map() -> void:
 	var missing: Array = []
 	for area: Resource in AreaRegistry.get_all():
 		var id := str(area.id)
-		if not MapCatalog.PLACES.has(id) and str(area.parent) != "frostheim" and not area.door:
+		if not MapCatalog.PLACES.has(id) and not str(area.parent) in ["frostheim", "glodhavn"] and not area.door:
 			missing.append(id)
 	check(missing.is_empty(), "Kart: alle områder, kampområder og dungeons har en plass på kartet %s" % [missing])
 	var invented: Array = []

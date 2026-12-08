@@ -63,6 +63,18 @@ const SHOPS := {
 		"station": "alkymist", "craft_max": 99},
 	"frostheim_vertshus": {"title": "Den frosne hjort", "greeting": "Mat, drikke og en varm seng.",
 		"items": ["helsedrikk"], "rest": 30},
+	# --- Glødhavn (phase 10: Askelandet, level 45-70) ---
+	"glodhavn_vapen": {"title": "Glohammeren", "greeting": "Våpen herdet i lava. Jeg smir og oppgraderer også.",
+		"items": ["jernmalm", "forsterket_stal", "laer"],
+		"slots": ["vapen"], "levels": [45, 50, 55, 60, 65, 70], "station": "smed", "craft_max": 99},
+	"glodhavn_rustning": {"title": "Askeskjoldet", "greeting": "Rustninger som tåler ild og trolldom, og sekker for byttet ditt.",
+		"items": [["reisesekk", 22], ["eventyrersekk", 42]],
+		"slots": ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor"], "levels": [45, 50, 55, 60, 65, 70]},
+	"glodhavn_alkymist": {"title": "Svovelkjelen", "greeting": "Drikker mot gift, brann og død.",
+		"items": ["helsedrikk_stor", "manadrikk_stor", "helsedrikk_overlegen", "manadrikk_overlegen", "styrkeeliksir", "jerneliksir", "vindeliksir"],
+		"station": "alkymist", "craft_max": 99},
+	"glodhavn_vertshus": {"title": "Den glødende gryte", "greeting": "Krydret stuing og en seng som ikke er full av aske.",
+		"items": ["helsedrikk", "helsedrikk_stor"], "rest": 60},
 }
 
 

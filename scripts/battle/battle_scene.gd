@@ -59,6 +59,7 @@ const ELEMENT_COLORS := {
 	"gift": Color(0.55, 1.0, 0.35),
 	"natur": Color(0.55, 1.0, 0.5),
 	"arkan": Color(0.5, 0.75, 1.0),
+	"ild": Color(1.0, 0.5, 0.15),
 }
 
 ## Look of each attack effect (skill_data.gd `effect`), see _fx().
@@ -621,6 +622,9 @@ func _play(events: Array) -> void:
 			"mana":
 				_shown_player_mana = int(ev["remaining"])
 				_refresh_player_bars()
+				if int(ev.get("absorbed", 0)) > 0:
+					_vfx.damage_number(_player_root.position + Vector3(0.9, 1.3, 0), "-%d" % int(ev["absorbed"]),
+						Color(0.45, 0.7, 1.0), false, "MANASKJOLD")
 			"defend":
 				_ui.add_log(ev["text"], COLOR_LOG_PLAYER)
 				_player_model.set("attack_pose", 0.0)

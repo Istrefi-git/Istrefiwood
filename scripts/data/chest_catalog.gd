@@ -50,9 +50,17 @@ const TIERS := {
 const BOSS_TREASURE := {
 	"gruvens_herre": ["gruveherrens_hansker", "gruveherrens_stovler", "gruveherrens_lykt"],
 	"den_falne_vokteren": ["class_set", "vokterens_hjerte"],
+	# Phase 10: Askelandet. "class_set_60" = the level 60 set of your class,
+	# "class_named_<level>" = the named weapon of your class at that level
+	# (the level 50 and 70 ones are quest rewards instead).
+	"svovelmoren": ["askeringen"],
+	"obsidianvokteren": ["class_set_60", "lavahjertet"],
+	"askefyrsten": ["dragebeinsamulett", "class_set_60"],
 }
 ## Set pieces start appearing in chests of this level.
 const SET_LEVEL := 33
+## Phase 10: from this chest level the level 60 sets appear instead.
+const SET_LEVEL_60 := 55
 
 
 static func info(tier: String) -> Dictionary:
@@ -134,7 +142,7 @@ static func roll(area: Resource, chest: Dictionary, character: RefCounted, open_
 		if treasure != "":
 			Loot._add(items, treasure, 1)
 	if level >= SET_LEVEL and rng.randf() < float(t["set"]):
-		var piece := _missing_set_piece(character, rng)
+		var piece := _missing_set_piece(character, rng, level)
 		if piece != "":
 			Loot._add(items, piece, 1)
 	if rng.randf() < float(t["rare"]):
@@ -186,10 +194,15 @@ static func _owns(character: RefCounted, item_id: String) -> bool:
 ## The next boss piece the hero does not have ("" = has them all).
 static func _boss_treasure(monster: String, character: RefCounted) -> String:
 	for entry: String in BOSS_TREASURE.get(monster, []):
-		if entry == "class_set":
-			for id: String in GearCatalog.set_items(_class_set(character.class_id)):
+		if entry == "class_set" or entry == "class_set_60":
+			var set_id := _class_set(character.class_id) if entry == "class_set" else _class_set_60(character.class_id)
+			for id: String in GearCatalog.set_items(set_id):
 				if not _owns(character, id):
 					return id
+		elif entry.begins_with("class_named_"):
+			var named := _class_named(character.class_id, int(entry.trim_prefix("class_named_")))
+			if named != "" and not _owns(character, named):
+				return named
 		elif ItemRegistry.exists(entry) and not _owns(character, entry) and Loot.usable(entry, character):
 			return entry
 	return ""
@@ -200,9 +213,26 @@ static func _class_set(class_id: String) -> String:
 	return str(s[0]) if not s.is_empty() else ""
 
 
-static func _missing_set_piece(character: RefCounted, rng: RandomNumberGenerator) -> String:
+## Phase 10: the level 60 set of a class ("" if none).
+static func _class_set_60(class_id: String) -> String:
+	var s: Array = GearCatalog.CLASS_SETS_60.get(class_id, [])
+	return str(s[0]) if not s.is_empty() else ""
+
+
+## Phase 10: the named weapon of a class at a level ("" if none).
+static func _class_named(class_id: String, level: int) -> String:
+	for id: String in GearCatalog.NAMED:
+		var n: Dictionary = GearCatalog.NAMED[id]
+		if str(n["class"]) == class_id and int(n["level"]) == level:
+			return id
+	return ""
+
+
+## Set pieces of a chest: the level 35 set, from level 55 the level 60 set.
+static func _missing_set_piece(character: RefCounted, rng: RandomNumberGenerator, level: int = 0) -> String:
 	var missing: Array = []
-	for id: String in GearCatalog.set_items(_class_set(character.class_id)):
+	var set_id := _class_set_60(character.class_id) if level >= SET_LEVEL_60 else _class_set(character.class_id)
+	for id: String in GearCatalog.set_items(set_id):
 		if not _owns(character, id):
 			missing.append(id)
 	if missing.is_empty():

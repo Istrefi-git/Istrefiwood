@@ -32,6 +32,12 @@ const BUILDERS := {
 	"ruin": "res://scripts/world/dungeon_builder.gd",
 	"rotkammer": "res://scripts/world/dungeon_builder.gd",
 	"arena": "res://scripts/world/dungeon_builder.gd",
+	# Phase 10: Askelandet
+	"glodhavn": "res://scripts/world/region_builder.gd",
+	"aske": "res://scripts/world/wilds_builder.gd",
+	"ildfjell": "res://scripts/world/wilds_builder.gd",
+	"lavagrotte": "res://scripts/world/dungeon_builder.gd",
+	"obsidian": "res://scripts/world/dungeon_builder.gd",
 }
 const CHEST_SCRIPT := "res://scripts/world/chest.gd"
 

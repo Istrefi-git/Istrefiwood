@@ -51,6 +51,37 @@ const FIGHTS := {
 		["sk_jeger_1", "sk_jeger_2"],
 		["sk_kriger_3", "sk_kriger_2"],
 	],
+	# Phase 10: Askelandet
+	"svovelgrotta": [
+		["sv_kryp_1", "sv_kryp_2"],
+		["sv_ulv_1", "sv_ulv_2"],
+		["sv_kryp_3", "sv_and_1"],
+		["sv_and_2", "sv_kryp_4"],
+	],
+	"askeleiren": [
+		["al_kult_1", "al_kult_2"],
+		["al_golem_1"],
+		["al_kult_3", "al_and_1", "al_ulv_1"],
+		["al_golem_2", "al_kult_4", "al_and_2"],
+	],
+	"obsidiantarnet": [
+		["ot_ridder_1", "ot_prest_1"],
+		["ot_kjempe_1", "ot_prest_2", "ot_ridder_2"],
+		["ot_ridder_3", "ot_prest_3", "ot_kjempe_2"],
+		["ot_boss"],
+	],
+	"drakeredet": [
+		["dr_drake_1", "dr_kult_1", "dr_and_1"],
+		["dr_drake_2"],
+		["dr_kjempe_1", "dr_and_2"],
+		["dr_drake_3", "dr_drake_4"],
+	],
+	"ildfjellets_hjerte": [
+		["ih_ridder_1", "ih_drake_1"],
+		["ih_golem_1"],
+		["ih_kjempe_1", "ih_prest_1"],
+		["ih_boss"],
+	],
 	"isgrotten": [
 		["ff_ulv_1", "ff_ulv_2", "ff_ulv_3"],
 		["ff_golem_1"],

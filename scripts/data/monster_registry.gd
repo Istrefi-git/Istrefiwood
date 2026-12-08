@@ -41,7 +41,7 @@ static func find(id: String) -> Resource:
 
 
 ## Phase 10: element -> [status, chance] for attacks without their own status.
-const ELEMENT_STATUS := {"gift": ["gift", 0.3], "frost": ["frost", 0.25]}
+const ELEMENT_STATUS := {"gift": ["gift", 0.3], "frost": ["frost", 0.25], "ild": ["brann", 0.25]}
 
 
 static func _from_dict(d: Dictionary) -> Resource:

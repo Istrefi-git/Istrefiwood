@@ -588,6 +588,215 @@ static func all() -> Dictionary:
 		},
 	}
 
+	# =====================================================================
+	# Phase 10: Askelandet (level 40-70)
+	# =====================================================================
+	M["askeulv"] = {"name": "Askeulv", "family": "beist", "model": "WOLF",
+		"desc": "En grå ulv med glør i pelsen. Den har levd så lenge i asken at den puster røyk.",
+		"look": {"fur": "5a524c", "fur_dark": "2e2826", "belly": "7a706a", "eye": "ff8a2a"},
+		"mult": {"hp": 0.95, "atk": 1.05, "def": 0.9, "spd": 1.2},
+		"actions": [
+			_a("bitt", "Glødende bitt", "%s biter med glødende tenner!", 1.0, "bite", {"weight": 55, "status": ["brann", 0.25]}),
+			_a("rive", "Riv", "%s river etter deg med klørne!", 0.65, "claws", {"hits": 2, "weight": 30, "cd": 1, "status": ["blodning", 0.25]}),
+			_a("hyl", "Askehyl", "%s hyler, og asken virvler rundt deg!", 1.35, "heavy_bite", {"weight": 15, "cd": 3, "crit": 0.15}),
+		],
+		"loot": {"gold": 1.0, "drops": [{"item": "askepels", "chance": 0.5}]},
+	}
+	M["svovelkryper"] = {"name": "Svovelkryper", "family": "beist", "model": "SPIDER",
+		"desc": "En gul edderkopp på størrelse med et barn. Bittet er fullt av svovelgift.",
+		"look": {"body": "8a7a2a", "dark": "3a3418", "marks": "e8d84a", "eye": "ffea4a"},
+		"mult": {"hp": 0.9, "atk": 1.0, "def": 0.95, "spd": 1.1},
+		"actions": [
+			_a("bitt", "Giftbitt", "%s biter, og giften brenner!", 1.0, "bite", {"weight": 55, "status": ["gift", 0.4]}),
+			_a("spytt", "Svovelspytt", "%s spytter svovel mot deg!", 1.1, "spell", {"weight": 30, "cd": 1, "magic": true, "element": "gift", "status": ["gift", 0.5]}),
+			_a("spinn", "Klissent spinn", "%s spinner en klebrig tråd rundt deg!", 0.6, "claws", {"weight": 15, "cd": 3, "status": ["frost", 0.5, 2]}),
+		],
+		"loot": {"gold": 1.0, "drops": [{"item": "svovelstein", "chance": 0.55}]},
+	}
+	M["glodand"] = {"name": "Glødånd", "family": "and", "model": "SPIRIT",
+		"desc": "En flakkende ånd av glør og aske. Den brenner alt den rører ved.",
+		"look": {"body": "ff9a4a", "core": "fff0c0", "wisps": "ff5a1a"},
+		"mult": {"hp": 0.8, "atk": 1.1, "def": 0.8, "spd": 1.15},
+		"actions": [
+			_a("ildpil", "Ildpil", "%s kaster en pil av ild!", 1.0, "shadow", {"weight": 55, "magic": true, "element": "ild", "status": ["brann", 0.35]}),
+			_a("glod", "Glødregn", "%s lar glør regne over deg!", 0.8, "smite", {"weight": 30, "cd": 2, "magic": true, "element": "ild", "aoe": true}),
+			_a("flamme", "Flammekyss", "%s blusser opp i en hvit flamme!", 1.5, "shadow", {"weight": 15, "cd": 3, "magic": true, "element": "ild", "crit": 0.1}),
+		],
+		"loot": {"gold": 0.9, "drops": [{"item": "askeessens", "chance": 0.45}]},
+	}
+	M["askekultist"] = {"name": "Askekultist", "family": "menneske", "model": "HUMANOID",
+		"desc": "En av Askefyrstens tilbedere. Ansiktet er smurt inn med aske, og hendene brenner.",
+		"look": {"armor": 1, "headgear": 2, "weapon": 1, "cape": true, "bulk": 0.94,
+			"primary": "4a2a22", "secondary": "2a1a16", "accent": "ff7a2a", "cape_color": "6a1a10",
+			"skin": "8a7a70", "hair": "2a2220", "aura": "ff7a2a"},
+		"mult": {"hp": 0.9, "atk": 1.1, "def": 0.85, "spd": 1.0},
+		"actions": [
+			_a("ildkule", "Ildkule", "%s kaster en ildkule!", 1.05, "shadow", {"weight": 50, "magic": true, "element": "ild", "status": ["brann", 0.3]}),
+			_a("kniv", "Offerkniv", "%s stikker med en svart kniv!", 0.9, "slash", {"weight": 30, "status": ["blodning", 0.3]}),
+			_a("forbannelse", "Askeforbannelse", "%s mumler en forbannelse over deg!", 0.6, "spell", {"weight": 20, "cd": 3, "magic": true, "status": ["svekket", 0.5]}),
+		],
+		"loot": {"gold": 1.3, "drops": [{"item": "askeessens", "chance": 0.3}, {"item": "kultistsegl", "chance": 0.55}]},
+	}
+	M["lavagolem"] = {"name": "Lavagolem", "family": "konstrukt", "model": "GOLEM",
+		"desc": "En kjempe av størknet lava med flytende ild i sprekkene. Hvert skritt svir bakken.",
+		"look": {"body": "3a302c", "dark": "1e1918", "core": "ff6a1a", "crystals": "ff9a3a"},
+		"mult": {"hp": 1.45, "atk": 1.05, "def": 1.35, "spd": 0.75, "xp": 1.4},
+		"actions": [
+			_a("slag", "Lavaslag", "%s slår med en glødende neve!", 1.0, "slam", {"weight": 50, "status": ["brann", 0.3]}),
+			_a("utbrudd", "Utbrudd", "%s sprekker opp, og lava spruter ut!", 1.2, "slam", {"weight": 25, "cd": 2, "aoe": true, "magic": true, "element": "ild"}),
+			_a("stein", "Glødende stein", "%s kaster en glødende stein!", 1.4, "rock", {"weight": 25, "cd": 2, "status": ["sarbar", 0.3]}),
+		],
+		"loot": {"gold": 1.6, "drops": [{"item": "lavakjerne", "chance": 0.4}]},
+	}
+	M["obsidianridder"] = {"name": "Obsidianridder", "family": "vandod", "model": "HUMANOID",
+		"desc": "En ridder i rustning av svart glass. Under hjelmen er det bare glør igjen.",
+		"look": {"armor": 3, "headgear": 3, "weapon": 3, "cape": true, "bulk": 1.15,
+			"primary": "1e1a24", "secondary": "2e2834", "accent": "ff4a6a", "cape_color": "4a1a22",
+			"skin": "3a302c", "hair": "1a1416", "aura": "ff4a6a", "ghost": "ff6a5a"},
+		"mult": {"hp": 1.25, "atk": 1.05, "def": 1.45, "spd": 0.85, "xp": 1.3},
+		"actions": [
+			_a("hogg", "Glasshogg", "%s hugger med et sverd av svart glass!", 1.0, "heavy_slash", {"weight": 50, "status": ["blodning", 0.3]}),
+			_a("skjold", "Skjoldstøt", "%s støter med skjoldet!", 0.8, "slam", {"weight": 25, "cd": 1, "status": ["sarbar", 0.3]}),
+			_a("dom", "Obsidiandom", "%s hever sverdet ...", 1.8, "heavy_slash", {"weight": 25, "cd": 3, "min_round": 2, "crit": 0.15,
+				"charge": "%s hever sverdet, og glasset begynner å gløde ..."}),
+		],
+		"loot": {"gold": 1.6, "drops": [{"item": "obsidianskar", "chance": 0.55}]},
+	}
+	M["ildprest"] = {"name": "Ildprest", "family": "menneske", "model": "HUMANOID",
+		"desc": "En prest som vokter ilden i fjellet. Han helbreder sine egne og brenner alle andre.",
+		"look": {"armor": 1, "headgear": 1, "weapon": 1, "cape": true, "bulk": 0.94,
+			"primary": "8a2a1a", "secondary": "3a1a14", "accent": "ffc04a", "cape_color": "a03a1a",
+			"skin": "c8906a", "hair": "1a1210", "aura": "ffb04a"},
+		"mult": {"hp": 0.95, "atk": 1.05, "def": 0.9, "spd": 1.0, "xp": 1.15},
+		"actions": [
+			_a("flamme", "Hellig flamme", "%s kaller ned en søyle av ild!", 1.1, "smite", {"weight": 45, "magic": true, "element": "ild", "status": ["brann", 0.35]}),
+			_a("helbred", "Askens velsignelse", "%s ber til ilden, og flammene leger ham!", 0.5, "spell", {"weight": 25, "cd": 3, "heal": 0.15, "magic": true, "element": "ild"}),
+			_a("bolt", "Glødebolt", "%s kaster en bolt av glør!", 0.95, "shadow", {"weight": 30, "magic": true, "element": "ild"}),
+		],
+		"loot": {"gold": 1.5, "drops": [{"item": "kultistsegl", "chance": 0.4}, {"item": "askeessens", "chance": 0.35}]},
+	}
+	M["askekjempe"] = {"name": "Askekjempe", "family": "kjempe", "model": "TROLL",
+		"desc": "En kjempe som har sovet i asken i hundre år. Huden er grå som stein, og øynene gløder.",
+		"look": {"skin": "6a625c", "skin_dark": "3e3834", "cloth": "3a2a22", "beard": "2a2422", "weapon": "club"},
+		"scale": 1.1,
+		"mult": {"hp": 1.6, "atk": 1.15, "def": 1.15, "spd": 0.8, "xp": 1.5},
+		"actions": [
+			_a("klubbe", "Kjempeslag", "%s slår med en enorm klubbe!", 1.0, "slam", {"weight": 50}),
+			_a("trakk", "Askestamp", "%s stamper i bakken så asken eksploderer!", 1.15, "slam", {"weight": 30, "cd": 2, "aoe": true, "status": ["svekket", 0.35]}),
+			_a("kast", "Steinkast", "%s kaster en stor stein!", 1.5, "rock", {"weight": 20, "cd": 3, "status": ["sarbar", 0.35]}),
+		],
+		"loot": {"gold": 1.8, "drops": [{"item": "askepels", "chance": 0.4}, {"item": "lavakjerne", "chance": 0.25}]},
+	}
+	M["flammedrake"] = {"name": "Flammedrake", "family": "drage", "model": "DRAKE",
+		"desc": "En voksen drake med skjell som glør. Den har bodd i krateret siden før Glødhavn ble bygget.",
+		"look": {"body": "c84a1a", "dark": "6a1e10", "belly": "ffc06a", "wing": "8a2a14", "eye": "fff0a0", "breath": "ff8a2a"},
+		"scale": 1.15,
+		"mult": {"hp": 1.55, "atk": 1.1, "def": 1.1, "spd": 1.0, "xp": 1.6},
+		"actions": [
+			_a("bitt", "Drakebitt", "%s biter med glødende tenner!", 1.0, "bite", {"weight": 40}),
+			_a("hale", "Halesveip", "%s slår med halen!", 0.85, "slam", {"weight": 25, "cd": 1, "aoe": true}),
+			_a("ildande", "Ildånde", "%s trekker pusten ...", 2.0, "breath",
+				{"weight": 35, "enrage": 55, "cd": 3, "min_round": 2, "magic": true, "element": "ild",
+				"charge": "%s trekker pusten, og skjellene begynner å gløde ...", "status": ["brann", 0.6]}),
+		],
+		"loot": {"gold": 2.2, "drops": [{"item": "drakeskjell", "chance": 0.6, "count": [1, 2]}],
+			"gear_rolls": [{"chance": 0.04, "pool": [["dragebeinsamulett", 1]]}]},
+	}
+	M["svovelmoren"] = {"name": "Svovelmoren", "family": "beist", "model": "SPIDER", "boss": true,
+		"desc": "Mor til alle svovelkryperne. Hun er stor som et hus, og giften hennes kan smelte stein.",
+		"look": {"body": "a8902a", "dark": "4a3a14", "marks": "fff04a", "eye": "ff4a2a"},
+		"scale": 1.7,
+		"mult": {"hp": 2.6, "atk": 1.05, "def": 1.05, "spd": 1.0, "xp": 10.0},
+		"actions": [
+			_a("bitt", "Giftbitt", "%s biter med enorme kjever!", 1.0, "heavy_bite", {"weight": 40, "status": ["gift", 0.6]}),
+			_a("spytt", "Svovelregn", "%s spytter svovel over hele hulen!", 1.0, "spell", {"weight": 30, "cd": 2, "aoe": true, "magic": true, "element": "gift", "status": ["gift", 0.45]}),
+			_a("nett", "Kokongnett", "%s kaster et nett av klissen silke ...", 1.6, "claws",
+				{"weight": 30, "enrage": 40, "cd": 4, "min_round": 2, "charge": "%s løfter forbeina, og tråder skinner i mørket ...", "status": ["frost", 0.7, 2]}),
+		],
+		"potion": [1.0, 2],
+		"respawn": 1200.0,
+		"loot": {"gold": 10.0, "drops": [
+				{"item": "svovelmorens_giftkjertel", "chance": 1.0},
+				{"item": "svovelstein", "chance": 1.0, "count": [2, 4]}],
+			"gear": {"chance": 1.0, "rarity": [0, 10, 50, 36, 4]},
+			"gear_rolls": [{"chance": 0.3, "pool": [["askeklyveren", 1], ["askegloedens_stav", 1], ["svovelbuen", 1], ["askevokterens_sverd", 1]]},
+				{"chance": 0.2, "pool": [["askeringen", 1]]}]},
+		"boss_rules": {
+			"phases": [
+				{"below": 0.6, "text": "Svovelmoren skriker, og eggene i veggene sprekker!", "summon": true, "atk": 1.1},
+				{"below": 0.3, "text": "Svovelmoren blir rasende! Giften drypper fra kjevene.", "atk": 1.2, "speed": 1.1, "weights": {"spytt": 45}},
+			],
+			"summon": {"name": "Svovelkryper", "power": 0.3, "turns": 3, "text": "En ung svovelkryper biter etter deg!"},
+		},
+	}
+	M["obsidianvokteren"] = {"name": "Obsidianvokteren", "family": "konstrukt", "model": "GOLEM", "boss": true,
+		"desc": "Tårnets vokter, hogd av ett eneste stykke svart glass. Runene i brystet brenner med Askefyrstens ild.",
+		"look": {"body": "1e1a24", "dark": "0e0c12", "core": "ff4a6a", "crystals": "c070ff"},
+		"scale": 1.6,
+		"mult": {"hp": 2.9, "atk": 1.05, "def": 1.15, "spd": 0.9, "xp": 14.0},
+		"actions": [
+			_a("slag", "Glassneve", "%s slår med en neve av obsidian!", 1.0, "slam", {"weight": 40, "status": ["blodning", 0.35]}),
+			_a("skar", "Skårstorm", "%s sender skarpe glasskår i alle retninger!", 1.05, "rock", {"weight": 30, "cd": 2, "aoe": true, "status": ["blodning", 0.3]}),
+			_a("rune", "Runebrann", "%s lar runene flamme opp ...", 2.0, "smite",
+				{"weight": 30, "enrage": 40, "cd": 4, "min_round": 3, "magic": true, "element": "ild", "aoe": true, "pierce": 0.5,
+				"charge": "%s lar runene i brystet flamme opp, og luften dirrer ...", "status": ["brann", 0.5]}),
+		],
+		"potion": [1.0, 3],
+		"respawn": 1800.0,
+		"loot": {"gold": 14.0, "drops": [
+				{"item": "vokterens_runekjerne", "chance": 1.0},
+				{"item": "obsidianskar", "chance": 1.0, "count": [2, 4]}],
+			"gear": {"chance": 1.0, "rarity": [0, 0, 40, 50, 10]},
+			"gear_rolls": [
+				{"chance": 0.6, "pool": [["glodhjertet", 1], ["glodsmed_hjelm", 1], ["glodsmed_brystpanser", 1], ["glodsmed_hansker", 1], ["glodsmed_bukser", 1],
+					["morkeglassets_stav", 1], ["askevever_hjelm", 1], ["askevever_brystpanser", 1], ["askevever_hansker", 1], ["askevever_bukser", 1],
+					["ildfuglens_bue", 1], ["ildfugl_hjelm", 1], ["ildfugl_brystpanser", 1], ["ildfugl_hansker", 1], ["ildfugl_bukser", 1],
+					["daggryets_klinge", 1], ["solvokter_hjelm", 1], ["solvokter_brystpanser", 1], ["solvokter_hansker", 1], ["solvokter_bukser", 1]]},
+				{"chance": 0.2, "pool": [["lavahjertet", 1]]}]},
+		"boss_rules": {
+			"phases": [
+				{"below": 0.65, "text": "Obsidianvokteren dekker seg med et skall av glass!", "shield": 0.12, "shield_turns": 3, "weights": {"skar": 45}},
+				{"below": 0.35, "text": "Sprekker brer seg over Obsidianvokteren. Ilden inni den blusser opp!", "atk": 1.2, "speed": 1.15, "weights": {"rune": 45}},
+			],
+		},
+	}
+	M["askefyrsten"] = {"name": "Askefyrsten", "family": "and", "model": "FALLEN_GUARDIAN", "boss": true,
+		"desc": "En gang var han fyrste over et rikt land. Nå er han bare aske, ild og hat, og han vil at hele verden skal brenne.",
+		"look": {"armor": "3a2422", "trim": "ffb04a", "glow": "ff5a1a", "wings": "2a1a18", "eye": "fff0a0"},
+		"scale": 1.15,
+		"mult": {"hp": 3.3, "atk": 1.1, "def": 1.1, "spd": 1.05, "xp": 24.0},
+		"actions": [
+			_a("sverd", "Flammesverd", "%s hugger med et sverd av ild!", 1.0, "heavy_slash", {"weight": 40, "status": ["brann", 0.35]}),
+			_a("bolt", "Askekomet", "%s kaster en komet av aske og ild!", 1.15, "shadow", {"weight": 30, "cd": 1, "magic": true, "element": "ild", "status": ["svekket", 0.3]}),
+			_a("inferno", "Inferno", "%s sprer vingene ...", 1.7, "smite",
+				{"weight": 25, "enrage": 35, "cd": 4, "min_round": 3, "magic": true, "element": "ild", "aoe": true, "pierce": 0.3,
+				"charge": "%s sprer vingene, og hele krateret begynner å brenne ...", "status": ["brann", 0.6]}),
+		],
+		"potion": [1.0, 3],
+		"respawn": 2400.0,
+		"loot": {"gold": 20.0, "drops": [
+				{"item": "askefyrstens_krone", "chance": 1.0},
+				{"item": "lavakjerne", "chance": 1.0, "count": [2, 3]},
+				{"item": "drakeskjell", "chance": 0.6, "count": [1, 2]}],
+			"gear": {"chance": 1.0, "rarity": [0, 0, 20, 55, 25]},
+			"gear_rolls": [
+				{"chance": 1.0, "pool": [["glodsmed_hjelm", 1], ["glodsmed_brystpanser", 1], ["glodsmed_hansker", 1], ["glodsmed_bukser", 1],
+					["askevever_hjelm", 1], ["askevever_brystpanser", 1], ["askevever_hansker", 1], ["askevever_bukser", 1],
+					["ildfugl_hjelm", 1], ["ildfugl_brystpanser", 1], ["ildfugl_hansker", 1], ["ildfugl_bukser", 1],
+					["solvokter_hjelm", 1], ["solvokter_brystpanser", 1], ["solvokter_hansker", 1], ["solvokter_bukser", 1]]},
+				{"chance": 0.35, "pool": [["verdensbrenneren", 1], ["stjernefallets_stav", 1], ["himmelskytteren", 1], ["evighetens_lys", 1]]},
+				{"chance": 0.25, "pool": [["dragebeinsamulett", 1]]}]},
+		"boss_rules": {
+			"phases": [
+				{"below": 0.7, "text": "Askefyrsten roper: «Kom, mine glør! Brenn denne inntrengeren!»", "summon": true, "atk": 1.1},
+				{"below": 0.45, "text": "Askefyrsten hever et skjold av flammer!", "shield": 0.14, "shield_turns": 3, "weights": {"bolt": 45}},
+				{"below": 0.2, "text": "Askefyrsten brøler: «Alt skal bli aske!» Ilden rundt ham blir hvit.", "atk": 1.25, "speed": 1.15,
+					"weights": {"inferno": 45}},
+			],
+			"summon": {"name": "Glødånd", "power": 0.3, "turns": 3, "text": "En glødånd svever inn og brenner deg!"},
+		},
+	}
+
 	for id: String in M:
 		M[id]["id"] = id
 	_all = M

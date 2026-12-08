@@ -281,6 +281,8 @@ func _draw() -> void:
 		_dashed(road, s)
 	for m: Array in Catalog.MOUNTAINS:
 		_mountain(to_screen(m[0]), float(m[1]) * s)
+	for v: Array in Catalog.VOLCANOES:
+		_volcano(to_screen(v[0]), float(v[1]) * s)
 	for t: Array in _trees:
 		_tree(to_screen(t[0]), float(t[1]) * s, str(t[2]))
 	_draw_fog(s)
@@ -315,6 +317,8 @@ func _draw_land(s: float) -> void:
 	_ellipse(to_screen(Vector2(560, 520)), Vector2(240, 140) * s, Color(0.55, 0.75, 0.38, 0.28), 28)
 	_ellipse(to_screen(Vector2(228, 290)), Vector2(140, 110) * s, Color(0.35, 0.28, 0.45, 0.28), 28)
 	_ellipse(to_screen(Vector2(760, 270)), Vector2(110, 90) * s, Color(0.75, 0.62, 0.45, 0.3), 28)
+	# Phase 10: the grey ash lands of Askelandet.
+	_ellipse(to_screen(Vector2(1050, 230)), Vector2(190, 200) * s, Color(0.32, 0.28, 0.26, 0.38), 28)
 
 
 func _ellipse(c: Vector2, r: Vector2, color: Color, segments: int) -> void:
@@ -350,8 +354,29 @@ func _mountain(c: Vector2, h: float) -> void:
 	draw_polyline(PackedVector2Array([left, peak, right]), INK.lightened(0.2), maxf(1.0, h * 0.04), true)
 
 
+## Phase 10: a dark cone with a glowing crater and a wisp of smoke.
+func _volcano(c: Vector2, h: float) -> void:
+	var w := h * 1.25
+	var top := c + Vector2(0, -h * 0.75)
+	var left := c + Vector2(-w * 0.6, h * 0.25)
+	var right := c + Vector2(w * 0.6, h * 0.25)
+	var tl := top + Vector2(-w * 0.12, 0)
+	var tr := top + Vector2(w * 0.12, 0)
+	draw_colored_polygon(PackedVector2Array([left, tl, tr, right]), Color("4a403a"))
+	draw_colored_polygon(PackedVector2Array([top, tr, right, c + Vector2(w * 0.05, h * 0.25)]), Color("2e2826"))
+	draw_colored_polygon(PackedVector2Array([tl, tr, top + Vector2(w * 0.05, h * 0.08), top + Vector2(-w * 0.05, h * 0.08)]), Color("ff6a1a"))
+	draw_line(top + Vector2(-w * 0.03, h * 0.05), top + Vector2(-w * 0.05, h * 0.4), Color("ff8a2a"), maxf(1.0, h * 0.05))
+	draw_circle(top + Vector2(w * 0.05, -h * 0.25), h * 0.16, Color(0.4, 0.38, 0.38, 0.55))
+	draw_circle(top + Vector2(w * 0.16, -h * 0.45), h * 0.12, Color(0.4, 0.38, 0.38, 0.4))
+	draw_polyline(PackedVector2Array([left, tl, tr, right]), INK.lightened(0.2), maxf(1.0, h * 0.04), true)
+
+
 func _tree(c: Vector2, h: float, kind: String) -> void:
 	match kind:
+		"ash":
+			draw_line(c, c + Vector2(0, -h * 1.0), Color("2a2422"), maxf(1.0, h * 0.14))
+			draw_line(c + Vector2(0, -h * 0.6), c + Vector2(-h * 0.3, -h * 0.9), Color("2a2422"), maxf(1.0, h * 0.09))
+			draw_line(c + Vector2(0, -h * 0.5), c + Vector2(h * 0.28, -h * 0.8), Color("2a2422"), maxf(1.0, h * 0.09))
 		"dark":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.45, 0), c + Vector2(0, -h * 1.2), c + Vector2(h * 0.45, 0)]), Color("3a3450"))
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -h * 1.2), c + Vector2(h * 0.45, 0), c + Vector2(0, 0)]), Color("2a2440"))

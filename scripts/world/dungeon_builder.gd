@@ -10,11 +10,13 @@ extends "res://scripts/world/area_builder.gd"
 ##   ruin       ruined halls: broken columns, statues, coffins, green ghost light
 ##   arena      an arena hall (phase 9.5): sand, pillars, braziers, banners
 ##   rotkammer  a root chamber under the forest: roots, moss, green light
+##   lavagrotte Askelandet (phase 10): black basalt, lava pools, orange glow
+##   obsidian   Obsidiantårnet: black glass walls, red-violet runes and fire
 ##
 ## area.layout:
 ##   rooms:   [{id, c: centre, s: size, kind}]   kind: "storage", "ore",
 ##            "camp", "nest", "boss", "hidden", "hall", "shrine", "tents",
-##            "den", "crypt", "statues", "roots", "ice" (decoration)
+##            "den", "crypt", "statues", "roots", "ice", "lava" (decoration)
 ##   halls:   [[from, to, width]]                 walkable corridors
 ##   secrets: [{id, at, axis ("x" = hall runs east-west, "z" = north-south),
 ##            w, hidden: [room ids], text}]
@@ -79,6 +81,16 @@ const THEMES := {
 		"floor": ["3e4a2e", "36422a", "465434"], "wall": "4a3a28", "wall_top": "3a6b33",
 		"light": "7dffb0", "glow": "9affc0", "dark": "030503",
 	},
+	"lavagrotte": {
+		"env": ["0a0504", "c08a70", 1.05, "2a120a", 0.0, "ffb080", 0.55],
+		"floor": ["6a5c56", "62544e", "726460"], "wall": "4e4440", "wall_top": "6a3a2a",
+		"light": "ff7a2a", "glow": "ff6a1a", "dark": "050202",
+	},
+	"obsidian": {
+		"env": ["070509", "a08aa8", 1.0, "1a0c18", 0.0, "ffb0c0", 0.5],
+		"floor": ["5c5666", "544e5e", "645e70"], "wall": "3e3848", "wall_top": "6a3a52",
+		"light": "ff5a7a", "glow": "ff4a6a", "dark": "030204",
+	},
 }
 
 var _theme: Dictionary
@@ -100,6 +112,8 @@ func build(area_data: Resource) -> void:
 	_decorate()
 	_lights()
 	_motes(Color(_theme["glow"]).lightened(0.3), 24)
+	if str(area.theme) in ["lavagrotte", "obsidian"]:
+		_ash_over_snow(self)
 	_finish()
 
 
@@ -267,7 +281,9 @@ func _decorate() -> void:
 	match str(area.theme):
 		"gruve":
 			_mine_halls()
-		"tempel":
+		"tempel", "obsidian":
+			_temple_halls()
+		"lavagrotte":
 			_temple_halls()
 		"leir":
 			_hall_props(func() -> Node3D: return NP.create_torch_post(), 6.0)
@@ -343,6 +359,8 @@ func _room_prop(kind: String, i: int) -> Node3D:
 			return _root_arch() if i % 2 == 0 else _glow_mushrooms()
 		"ice":
 			return _ice_spire() if i % 3 != 2 else _crystals(Color(_theme["glow"]))
+		"lava":
+			return _lava_pool() if i % 2 == 0 else _crystals(Color(_theme["glow"]))
 	if kind == "arena":
 		match i % 4:
 			0: return _pillar()
@@ -352,7 +370,8 @@ func _room_prop(kind: String, i: int) -> Node3D:
 	if kind == "boss":
 		match theme:
 			"leir": return _totem() if i % 3 == 0 else _bones()
-			"ruin", "tempel": return _brazier() if i % 2 == 0 else _broken_column()
+			"ruin", "tempel", "obsidian": return _brazier() if i % 2 == 0 else _broken_column()
+			"lavagrotte": return _lava_pool() if i % 2 == 0 else _brazier()
 			"rotkammer": return _standing_stone() if i % 2 == 0 else _glow_mushrooms()
 			"isgrotte": return _ice_spire()
 			_: return _bones()
@@ -364,8 +383,10 @@ func _room_prop(kind: String, i: int) -> Node3D:
 		"isgrotte": return _ice_spire() if i % 2 == 0 else _crystals(Color(_theme["glow"]))
 	if theme == "gruve":
 		return PropFactory.create_rock(_rng, _rng.randf_range(0.4, 0.8), true) if i % 2 == 0 else PropFactory.create_crate(0.6)
-	if theme == "tempel":
+	if theme == "tempel" or theme == "obsidian":
 		return _pillar() if i % 2 == 0 else _rubble_pile()
+	if theme == "lavagrotte":
+		return PropFactory.create_rock(_rng, _rng.randf_range(0.5, 0.9), true) if i % 3 == 0 else (_lava_pool() if i % 3 == 1 else _crystals(Color(_theme["glow"])))
 	return _crystals(Color(_theme["glow"]))
 
 
@@ -567,6 +588,21 @@ func _mine_halls() -> void:
 		for k in int(length2 / 0.7):
 			var q3 := a2 + d.normalized() * (k * 0.7 + 0.35)
 			PropFactory.add_box(_nav_region, Vector3(1.3, 0.05, 0.18), NP.TIMBER_DARK, Vector3(q3.x, 0.04, q3.y), Vector3(0, rot, 0))
+
+
+## Phase 10: a small pool of glowing lava in a black stone rim (blocks
+## the way like a barrel would).
+func _lava_pool() -> Node3D:
+	var n := Node3D.new()
+	n.name = "LavaPool"
+	var r := _rng.randf_range(0.5, 0.9)
+	PropFactory.add_cylinder(n, r + 0.25, r + 0.35, 0.12, Color("1a1210"), Vector3(0, 0.06, 0), 12)
+	PropFactory.add_cylinder(n, r, r, 0.13, Color(_theme["glow"]), Vector3(0, 0.08, 0), 12, Vector3.ZERO, 2.4)
+	for k in 3:
+		var a := _rng.randf() * TAU
+		PropFactory.add_sphere(n, _rng.randf_range(0.12, 0.22), Color("2a2220"), Vector3(cos(a) * (r + 0.2), 0.1, sin(a) * (r + 0.2)), Vector3(1.3, 0.7, 1.1), 6)
+	PropFactory.add_cylinder_collider(n, r + 0.3, 0.6, Vector3(0, 0.3, 0))
+	return n
 
 
 ## Temple: violet rune lines along the halls.

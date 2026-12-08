@@ -7,6 +7,9 @@ extends "res://scripts/world/region_builder.gd"
 ##   frostfjell  Frostfjellene: snow, cliffs and passes, a chasm with a
 ##               bridge, a frozen lake, ice and caves
 ##   ruiner      De gamle ruinene: columns, temples, statues, runes, obelisks
+##   aske        Askesletta (phase 10): grey ash plains, charred trees, lava
+##               pools, smoking vents, falling ash and embers
+##   ildfjell    Ildfjellet: black rock, lava streams, cliffs, obsidian spires
 ##
 ## layout keys: "paths": [[from, to, width]], "landmarks": [{type, pos, ...}],
 ## "trees": number of trees, "rocks": number of rocks, "props": extra scatter.
@@ -32,7 +35,18 @@ const THEMES := {
 		"ground": [Color("6a6a52"), Color("7f7d62"), Color("98947a"), Color("566b44")], "patch": 0.6, "sparkle": 0.0,
 		"path": Color("b9b09a"), "path_edge": Color("8a8370"),
 		"env": [Color("6a5a70"), Color("8a7a98"), 0.55, Color("9a8aa0"), 0.004, Color("ffd2a0"), 0.8]},
+	"aske": {
+		"ground": [Color("4a4644"), Color("5c5754"), Color("726c68"), Color("4a3c36")], "patch": 0.45, "sparkle": 0.0,
+		"path": Color("7a726c"), "path_edge": Color("4a4440"),
+		"env": [Color("4a3c3a"), Color("948a90"), 0.6, Color("5a4e4c"), 0.005, Color("ffe2cc"), 0.9]},
+	"ildfjell": {
+		"ground": [Color("302c2c"), Color("3e3a39"), Color("524c4a"), Color("4a2a22")], "patch": 0.55, "sparkle": 0.0,
+		"path": Color("6a625c"), "path_edge": Color("38322f"),
+		"env": [Color("38282a"), Color("a08488"), 0.62, Color("4a3634"), 0.0065, Color("ffccaa"), 0.82]},
 }
+
+## Phase 10: the two ash themes of Askelandet.
+const ASH_THEMES := ["aske", "ildfjell"]
 
 var _theme: Dictionary = {}
 var _water: ShaderMaterial
@@ -53,6 +67,8 @@ func build(area_data: Resource) -> void:
 	_border()
 	_atmosphere()
 	_ground_foliage()
+	if _ashy():
+		_ash_over_snow(self)
 	_finish()
 
 
@@ -99,7 +115,7 @@ func _border() -> void:
 		if p.distance_to(area.exit_position) < 7.0:
 			continue
 		var node: Node3D
-		if str(area.theme) == "frostfjell" and side < 2:
+		if (str(area.theme) == "frostfjell" or (_ashy() and i % 2 == 0)) and side < 2:
 			node = _cliff_block(_rng.randf_range(2.5, 4.5), _rng.randf_range(4.0, 9.0))
 		elif str(area.theme) == "ruiner" and i % 3 == 0:
 			node = _column(_rng.randf() < 0.5)
@@ -111,6 +127,8 @@ func _border() -> void:
 		_nav_region.add_child(node)
 	if str(area.theme) == "frostfjell":
 		_mountains(10, 56.0, Color("6f7c8e"), Color("f2f6ff"))
+	elif _ashy():
+		_volcanoes(9, 56.0)
 
 
 func _atmosphere() -> void:
@@ -124,6 +142,15 @@ func _atmosphere() -> void:
 		"ruiner":
 			_motes(Color(0.75, 0.6, 1.0, 0.55), 50)
 			_light_shafts(Color(1.0, 0.85, 0.6, 0.08), 5)
+		"aske":
+			_snowfall(380, Color(0.42, 0.4, 0.38, 0.85), 0.07, 0.45)
+			_motes(Color(1.0, 0.5, 0.15, 0.85), 70)
+			_fog_sheets(Color(0.45, 0.36, 0.32, 0.08), 10)
+		"ildfjell":
+			_snowfall(300, Color(0.3, 0.28, 0.27, 0.85), 0.07, 0.5)
+			_motes(Color(1.0, 0.45, 0.12, 0.9), 110)
+			_fog_sheets(Color(0.5, 0.28, 0.2, 0.08), 12)
+			_light_shafts(Color(1.0, 0.55, 0.3, 0.07), 5)
 		_:
 			_motes(Color(1.0, 0.95, 0.6, 0.6), 40)
 			_falling_leaves()
@@ -289,6 +316,17 @@ func _ground_foliage() -> void:
 			Foliage.scatter(_decor_root(), "fern", Foliage.clumps(anywhere, 30, Vector2i(2, 4), 1.0, _rng, keep), _rng, [Color("5a7a3a"), Color("6a8a42")], Vector2(0.8, 1.3))
 			Foliage.scatter(_decor_root(), "pebble", Foliage.clumps(inside, 70, Vector2i(2, 6), 1.0, _rng, keep_loose), _rng,
 				[Color("b9b09a"), Color("a59e88"), Color("8a8370")], Vector2(1.0, 2.0))
+		"aske":
+			var burnt := [Color("6a6048"), Color("5a5240"), Color("7a6a50"), Color("4a443a")]
+			Foliage.scatter(_decor_root(), "snow_grass", Foliage.clumps(anywhere, 70, Vector2i(3, 7), 1.2, _rng, keep), _rng, burnt, Vector2(0.8, 1.2))
+			Foliage.scatter(_decor_root(), "twig", Foliage.clumps(inside, 50, Vector2i(1, 3), 1.0, _rng, keep_loose), _rng, [Color("3a302a")], Vector2(0.8, 1.4))
+			Foliage.scatter(_decor_root(), "pebble", Foliage.clumps(inside, 70, Vector2i(2, 6), 1.0, _rng, keep_loose), _rng,
+				[Color("2e2826"), Color("3e3632"), Color("5a3a2a")], Vector2(1.0, 2.0))
+		"ildfjell":
+			Foliage.scatter(_decor_root(), "pebble", Foliage.clumps(inside, 110, Vector2i(2, 7), 1.0, _rng, keep_loose), _rng,
+				[Color("1e1a1a"), Color("2e2826"), Color("6a2a18"), Color("3a3230")], Vector2(1.0, 2.4))
+			Foliage.scatter(_decor_root(), "snow_grass", Foliage.clumps(anywhere, 30, Vector2i(2, 5), 1.0, _rng, keep), _rng,
+				[Color("5a5040"), Color("4a4238")], Vector2(0.7, 1.1))
 
 
 func _decor_root() -> Node3D:
@@ -344,6 +382,8 @@ func _tree() -> Node3D:
 			return NP.create_snowy_pine(_rng)
 		"ruiner":
 			return _dead_tree() if _rng.randf() < 0.45 else PropFactory.create_pine_tree(_rng)
+		"aske", "ildfjell":
+			return _charred_tree()
 	return PropFactory.create_round_tree(_rng) if _rng.randf() < 0.6 else PropFactory.create_pine_tree(_rng)
 
 
@@ -395,6 +435,39 @@ func _dead_tree() -> Node3D:
 	return tree
 
 
+## Phase 10: a burnt black tree; some still glow inside the cracks.
+func _charred_tree() -> Node3D:
+	var tree := Node3D.new()
+	tree.name = "CharredTree"
+	var s := _rng.randf_range(0.9, 1.5)
+	var bark := Color("1e1918").lightened(_rng.randf_range(0.0, 0.08))
+	PropFactory.add_cylinder(tree, 0.1 * s, 0.28 * s, 2.8 * s, bark, Vector3(0, 1.4 * s, 0), 6, Vector3(0, 0, _rng.randf_range(-6, 6)))
+	for k in _rng.randi_range(2, 4):
+		var a := k * TAU / 4.0 + _rng.randf_range(-0.5, 0.5)
+		PropFactory.add_cylinder(tree, 0.02 * s, 0.08 * s, 1.3 * s, bark,
+			Vector3(cos(a) * 0.35 * s, (1.7 + k * 0.25) * s, sin(a) * 0.35 * s), 5,
+			Vector3(rad_to_deg(sin(a)) * 0.9, 0, -rad_to_deg(cos(a)) * 0.9))
+	if _rng.randf() < 0.35:
+		PropFactory.add_box(tree, Vector3(0.05, 0.6 * s, 0.05), Color("ff6a1a"), Vector3(0.0, 0.7 * s, 0.24 * s), Vector3(0, 0, 8), 2.5)
+	PropFactory.add_cylinder(tree, 0.5 * s, 0.7 * s, 0.05, Color("2a2422"), Vector3(0, 0.02, 0), 8)
+	PropFactory.add_cylinder_collider(tree, 0.35 * s, 2.2, Vector3(0, 1.1, 0))
+	return tree
+
+
+## A little smoking crack in the ground with embers (walkable).
+func _ember_crack() -> Node3D:
+	var n := Node3D.new()
+	n.name = "EmberCrack"
+	for k in _rng.randi_range(2, 4):
+		PropFactory.add_box(n, Vector3(_rng.randf_range(0.5, 1.2), 0.03, 0.07), Color("ff5a1a"),
+			Vector3(_rng.randf_range(-0.3, 0.3), 0.02, _rng.randf_range(-0.3, 0.3)), Vector3(0, _rng.randf() * 180.0, 0), 1.5)
+	return n
+
+
+func _ashy() -> bool:
+	return str(area.theme) in ASH_THEMES
+
+
 ## Glowing mushroom cluster (kept separate: it glows).
 func _glow_mushrooms() -> Node3D:
 	var m := Node3D.new()
@@ -431,6 +504,8 @@ func _scatter_nature(trees: int, rocks: int, props: int) -> void:
 		var rock := PropFactory.create_rock(_rng, _rng.randf_range(0.6, 1.4))
 		if str(area.theme) == "frostfjell":
 			PropFactory.add_sphere(rock, 0.45, NP.SNOW, Vector3(0, 0.45, 0), Vector3(1.2, 0.4, 1.1), 7)
+		elif _ashy():
+			PropFactory.add_sphere(rock, 0.45, Color("4a4440"), Vector3(0, 0.42, 0), Vector3(1.2, 0.35, 1.1), 7)
 		_place(rock, p2, 0.0, 1.0)
 		placed += 1
 	# Theme details without colliders (walkable): grass tufts, flowers,
@@ -452,6 +527,8 @@ func _scatter_nature(trees: int, rocks: int, props: int) -> void:
 				node = NP.create_snow_pile(_rng, _rng.randf_range(0.6, 1.2))
 			"ruiner":
 				node = _rubble()
+			"aske", "ildfjell":
+				node = _ember_crack() if i % 3 != 0 else _rubble()
 			_:
 				match i % 5:
 					1: node = _fallen_log(false) if _clear(p3, 1.9) else _stump()
@@ -459,7 +536,7 @@ func _scatter_nature(trees: int, rocks: int, props: int) -> void:
 					_: node = PropFactory.create_bush(_rng)
 		node.position = Vector3(p3.x, 0, p3.y)
 		node.rotation_degrees.y = _rng.randf() * 360.0
-		if node.name == "GlowShrooms":
+		if node.name == "GlowShrooms" or node.name == "EmberCrack":
 			add_child(node)
 		else:
 			_nav_region.add_child(node)
@@ -505,6 +582,148 @@ func _landmark(lm: Dictionary) -> void:
 		"fence": _place(PropFactory.create_fence(Vector3(0, 0, 0), Vector3(float(lm.get("length", 6.0)), 0, 0)), pos, rot, 0.0)
 		"wisps": _lm_wisps(pos, int(lm.get("count", 4)))
 		"campfire": _lm_campfire(pos)
+		"lava": _lm_lava(pos, float(lm.get("radius", 3.0)))
+		"lava_stream": _lm_lava_stream(lm["from"], lm["to"], float(lm.get("width", 1.6)))
+		"vent": _lm_vent(pos)
+		"spire": _lm_spire(pos, float(lm.get("height", 6.0)))
+		"obsidian_tower": _lm_obsidian_tower(pos, rot)
+
+
+## Phase 10: a pool of glowing lava in a rim of black rock (blocks the way).
+func _lm_lava(c: Vector2, radius: float) -> void:
+	var n := Node3D.new()
+	PropFactory.add_cylinder(n, radius + 0.7, radius + 1.0, 0.14, Color("1e1918"), Vector3(0, 0.06, 0), 20)
+	PropFactory.add_cylinder(n, radius, radius, 0.16, Color("f0480c"), Vector3(0, 0.09, 0), 20, Vector3.ZERO, 1.4)
+	PropFactory.add_cylinder(n, radius * 0.5, radius * 0.5, 0.17, Color("ffa63a"), Vector3(radius * 0.2, 0.1, -radius * 0.1), 14, Vector3.ZERO, 1.7)
+	for k in int(radius * 4.0):
+		var a := k * TAU / int(radius * 4.0) + _rng.randf_range(-0.2, 0.2)
+		var rock := PropFactory.create_rock(_rng, _rng.randf_range(0.4, 0.8), false)
+		rock.position = Vector3(cos(a) * (radius + 0.7), 0, sin(a) * (radius + 0.7))
+		n.add_child(rock)
+	PropFactory.add_cylinder_collider(n, radius + 0.6, 1.0, Vector3(0, 0.5, 0))
+	_place(n, c, 0.0, radius + 1.2)
+	var light := _light(Vector3(c.x, 1.4, c.y), Color(1.0, 0.45, 0.15), 2.2, radius * 3.0 + 4.0)
+	_flicker(light, 2.2)
+
+
+## A glowing river of lava from `a` to `b` (blocks the way: cross where a
+## path crosses it, the builder leaves a stone bridge there).
+func _lm_lava_stream(a: Vector2, b: Vector2, width: float) -> void:
+	var d := b - a
+	var length := d.length()
+	var mid := (a + b) * 0.5
+	var rot := rad_to_deg(atan2(-d.y, d.x))
+	PropFactory.add_box(self, Vector3(length, 0.1, width + 0.8), Color("1e1918"), Vector3(mid.x, 0.04, mid.y), Vector3(0, rot, 0))
+	PropFactory.add_box(self, Vector3(length, 0.12, width), Color("f0480c"), Vector3(mid.x, 0.07, mid.y), Vector3(0, rot, 0), 1.3)
+	PropFactory.add_box(self, Vector3(length, 0.13, width * 0.35), Color("ff9a2a"), Vector3(mid.x, 0.075, mid.y), Vector3(0, rot, 0), 1.6)
+	var dir := d / length
+	for k in int(length / 6.0) + 1:
+		var p := a + dir * minf(length, k * 6.0 + 2.0)
+		var light := _light(Vector3(p.x, 1.2, p.y), Color(1.0, 0.45, 0.15), 1.4, 6.0)
+		_flicker(light, 1.4)
+	# Blocks movement except where a path crosses (a stone bridge there).
+	var crossings: Array = []
+	for st: Array in _streets:
+		var hit: Variant = Geometry2D.segment_intersects_segment(a, b, st[0], st[1])
+		if hit != null:
+			crossings.append(hit)
+	var step := 1.0
+	var t := 0.0
+	while t < length:
+		var q := a + dir * t
+		var near_bridge := false
+		for c: Vector2 in crossings:
+			if q.distance_to(c) < 2.4:
+				near_bridge = true
+		if not near_bridge:
+			var body := Node3D.new()
+			PropFactory.add_box_collider(body, Vector3(step + 0.1, 1.2, width), Vector3(0, 0.6, 0), rot)
+			body.position = Vector3(q.x, 0, q.y)
+			_nav_region.add_child(body)
+		t += step
+	for c2: Vector2 in crossings:
+		var bridge := Node3D.new()
+		PropFactory.add_box(bridge, Vector3(3.6, 0.22, width + 1.4), Color("4a4440"), Vector3(0, 0.11, 0))
+		for sx: float in [-1.0, 1.0]:
+			PropFactory.add_box(bridge, Vector3(0.25, 0.5, width + 1.4), Color("3a3430"), Vector3(sx * 1.9, 0.25, 0))
+		bridge.position = Vector3(c2.x, 0, c2.y)
+		bridge.rotation_degrees.y = rot + 90.0
+		add_child(bridge)
+
+
+## A smoking vent: a crack with embers and a column of grey smoke.
+func _lm_vent(c: Vector2) -> void:
+	var n := Node3D.new()
+	for k in 5:
+		var rock := PropFactory.create_rock(_rng, _rng.randf_range(0.5, 0.9), false)
+		var a := k * TAU / 5.0
+		rock.position = Vector3(cos(a) * 0.9, 0, sin(a) * 0.9)
+		n.add_child(rock)
+	PropFactory.add_cylinder(n, 0.45, 0.45, 0.05, Color("ff6a1a"), Vector3(0, 0.05, 0), 10, Vector3.ZERO, 2.8)
+	PropFactory.add_cylinder_collider(n, 1.2, 1.0, Vector3(0, 0.5, 0))
+	_place(n, c, 0.0, 1.8)
+	var p := CPUParticles3D.new()
+	p.position = Vector3(c.x, 0.3, c.y)
+	p.amount = 24
+	p.lifetime = 4.0
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3(0.15, 0.4, 0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 1.4
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.6
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.9, 0.9)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.35, 0.32, 0.31, 0.28)
+	quad.material = mat
+	p.mesh = quad
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	_light(Vector3(c.x, 0.8, c.y), Color(1.0, 0.45, 0.15), 1.0, 4.0)
+
+
+## A tall spire of black glass with a red glow at its foot.
+func _lm_spire(c: Vector2, height: float) -> void:
+	var n := Node3D.new()
+	PropFactory.add_prism(n, Vector3(1.6, height, 1.4), Color("15121a"), Vector3(0, height * 0.5, 0), Vector3(0, _rng.randf() * 90.0, _rng.randf_range(-6, 6)))
+	for k in 3:
+		var h := height * _rng.randf_range(0.3, 0.55)
+		var a := k * TAU / 3.0
+		PropFactory.add_prism(n, Vector3(0.8, h, 0.7), Color("1e1a24"), Vector3(cos(a) * 0.9, h * 0.5, sin(a) * 0.9),
+			Vector3(rad_to_deg(sin(a)) * 0.25, _rng.randf() * 90.0, -rad_to_deg(cos(a)) * 0.25))
+	PropFactory.add_box(n, Vector3(0.06, height * 0.5, 0.06), Color("ff4a6a"), Vector3(0.3, height * 0.3, 0.45), Vector3(0, 0, 6), 2.2)
+	PropFactory.add_cylinder_collider(n, 1.3, 3.0, Vector3(0, 1.5, 0))
+	_place(n, c, 0.0, 2.0)
+
+
+## Obsidiantårnet seen from outside: a black tower with glowing windows.
+func _lm_obsidian_tower(c: Vector2, rot: float) -> void:
+	var t := Node3D.new()
+	var col := Color("1a1620")
+	PropFactory.add_cylinder(t, 3.6, 4.2, 0.8, col.lightened(0.05), Vector3(0, 0.4, 0), 8)
+	PropFactory.add_cylinder(t, 2.6, 3.2, 9.0, col, Vector3(0, 5.2, 0), 8)
+	PropFactory.add_cylinder(t, 0.0, 3.0, 4.0, Color("2a1e2a"), Vector3(0, 11.7, 0), 8)
+	for k in 8:
+		var a := k * TAU / 8.0
+		PropFactory.add_prism(t, Vector3(0.7, 2.4, 0.6), Color("15121a"), Vector3(cos(a) * 3.0, 10.4, sin(a) * 3.0),
+			Vector3(rad_to_deg(sin(a)) * 0.3, -rad_to_deg(a), -rad_to_deg(cos(a)) * 0.3))
+	for y: float in [3.2, 6.0, 8.6]:
+		for k2 in 3:
+			var a2 := -PI * 0.5 + (k2 - 1) * 0.7
+			PropFactory.add_box(t, Vector3(0.45, 0.9, 0.1), Color("ff4a6a"), Vector3(cos(a2 + PI) * -2.95, y, sin(a2 + PI) * -2.95 + 0.0),
+				Vector3(0, -rad_to_deg(a2) - 90.0, 0), 2.6)
+	# The door (towards +z, where the entrance circle stands).
+	PropFactory.add_box(t, Vector3(1.8, 2.6, 0.3), Color("0a080c"), Vector3(0, 1.3, 3.15))
+	PropFactory.add_box(t, Vector3(2.3, 0.3, 0.4), Color("ff4a6a"), Vector3(0, 2.75, 3.2), Vector3.ZERO, 1.8)
+	PropFactory.add_cylinder_collider(t, 3.8, 4.0, Vector3(0, 2.0, 0))
+	_place(t, c, rot, 4.6)
+	var light := _light(Vector3(c.x, 3.0, c.y + 4.0), Color(1.0, 0.35, 0.45), 1.8, 8.0)
+	_flicker(light, 1.8)
 
 
 func _lm_campfire(p: Vector2) -> void:
@@ -780,6 +999,7 @@ func _lm_lake(c: Vector2, radius: float) -> void:
 
 func _lm_cave_mouth(c: Vector2, rot: float) -> void:
 	var snowy: bool = str(area.theme) == "frostfjell"
+	var moss := Color("3a3430") if _ashy() else Color("2a4a3a")
 	var m := Node3D.new()
 	PropFactory.add_sphere(m, 1.2, Color("0a0c12"), Vector3(0, 1.0, -0.4), Vector3(1.3, 1.2, 0.6), 10)
 	for spot: Array in [[Vector3(-2.2, 0, -0.8), 2.6], [Vector3(2.2, 0, -0.8), 2.6], [Vector3(0, 1.9, -1.2), 3.0], [Vector3(-3.6, 0, 0.2), 1.8], [Vector3(3.6, 0, 0.2), 1.8]]:
@@ -787,16 +1007,16 @@ func _lm_cave_mouth(c: Vector2, rot: float) -> void:
 		if snowy:
 			PropFactory.add_sphere(rock, 0.5, NP.SNOW, Vector3(0, spot[1] * 0.45, 0), Vector3(1.3, 0.35, 1.1), 7)
 		else:
-			PropFactory.add_sphere(rock, 0.45, Color("2a4a3a"), Vector3(0, spot[1] * 0.45, 0), Vector3(1.3, 0.3, 1.1), 7)
+			PropFactory.add_sphere(rock, 0.45, moss, Vector3(0, spot[1] * 0.45, 0), Vector3(1.3, 0.3, 1.1), 7)
 		rock.position = spot[0]
 		m.add_child(rock)
 	for k in 5:
 		if snowy:
 			PropFactory.add_cylinder(m, 0.07, 0.0, _rng.randf_range(0.4, 0.9), NP.ICE, Vector3(-1.0 + k * 0.5, 2.2, 0.05), 4)
 		else:
-			PropFactory.add_box(m, Vector3(0.1, _rng.randf_range(0.6, 1.2), 0.04), Color("2a4a3a"), Vector3(-1.0 + k * 0.5, 1.9, 0.1))
+			PropFactory.add_box(m, Vector3(0.1, _rng.randf_range(0.6, 1.2), 0.04), moss, Vector3(-1.0 + k * 0.5, 1.9, 0.1))
 	if not snowy:
-		var glow := PropFactory.add_sphere(m, 0.12, Color("b48cff"), Vector3(1.6, 1.6, 0.2), Vector3(1, 1, 1), 8, 2.0)
+		var glow := PropFactory.add_sphere(m, 0.12, Color("ff7a2a") if _ashy() else Color("b48cff"), Vector3(1.6, 1.6, 0.2), Vector3(1, 1, 1), 8, 2.0)
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	PropFactory.add_box_collider(m, Vector3(8.0, 3.5, 2.4), Vector3(0, 1.75, -1.4))
 	_place(m, c, rot, 0.0)

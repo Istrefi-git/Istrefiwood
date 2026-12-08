@@ -498,7 +498,7 @@ const AREAS := {
 				[Vector2(-30, 0), Vector2(-4, 0), 3.4], [Vector2(-4, 0), Vector2(0, -9), 3.0],
 				[Vector2(-4, 0), Vector2(14, 6), 2.4], [Vector2(14, 6), Vector2(20, 13), 2.0],
 				[Vector2(-4, 0), Vector2(-8, 15), 2.4], [Vector2(0, -9), Vector2(-16, -15), 2.2],
-				[Vector2(0, -9), Vector2(16, -15), 2.2],
+				[Vector2(0, -9), Vector2(16, -15), 2.2], [Vector2(14, 6), Vector2(31, 0), 2.6],
 			],
 			"landmarks": [
 				{"type": "columns", "from": Vector2(-24, 0), "to": Vector2(-8, 0), "spacing": 4.0, "offset": 3.0},
@@ -514,7 +514,8 @@ const AREAS := {
 				{"type": "statue", "pos": Vector2(16, 0), "rot": -60.0, "broken": true},
 			],
 		},
-		"signs": [{"text": "Skyggetempelet", "position": Vector2(-3.0, -8.0), "rot": 30.0}],
+		"signs": [{"text": "Skyggetempelet", "position": Vector2(-3.0, -8.0), "rot": 30.0},
+			{"text": "Askelandet", "position": Vector2(23.5, -1.6), "rot": 30.0}],
 		# Phase 8: the monsters live in the caves and ruins behind the
 		# entrances here (combat_area_catalog.gd). The wilds are safe.
 		"chests": [
@@ -759,6 +760,286 @@ const AREAS := {
 			{"id": "hd_kiste_boss", "tier": "boss", "position": Vector2(0, -23), "boss": "hd_boss"},
 			{"id": "hd_kiste_skjult", "tier": "skjult", "position": Vector2(21.5, -19), "rot": -90.0},
 			{"id": "hd_kiste_vest", "tier": "dungeon", "position": Vector2(-22, 7), "rot": 90.0},
+		],
+	},
+
+	# =====================================================================
+	# GLØDHAVN - the ash-grey fortress town of Askelandet (level 40-70 hub)
+	# =====================================================================
+	"glodhavn": {
+		"display_name": "Glødhavn",
+		"subtitle": "~ den siste byen før ilden, der asken faller som snø ~",
+		"kind": "town", "theme": "glodhavn", "is_town": true,
+		"parent": "ruiner", "entrance_position": Vector2(27.4, 0.0), "return_position": Vector2(25.0, 0.0),
+		"entrance_label": "Veien mot Askelandet", "requires_level": 40,
+		"size": Vector2(60, 56), "camera_distance": 25.0,
+		"exit_position": Vector2(0, 25.4), "start_position": Vector2(0, 22.6),
+		"arena": "lava",
+		"layout": {
+			"levels": "Nivå 40–70", "level_max": 40,
+			"plaza": Vector2(0, -3), "plaza_radius": 8.0,
+			"gates": {"north": "ILDFJELLET", "south": "GLØDHAVN", "west": "ASKESLETTA", "east": "ØSTPORTEN"},
+			"houses": [
+				{"pos": Vector2(-12, -14), "rot": 0.0, "size": Vector3(9, 7, 3.6), "sign": "Brannvaktens hus", "banner": "8a2a1a", "path": 5.3},
+				{"pos": Vector2(-23, -14), "rot": 0.0, "size": Vector3(7, 6, 3.0), "area": "glodhavn_alkymist",
+					"sign": "Svovelkjelen", "wall": "6a5a52", "path": 5.8},
+				{"pos": Vector2(12, -14), "rot": 0.0, "size": Vector3(8, 6.5, 3.2), "area": "glodhavn_vapen",
+					"sign": "Glohammeren", "banner": "8a2a1a", "path": 5.55},
+				{"pos": Vector2(23, -14), "rot": 0.0, "size": Vector3(8, 6.5, 3.2), "area": "glodhavn_rustning",
+					"sign": "Askeskjoldet", "wall": "5a524c", "path": 5.55},
+				{"pos": Vector2(-12, 6.5), "rot": 180.0, "size": Vector3(10, 7, 3.8), "area": "glodhavn_vertshus",
+					"sign": "Den glødende gryte", "roof": "4a2a1a", "path": 5.8},
+				{"pos": Vector2(12, 6.5), "rot": 180.0, "size": Vector3(8, 6.5, 3.2), "path": 4.2},
+				{"pos": Vector2(-24, 6.5), "rot": 180.0, "size": Vector3(6.5, 5.5, 2.8), "path": 4.6},
+				{"pos": Vector2(24, 6.5), "rot": 180.0, "size": Vector3(6.5, 5.5, 2.8), "path": 4.6, "lit": false},
+				{"pos": Vector2(-11, 18), "rot": 90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 5.8},
+				{"pos": Vector2(-22, 18), "rot": 90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 2.5, "lit": false},
+				{"pos": Vector2(11, 18), "rot": -90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 5.8},
+				{"pos": Vector2(22, 18), "rot": -90.0, "size": Vector3(6.5, 5.5, 2.8), "path": 2.5},
+				{"pos": Vector2(-24, -24), "rot": 0.0, "size": Vector3(6.5, 5.5, 2.8), "path": 3.0},
+				{"pos": Vector2(12.5, -24), "rot": 0.0, "size": Vector3(6.5, 5.5, 2.8), "path": 3.0, "lit": false},
+				{"pos": Vector2(24, -24), "rot": 0.0, "size": Vector3(6.5, 5.5, 2.8), "path": 3.0},
+			],
+		},
+		"signs": [
+			{"text": "Torget", "position": Vector2(-3.4, 15.0), "rot": 30.0},
+			{"text": "Askesletta", "position": Vector2(-19.5, -5.9), "rot": 30.0},
+			{"text": "Ildfjellet", "position": Vector2(-3.6, -20.0), "rot": 30.0},
+		],
+		"npcs": [
+			{"id": "hedda", "name": "Brannvokter Hedda", "look": "nordvakt", "position": Vector2(3.6, 20.4), "rot": 210.0,
+				"first": [
+					"Hold deg unna gløden i rennesteinen, reisende. Den brenner gjennom støvler.",
+					"Jeg er Hedda, kaptein for brannvokterne i Glødhavn. Velkommen til den siste byen før ilden, {navn}.",
+					"Ryktet ditt kom hit før deg. Du gjorde slutt på Den falne vokteren. Da kan du kanskje hjelpe oss også.",
+					"Asken faller tettere for hver dag. Noe våkner inne i Ildfjellet, og kultistene ute på sletta synger for det.",
+				],
+				"lines": [
+					"Vestporten fører ut på Askesletta. Nordporten fører til Ildfjellet, men der slipper vi bare de sterkeste gjennom.",
+					"Svovelkjelen og Glohammeren har det du trenger. Lageret ditt har vi også her, {navn}.",
+					"Hver natt ser vi flammer fra krateret. Hver natt blir de litt høyere.",
+				]},
+			{"id": "kolbjorn", "name": "Askevismann Kolbjørn", "look": "laerd", "position": Vector2(-5.6, -11.2), "rot": 160.0,
+				"first": [
+					"Ah, en fremmed. Sett deg, sett deg. Asken bryr seg ikke om hvem du er, men det gjør jeg.",
+					"Kolbjørn heter jeg. Jeg har lest steinene i dette landet i førti år.",
+					"Det var en gang et rike her. En fyrste som ville eie ilden selv. Ilden eide ham til slutt.",
+				],
+				"lines": [
+					"Obsidiantårnet ble bygget for å holde fyrsten fanget. Nå er det vokteren der som holder døra åpen.",
+					"Askefyrsten ... jeg liker ikke å si navnet høyt. Det føles som om asken lytter.",
+				]},
+			{"id": "alva", "name": "Speider Alva", "look": "jeger", "position": Vector2(-24.6, -6.4), "rot": 120.0,
+				"first": [
+					"Shh. Hører du det? Nei? Det er fordi ulvene har sluttet å hyle. Da er de på jakt.",
+					"Alva. Speider. Jeg holder øye med Askesletta for brannvokterne.",
+					"Hver uke kommer det flere kultister og flere beist. Det er ikke lenger streifere, det er en invasjon.",
+				],
+				"lines": [
+					"Askeleiren ligger sør på sletta. Svovelgrotta i vest. Begge er fulle av fiender.",
+					"Jo flere vi stopper ute på sletta, jo færre kommer til murene.",
+				]},
+			{"id": "torgrim", "name": "Vakt Torgrim", "look": "nordvakt", "position": Vector2(3.8, -23.8), "rot": 200.0,
+				"first": [
+					"Nordporten fører til Ildfjellet. Jeg slipper ingen gjennom som ikke er klare for det.",
+					"Drakene, kjempene og obsidianridderne der oppe er verre enn alt du har sett. Kom tilbake når du er sterkere.",
+				],
+				"lines": [
+					"Ildfjellet er stengt for alle under nivå 54. Hedda har bestemt det.",
+					"Det sies at Obsidiantårnet holder ilden i fjellet tilbake. Hvis tårnet faller ...",
+				]},
+		],
+	},
+	"glodhavn_vapen": {
+		"display_name": "Glohammeren", "subtitle": "~ stål herdet i lava ~",
+		"kind": "house", "theme": "frost_interior", "interior": "vapen",
+		"size": Vector2(14, 11), "camera_distance": 17.0,
+		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
+		"npcs": [
+			{"id": "tyra", "name": "Smed Tyra Glohand", "look": "brage", "position": Vector2(-0.5, -3.0), "shop": "glodhavn_vapen",
+				"first": [
+					"Du ser på hendene mine? Arrene er fra lava. Det er det eneste som er varmt nok til stålet her.",
+					"Tyra Glohand heter jeg. Jeg smir våpen for alle fire leirer: krigere, magikere, jegere og paladiner.",
+					"Jeg kan også smi og oppgradere utstyret ditt. Ta med materialer, så skal du se.",
+				],
+				"lines": [
+					"Våpnene mine biter med ild. Fiendene kjenner det lenge etter at kampen er over.",
+					"De beste våpnene i Askelandet er ikke til salgs. De ligger hos bossene. Gå og hent dem, {navn}.",
+				]},
+		],
+	},
+	"glodhavn_rustning": {
+		"display_name": "Askeskjoldet", "subtitle": "~ rustninger som tåler ild og trolldom ~",
+		"kind": "house", "theme": "frost_interior", "interior": "rustning",
+		"size": Vector2(14, 11), "camera_distance": 17.0,
+		"exit_position": Vector2(3.5, 4.3), "start_position": Vector2(3.5, 2.8), "arena": "house",
+		"npcs": [
+			{"id": "bjarne", "name": "Rustningsmaker Bjarne", "look": "rustningsmaker", "position": Vector2(1.5, -3.0), "shop": "glodhavn_rustning",
+				"first": [
+					"Her i Askelandet holder ikke vanlig jern lenge. Ilden og trolldommen spiser det opp.",
+					"Bjarne, rustningsmaker. Brystplatene og hjelmene mine gir deg motstand mot magi.",
+					"Og trenger du mer plass til byttet ditt, har jeg sekker også.",
+				],
+				"lines": [
+					"Eventyrersekken er den beste sekken jeg lager. Ti ekstra plasser.",
+					"Brystplater og hjelmer fra nivå 45 og opp beskytter mot fiendens trolldom.",
+				]},
+		],
+	},
+	"glodhavn_alkymist": {
+		"display_name": "Svovelkjelen", "subtitle": "~ drikker som lukter vondt og virker godt ~",
+		"kind": "house", "theme": "frost_interior", "interior": "alkymist",
+		"size": Vector2(13, 10), "camera_distance": 16.0,
+		"exit_position": Vector2(3.2, 3.8), "start_position": Vector2(3.2, 2.4), "arena": "house",
+		"npcs": [
+			{"id": "runa", "name": "Alkymist Runa", "look": "alkymist", "position": Vector2(0.5, -2.8), "shop": "glodhavn_alkymist",
+				"first": [
+					"Ikke bry deg om lukten. Svovel lukter alltid slik. Man venner seg til det. Nesten.",
+					"Runa heter jeg. Jeg brygger de sterkeste drikkene sør for krateret.",
+					"Gift, brann, blødning ... Askelandet har mange måter å drepe deg på. Jeg har mange måter å holde deg i live.",
+				],
+				"lines": [
+					"Svovelstein fra kryperne i grotta er gull verdt for meg.",
+					"En overlegen helsedrikk er det eneste som redder deg når en drake puster på deg.",
+				]},
+		],
+	},
+	"glodhavn_vertshus": {
+		"display_name": "Den glødende gryte", "subtitle": "~ krydret stuing, sterk mjød og varme rykter ~",
+		"kind": "house", "theme": "frost_interior", "interior": "vertshus",
+		"size": Vector2(16, 12), "camera_distance": 18.0,
+		"exit_position": Vector2(5.0, 4.7), "start_position": Vector2(5.0, 3.2), "arena": "house",
+		"npcs": [
+			{"id": "sindre", "name": "Vert Sindre", "look": "vert", "position": Vector2(3.0, -3.8), "shop": "glodhavn_vertshus",
+				"first": [
+					"Velkommen til Den glødende gryte! Stuingen står på glør hele døgnet, bokstavelig talt.",
+					"Sindre heter jeg. Senger, mat og rykter har jeg nok av.",
+				],
+				"lines": [
+					"Sies at Svovelmoren har lagt egg i hele grotta. Jeg spiser ikke edderkoppsuppe lenger.",
+					"En natt her, og du er klar for Ildfjellet. Eller i det minste uthvilt.",
+				]},
+			{"id": "eldbjorg", "name": "Skalden Eldbjørg", "look": "laerd", "position": Vector2(-5.2, 1.0), "rot": 70.0,
+				"first": [
+					"Sett deg, vandrer, og hør kvadet om Askefyrsten!",
+					"Han ville eie ilden, og han gravde så dypt i fjellet at ilden fant ham først.",
+					"Nå er han verken levende eller død. Bare aske som husker at den var en mann.",
+					"Det sies at den som slår ham, får et våpen som er smidd av stjernene selv.",
+				],
+				"lines": [
+					"Kvadet om Askefyrsten har ingen slutt ennå. Kanskje er det du som skal skrive den, {navn}.",
+				]},
+		],
+	},
+
+	# =====================================================================
+	# ASKESLETTA - west of Glødhavn (level 40-50)
+	# =====================================================================
+	"askesletta": {
+		"display_name": "Askesletta",
+		"subtitle": "~ en grå slette der ingenting gror, og glørne aldri slukner ~",
+		"kind": "wilds", "theme": "aske",
+		"parent": "glodhavn", "entrance_position": Vector2(-26.8, -3.0), "return_position": Vector2(-24.4, -3.0),
+		"requires_level": 40,
+		"size": Vector2(84, 72), "camera_distance": 24.0,
+		"exit_position": Vector2(39.2, 0), "start_position": Vector2(36.6, 0),
+		"arena": "lava",
+		"layout": {
+			"trees": 46, "rocks": 30, "props": 18,
+			"paths": [
+				[Vector2(44, 0), Vector2(18, 0), 3.4], [Vector2(18, 0), Vector2(4, -6), 3.0],
+				[Vector2(4, -6), Vector2(-14, -4), 2.8], [Vector2(-14, -4), Vector2(-27.6, -16.1), 2.4],
+				[Vector2(4, -6), Vector2(4, -20), 2.6], [Vector2(18, 0), Vector2(22, 16), 2.4],
+				[Vector2(-14, -4), Vector2(-20, 13), 2.4],
+			],
+			"landmarks": [
+				{"type": "cave_mouth", "pos": Vector2(-31, -21), "rot": 35.0},
+				{"type": "camp", "pos": Vector2(6, -27), "radius": 7.0, "rot": 0.0},
+				{"type": "lava", "pos": Vector2(-2, 10), "radius": 3.5},
+				{"type": "lava", "pos": Vector2(28, -14), "radius": 2.6},
+				{"type": "lava", "pos": Vector2(-32, 20), "radius": 3.0},
+				{"type": "lava_stream", "from": Vector2(-40, -2), "to": Vector2(-18, -32), "width": 1.8},
+				{"type": "vent", "pos": Vector2(26, 20)},
+				{"type": "vent", "pos": Vector2(14, -14)},
+				{"type": "vent", "pos": Vector2(-8, 22)},
+				{"type": "vent", "pos": Vector2(-26, 4)},
+				{"type": "spire", "pos": Vector2(-20, 18), "height": 7.0},
+				{"type": "spire", "pos": Vector2(-16.5, 21), "height": 5.0},
+				{"type": "ruin_house", "pos": Vector2(31, 24), "rot": 20.0},
+				{"type": "campfire", "pos": Vector2(34, 7)},
+				{"type": "tower", "pos": Vector2(36, -12)},
+			],
+		},
+		"signs": [
+			{"text": "Askesletta", "position": Vector2(34, -3.4), "rot": 30.0},
+			{"text": "Svovelgrotta", "position": Vector2(-22, -9.5), "rot": 30.0},
+			{"text": "Askeleiren", "position": Vector2(7.6, -15), "rot": 30.0},
+		],
+		# The monsters live in the caves and the camp behind the entrances
+		# here (combat_area_catalog.gd). The wilds are safe.
+		"chests": [
+			{"id": "as_kiste_leir", "tier": "vanlig", "position": Vector2(37.0, 9.5), "rot": 160.0},
+			{"id": "as_kiste_lava", "tier": "sjelden", "position": Vector2(23.5, 21.5), "rot": 200.0},
+			{"id": "as_kiste_spir", "tier": "magisk", "position": Vector2(-23.5, 15.5), "rot": 150.0},
+			{"id": "as_kiste_hus", "tier": "skjult", "position": Vector2(32.5, 28.5), "rot": 200.0},
+		],
+	},
+
+	# =====================================================================
+	# ILDFJELLET - north of Glødhavn (level 55-70)
+	# =====================================================================
+	"ildfjellet": {
+		"display_name": "Ildfjellet",
+		"subtitle": "~ svart stein, elver av lava og et krater som puster ild ~",
+		"kind": "wilds", "theme": "ildfjell",
+		"parent": "glodhavn", "entrance_position": Vector2(0, -24.8), "return_position": Vector2(0, -22.2),
+		"requires_level": 54,
+		"size": Vector2(80, 76), "camera_distance": 24.0,
+		"exit_position": Vector2(0, 35.4), "start_position": Vector2(0, 32.8),
+		"arena": "lava",
+		"layout": {
+			"trees": 26, "rocks": 34, "props": 20,
+			"paths": [
+				[Vector2(0, 40), Vector2(0, 18), 3.2], [Vector2(0, 18), Vector2(-16, 8), 2.8],
+				[Vector2(0, 18), Vector2(18, 6), 2.8], [Vector2(-16, 8), Vector2(-14, -11), 2.6],
+				[Vector2(18, 6), Vector2(22.4, -11), 2.6], [Vector2(-16, 8), Vector2(0, -6), 2.4],
+				[Vector2(0, -6), Vector2(2, -24), 2.6],
+			],
+			"landmarks": [
+				{"type": "obsidian_tower", "pos": Vector2(-14, -20), "rot": 0.0},
+				{"type": "cave_mouth", "pos": Vector2(24, -17), "rot": -15.0},
+				{"type": "cave_mouth", "pos": Vector2(2, -30), "rot": 0.0},
+				{"type": "lava_stream", "from": Vector2(-38, -2), "to": Vector2(10, -2), "width": 2.0},
+				{"type": "lava_stream", "from": Vector2(14, 30), "to": Vector2(38, 22), "width": 1.6},
+				{"type": "lava", "pos": Vector2(20, 22), "radius": 3.0},
+				{"type": "lava", "pos": Vector2(-28, 22), "radius": 3.5},
+				{"type": "lava", "pos": Vector2(-30, -24), "radius": 2.5},
+				{"type": "lava", "pos": Vector2(32, -28), "radius": 2.5},
+				{"type": "spire", "pos": Vector2(-25, -13), "height": 8.0},
+				{"type": "spire", "pos": Vector2(-6, -18), "height": 6.0},
+				{"type": "spire", "pos": Vector2(11, -21), "height": 7.0},
+				{"type": "spire", "pos": Vector2(31, -6), "height": 6.0},
+				{"type": "spire", "pos": Vector2(-31, 7), "height": 5.0},
+				{"type": "cliff", "from": Vector2(-38, -35), "to": Vector2(-20, -35), "height": 7.0, "thickness": 3.0},
+				{"type": "cliff", "from": Vector2(14, -35), "to": Vector2(38, -35), "height": 7.0, "thickness": 3.0},
+				{"type": "vent", "pos": Vector2(8, 10)},
+				{"type": "vent", "pos": Vector2(-24, 27)},
+				{"type": "vent", "pos": Vector2(29, 12)},
+				{"type": "vent", "pos": Vector2(-9, -27)},
+				{"type": "campfire", "pos": Vector2(-6, 30)},
+			],
+		},
+		"signs": [
+			{"text": "Ildfjellet", "position": Vector2(-3.0, 30.5), "rot": 30.0},
+			{"text": "Obsidiantårnet", "position": Vector2(-18.5, 4.0), "rot": 30.0},
+			{"text": "Flammedrakenes rede", "position": Vector2(17.5, -4.0), "rot": -20.0},
+			{"text": "Ildfjellets hjerte", "position": Vector2(-2.6, -12.0), "rot": 30.0},
+		],
+		"chests": [
+			{"id": "if_kiste_leir", "tier": "vanlig", "position": Vector2(-9.5, 32.5), "rot": 160.0},
+			{"id": "if_kiste_lava", "tier": "sjelden", "position": Vector2(26.0, 23.0), "rot": 200.0},
+			{"id": "if_kiste_spir", "tier": "magisk", "position": Vector2(-27.5, -10.0), "rot": 150.0},
+			{"id": "if_kiste_krater", "tier": "skjult", "position": Vector2(35.5, -31.0), "rot": 200.0},
 		],
 	},
 }

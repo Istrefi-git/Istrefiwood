@@ -129,7 +129,11 @@ static func level_range(area: Resource) -> Vector2i:
 		if r.y > 0:
 			lo = mini(lo, r.x)
 			hi = maxi(hi, r.y)
-		todo.append_array(children_of(str(a.id)))
+		# A town beyond the place is a hub of its own (phase 10: Glødhavn
+		# lies behind De gamle ruinene): its levels are not the place's.
+		for child: Resource in children_of(str(a.id)):
+			if not child.is_town:
+				todo.append(child)
 	return Vector2i(lo, hi) if hi > 0 else Vector2i(0, 0)
 
 

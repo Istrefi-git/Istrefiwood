@@ -118,6 +118,27 @@ func _light(pos: Vector3, color: Color, energy: float, light_range: float) -> Om
 	return light
 
 
+## Phase 10: Askelandet reuses the northern props, but their snow is ash:
+## every mesh in snow colours is given an ash colour instead.
+func _ash_over_snow(root: Node, ash: Color = Color("6e6660"), ash_shade: Color = Color("57504b")) -> void:
+	var NP := preload("res://scripts/world/nordic_props.gd")
+	var snow := [NP.SNOW.to_html(), NP.SNOW_SHADE.to_html(), NP.SNOW_SHADE.lightened(0.3).to_html()]
+	var ice := NP.ICE.to_html()
+	for child in root.get_children():
+		if child is MeshInstance3D:
+			var mi := child as MeshInstance3D
+			var mat := mi.material_override as StandardMaterial3D
+			if mat != null:
+				var html := mat.albedo_color.to_html()
+				if html == snow[0]:
+					mi.material_override = PropFactory.material(ash)
+				elif html == snow[1] or html == snow[2]:
+					mi.material_override = PropFactory.material(ash_shade)
+				elif html == ice:
+					mi.material_override = PropFactory.material(Color("3a2e2a"))
+		_ash_over_snow(child, ash, ash_shade)
+
+
 func _flicker(light: OmniLight3D, base: float) -> void:
 	var tw := light.create_tween().set_loops()
 	tw.tween_property(light, "light_energy", base * 1.15, 0.13 + _rng.randf() * 0.1)

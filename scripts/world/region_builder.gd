@@ -18,6 +18,8 @@ func build(area_data: Resource) -> void:
 	match str(area.theme):
 		"frostheim":
 			_build_frostheim()
+		"glodhavn":
+			_build_glodhavn()
 		_:
 			_build_frostheim()
 	_finish()
@@ -130,6 +132,28 @@ func _snowfall(amount: int, color: Color = Color(1, 1, 1, 0.9), size: float = 0.
 	add_child(p)
 
 
+## Phase 10: volcanoes far away (Askelandet): dark cones with a glowing
+## crater and a plume of smoke.
+func _volcanoes(count: int, distance: float) -> void:
+	for i in count:
+		var t := float(i) / float(maxi(1, count))
+		var a := lerpf(PI * 0.95, PI * 1.55, t) + _rng.randf_range(-0.04, 0.04)
+		var r := distance + _rng.randf_range(0.0, 14.0)
+		var pos := Vector3(cos(a) * r * (_half.x / 30.0), 0, sin(a) * r * (_half.y / 30.0))
+		var h := _rng.randf_range(16.0, 30.0)
+		var radius := h * _rng.randf_range(0.8, 1.1)
+		var top := radius * 0.22
+		PropFactory.add_cylinder(self, top, radius, h, Color("2e2624").darkened(_rng.randf_range(0.0, 0.2)), pos + Vector3(0, h * 0.5 - 1.0, 0), 8)
+		if i % 2 == 0:
+			PropFactory.add_cylinder(self, top * 0.8, top * 0.8, 0.3, Color("ff5a1a"), pos + Vector3(0, h - 0.95, 0), 8, Vector3.ZERO, 3.0)
+			for k in 4:
+				PropFactory.add_box(self, Vector3(0.8, h * 0.5, 0.6), Color("ff6a2a"),
+					pos + Vector3(cos(k * 1.7) * radius * 0.35, h * 0.62, sin(k * 1.7) * radius * 0.35),
+					Vector3(0, -rad_to_deg(k * 1.7), 12.0 * (1 if k % 2 == 0 else -1)), 1.6)
+			var smoke := PropFactory.add_sphere(self, top * 2.2, Color(0.25, 0.22, 0.22), pos + Vector3(0, h + top * 2.0, 0), Vector3(1.6, 1.0, 1.4), 8)
+			smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## Snow-capped mountains far outside the walls (only seen in the distance).
 func _mountains(count: int, distance: float, color: Color, snow: Color) -> void:
 	for i in count:
@@ -157,7 +181,8 @@ func _house_from(data: Dictionary) -> void:
 	# floors on the hall and the smithy.
 	var icons := {"frostheim_vapen": "sverd", "frostheim_rustning": "skjold", "frostheim_alkymist": "flaske",
 		"frostheim_vertshus": "krus", "frostheim_smie": "hammer"}
-	var target := str(data.get("area", ""))
+	# Phase 10: Glødhavn's houses look like Frostheim's of the same trade.
+	var target := str(data.get("area", "")).replace("glodhavn_", "frostheim_")
 	options["sign_icon"] = icons.get(target, "")
 	var at: Vector2 = data["pos"]
 	options["seed"] = int(at.x * 37.0 + at.y * 101.0 + 5000.0)
@@ -173,7 +198,8 @@ func _house_from(data: Dictionary) -> void:
 	var out := Vector2(sin(r), cos(r))
 	var door := pos + out * (size.y * 0.5 + 0.5)
 	var reach := float(data.get("path", 3.0))
-	_street(door, door + out * reach, 1.6, Color("858b94"), Color("5c626b"))
+	var ashy := str(area.theme) == "glodhavn"
+	_street(door, door + out * reach, 1.6, Color("5e5650") if ashy else Color("858b94"), Color("3e3834") if ashy else Color("5c626b"))
 	_shop_front(target, pos, float(data.get("rot", 0.0)), size)
 
 
@@ -376,6 +402,134 @@ func _build_frostheim() -> void:
 		_nav_region.add_child(pine)
 	_mountains(12, 62.0, Color("7d8a9c"), Color("f4f8ff"))
 	_snowfall(520)
+
+
+## Phase 10: Glødhavn, the ash-grey fortress town of Askelandet. Built like
+## Frostheim (streets, plaza, houses, walls and four gates) but in basalt and
+## ash under a red sky, with a lava fountain on the plaza.
+func _build_glodhavn() -> void:
+	_environment(Color("4a3c3a"), Color("988e94"), 0.62, Color("5a4e4c"), 0.004, Color("ffe2cc"), 0.95)
+	_ground([Color("3e3a38"), Color("4e4946"), Color("5e5854"), Color("4a3c36")], 0.35, 0.0)
+	var h := _half
+	var layout: Dictionary = area.layout
+	var plaza: Vector2 = layout.get("plaza", Vector2(0, -3))
+	var plaza_r := float(layout.get("plaza_radius", 8.0))
+	var street := Color("5e5650")
+	var street_edge := Color("3e3834")
+	_street(Vector2(0, h.y + 2), Vector2(0, -h.y - 2), 3.8, street, street_edge)
+	_street(Vector2(-h.x - 2, plaza.y), Vector2(h.x + 2, plaza.y), 3.4, street, street_edge)
+	PropFactory.add_cylinder(_nav_region, plaza_r + 0.4, plaza_r + 0.4, 0.05, Color("2e2826"), Vector3(plaza.x, 0.035, plaza.y), 40)
+	PropFactory.add_cylinder(_nav_region, plaza_r, plaza_r, 0.06, Color("6a625c"), Vector3(plaza.x, 0.05, plaza.y), 40)
+	var ring_r := 3.4
+	while ring_r < plaza_r - 0.3:
+		var n_slabs := int(TAU * ring_r / 1.05)
+		var turn := _rng.randf() * TAU
+		for k in n_slabs:
+			var a := turn + k * TAU / n_slabs
+			var sp := plaza + Vector2(cos(a), sin(a)) * ring_r
+			PropFactory.add_box(_nav_region, Vector3(0.9, 0.04, TAU * ring_r / n_slabs - 0.08), Color("5a524c").darkened(_rng.randf_range(-0.08, 0.15)),
+				Vector3(sp.x, 0.09, sp.y), Vector3(0, -rad_to_deg(a), 0))
+		ring_r += 1.0
+	# The lava fountain: a stone basin with glowing lava and a black obelisk.
+	_reserved.append([plaza, 3.0])
+	var fountain := Node3D.new()
+	PropFactory.add_cylinder(fountain, 2.6, 2.8, 0.7, Color("3a3430"), Vector3(0, 0.35, 0), 20)
+	PropFactory.add_cylinder(fountain, 2.2, 2.2, 0.72, Color("f0480c"), Vector3(0, 0.38, 0), 20, Vector3.ZERO, 1.5)
+	PropFactory.add_cylinder(fountain, 0.9, 1.1, 0.9, Color("2a2422"), Vector3(0, 0.6, 0), 10)
+	PropFactory.add_prism(fountain, Vector3(0.9, 3.6, 0.9), Color("15121a"), Vector3(0, 2.8, 0), Vector3(0, 45, 0))
+	PropFactory.add_box(fountain, Vector3(0.06, 2.0, 0.06), Color("ffb04a"), Vector3(0, 2.6, 0.32), Vector3(0, 0, 0), 2.4)
+	PropFactory.add_cylinder_collider(fountain, 2.8, 2.0, Vector3(0, 1.0, 0))
+	_place(fountain, plaza, 0.0)
+	var glow := _light(Vector3(plaza.x, 1.6, plaza.y), Color(1.0, 0.45, 0.15), 2.6, 12.0)
+	_flicker(glow, 2.6)
+	for i in 4:
+		var a2 := PI * 0.25 + i * PI * 0.5
+		var bp := plaza + Vector2(cos(a2), sin(a2)) * (plaza_r * 0.66)
+		_place(NP.create_brazier(), bp, 0.0, 0.9)
+		var light := _light(Vector3(bp.x, 1.9, bp.y), Color(1.0, 0.55, 0.25), 1.5, 8.0)
+		_flicker(light, 1.5)
+	var stalls := [
+		[plaza + Vector2(-5.6, -4.6), 35.0, Color("6a2a1a"), [Color("ff7a2a"), Color("e8d8b0"), Color("8a8a8a")]],
+		[plaza + Vector2(5.6, -4.6), -35.0, Color("2a2a3a"), [Color("ff4a6a"), Color("ffcf3a"), Color("c8c0b0")]],
+		[plaza + Vector2(5.8, 4.6), -145.0, Color("5a4a2a"), [Color("d8d06a"), Color("ff9a2e"), Color("a0a0a0")]],
+	]
+	for st: Array in stalls:
+		_place(NP.create_stall(st[2], st[3]), st[0], st[1], 1.9)
+	for data: Dictionary in layout.get("houses", []):
+		_house_from(data)
+	_frostheim_walls()
+	for z in range(int(h.y) - 4, -int(h.y) + 2, -8):
+		for sx: float in [-1.0, 1.0]:
+			var tp := Vector2(sx * 2.9, float(z))
+			if _is_free(tp, 0.3) and absf(z - plaza.y) > plaza_r + 1.0:
+				_place(NP.create_torch_post(), tp, 0.0, 0.4)
+	for x in range(-int(h.x) + 5, int(h.x) - 3, 8):
+		for sz: float in [-1.0, 1.0]:
+			var tp2 := Vector2(float(x), plaza.y + sz * 2.7)
+			if _is_free(tp2, 0.3) and absf(x - plaza.x) > plaza_r + 1.0:
+				_place(NP.create_torch_post(), tp2, 0.0, 0.4)
+	for z2: float in [h.y - 9.0, h.y - 17.0, -h.y + 9.0]:
+		for sx2: float in [-1.0, 1.0]:
+			var bp2 := Vector2(sx2 * 3.4, z2)
+			if _is_free(bp2, 0.3):
+				_place(NP.create_banner_pole(Color("8a2a1a") if sx2 < 0 else Color("2a2430")), bp2, 90.0 if sx2 < 0 else -90.0, 0.4)
+	var props := 0
+	var tries := 0
+	while props < 30 and tries < 500:
+		tries += 1
+		var spot: Variant = _clear_spot(2.0, 1.2, 1)
+		if spot == null:
+			continue
+		var p: Vector2 = spot
+		var node: Node3D
+		match props % 5:
+			0: node = NP.create_wood_pile()
+			1: node = NP.create_cart()
+			2: node = PropFactory.create_storage_pile(_rng)
+			3: node = PropFactory.create_rock(_rng, _rng.randf_range(0.6, 1.0))
+			_: node = PropFactory.create_barrel()
+		_place(node, p, _rng.randf() * 360.0, 1.2)
+		if props % 5 == 4:
+			PropFactory.add_cylinder_collider(node, 0.4, 1.0, Vector3(0, 0.5, 0))
+		props += 1
+	var Foliage := preload("res://scripts/world/foliage.gd")
+	var keep := func(q: Vector2) -> bool:
+		return absf(q.x) < h.x - 1.0 and absf(q.y) < h.y - 1.0 and _clear(q, 0.3)
+	var pick := func() -> Variant:
+		return Vector2(_rng.randf_range(-h.x + 2, h.x - 2), _rng.randf_range(-h.y + 2, h.y - 2))
+	var dry := Foliage.clumps(pick, 50, Vector2i(3, 6), 0.9, _rng, keep)
+	Foliage.scatter(self, "snow_grass", dry, _rng, [Color("6a6048"), Color("5a5240"), Color("7a6a50")], Vector2(0.8, 1.2))
+	var bits := Foliage.clumps(pick, 50, Vector2i(1, 3), 1.2, _rng, keep)
+	Foliage.scatter(self, "pebble", bits, _rng, [Color("2e2826"), Color("3e3632"), Color("5a3a2a")], Vector2(0.8, 1.6), 0.0)
+	# Glowing cracks between the houses.
+	for k3 in 24:
+		var spot4: Variant = _clear_spot(2.0, 0.8, 1)
+		if spot4 == null:
+			continue
+		var p4: Vector2 = spot4
+		PropFactory.add_box(self, Vector3(_rng.randf_range(0.6, 1.4), 0.03, 0.07), Color("ff5a1a"), Vector3(p4.x, 0.03, p4.y),
+			Vector3(0, _rng.randf() * 180.0, 0), 1.5)
+	# Charred trees and volcanoes outside the walls.
+	for i in 36:
+		var t := float(i) / 36.0
+		var outside := Vector2.ZERO
+		if t < 0.5:
+			outside = Vector2(_rng.randf_range(-h.x - 10, h.x + 6), -h.y - _rng.randf_range(3.0, 10.0))
+		else:
+			outside = Vector2(-h.x - _rng.randf_range(3.0, 10.0), _rng.randf_range(-h.y - 8, h.y + 6))
+		var tree := Node3D.new()
+		var sc := _rng.randf_range(1.0, 1.6)
+		PropFactory.add_cylinder(tree, 0.1 * sc, 0.3 * sc, 3.0 * sc, Color("1e1918"), Vector3(0, 1.5 * sc, 0), 6)
+		for k4 in 3:
+			var a4 := k4 * TAU / 3.0 + _rng.randf()
+			PropFactory.add_cylinder(tree, 0.02 * sc, 0.08 * sc, 1.3 * sc, Color("1e1918"),
+				Vector3(cos(a4) * 0.35 * sc, 2.0 * sc, sin(a4) * 0.35 * sc), 5, Vector3(rad_to_deg(sin(a4)) * 0.9, 0, -rad_to_deg(cos(a4)) * 0.9))
+		tree.position = Vector3(outside.x, 0, outside.y)
+		_nav_region.add_child(tree)
+	_volcanoes(10, 60.0)
+	_snowfall(360, Color(0.42, 0.4, 0.38, 0.85), 0.07, 0.45)
+	_motes(Color(1.0, 0.5, 0.15, 0.85), 60)
+	_ash_over_snow(self)
 
 
 ## Stone walls round the city with gaps for the four gates. The far walls

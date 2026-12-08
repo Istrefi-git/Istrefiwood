@@ -608,7 +608,16 @@ func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power
 			events.append({"type": "shield_down", "index": idx, "text": "Skjoldet rundt %s brister!" % defender.display_name})
 		if damage <= 0:
 			return true
+	# The mage's mana shield: part of every blow is paid with mana instead of health.
+	var shield_share := float(defender.effects.get("mana_shield", 0.0)) if defender.is_player else 0.0
+	var mana_paid := 0
+	if shield_share > 0.0 and defender.mana > 0:
+		mana_paid = mini(defender.mana, roundi(damage * shield_share))
+		defender.mana -= mana_paid
+		damage -= mana_paid
 	var taken := defender.take_damage(damage)
+	if mana_paid > 0:
+		events.append({"type": "mana", "remaining": defender.mana, "absorbed": mana_paid})
 	events.append({"type": "hit", "target": who, "index": idx, "amount": taken, "crit": result["crit"],
 		"remaining": defender.health, "max": defender.max_health,
 		"frost": attacker.is_player and float(attacker.effects.get("frost", 0.0)) > 0.0})

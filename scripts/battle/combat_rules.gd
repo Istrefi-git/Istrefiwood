@@ -174,6 +174,17 @@ static func gear_damage_factor(attacker: Combatant, defender: Combatant, magic: 
 
 ## Phase 10: the most magic damage gear can take away.
 const MAX_RESIST := 0.4
+## The mage's "Manaskjold" (from level 41): a share of every blow is paid
+## with mana instead of health, growing by MANA_SHIELD_PER_LEVEL up to the max.
+const MANA_SHIELD_FROM := 40
+const MANA_SHIELD_PER_LEVEL := 0.02
+const MANA_SHIELD_MAX := 0.3
+
+
+static func mage_mana_shield(character: RefCounted) -> float:
+	if str(character.get("class_id")) != "magiker":
+		return 0.0
+	return clampf((int(character.level) - MANA_SHIELD_FROM) * MANA_SHIELD_PER_LEVEL, 0.0, MANA_SHIELD_MAX)
 
 
 ## Damage factor from the level gap between hero and a phase 6 monster
@@ -391,6 +402,10 @@ static func make_player_combatant(character: RefCounted, skills: Array) -> Comba
 	c.skills = skills.duplicate()
 	if character.has_method("get_effects"):
 		c.effects = character.get_effects()
+		var shield := mage_mana_shield(character)
+		if shield > 0.0:
+			c.effects = c.effects.duplicate(true)
+			c.effects["mana_shield"] = shield
 		c.defense = roundi(c.defense * (1.0 + float(c.effects.get("defense_pct", 0.0))))
 	# Elixirs (phase 7) last a few battles.
 	if character.has_method("buff_mult"):
