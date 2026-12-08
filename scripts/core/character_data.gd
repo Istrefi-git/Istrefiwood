@@ -10,8 +10,10 @@ const QuestLog := preload("res://scripts/core/quest_log.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 const CraftCatalog := preload("res://scripts/data/craft_catalog.gd")
+const PathCatalog := preload("res://scripts/data/path_catalog.gd")
 
-const MAX_LEVEL := 50
+## Phase 10: raised from 50 (the new region and gear go up to level 70).
+const MAX_LEVEL := 70
 ## XP to the next level: BASE_XP + XP_LINEAR * (L-1) + XP_SQUARE * (L-1)^2.
 ## (Phase 6: replaces the old x1.5 curve, which made level 40 unreachable.)
 const BASE_XP := 100
@@ -73,6 +75,10 @@ var recently_learned: Array[String] = []
 var learned_recipes: Array[String] = []
 ## Active elixirs: stat key -> {"pct": share, "battles": battles left}.
 var buffs: Dictionary = {}
+## Phase 10: the chosen specialisation (path_catalog.gd id, "" = none yet).
+var path := ""
+## Phase 10: trained attacks {skill id: rank (2..MAX_RANK)}. Rank 1 is not stored.
+var skill_ranks: Dictionary = {}
 
 
 ## Initialises a brand new level 1 character of the given class.
@@ -102,6 +108,8 @@ func setup_new(new_name: String, class_data: Resource) -> void:
 	recently_learned = []
 	learned_recipes = []
 	buffs = {}
+	path = ""
+	skill_ranks = {}
 
 
 func get_class_data() -> Resource:
@@ -141,7 +149,7 @@ func _level_up() -> void:
 	speed += cls.speed_per_level
 	health = get_max_health()
 	mana = get_max_mana()
-	for skill: Resource in cls.skills_unlocked_at(level):
+	for skill: Resource in cls.skills_unlocked_at(level, path):
 		_learn_skill(skill.id)
 
 
@@ -162,15 +170,164 @@ func _learn_skill(skill_id: String) -> void:
 		pending_skills.append(skill_id)
 
 
-## The equipped attacks as skill resources (in slot order).
+## The equipped attacks as skill resources (in slot order). Trained attacks
+## come as copies carrying their rank (the shared resources never change).
 func get_equipped_skills() -> Array[Resource]:
-	var cls := get_class_data()
 	var out: Array[Resource] = []
 	for id: String in equipped_skills:
-		var skill: Resource = cls.find_skill(id)
+		var skill := skill_with_rank(id)
 		if skill != null:
 			out.append(skill)
 	return out
+
+
+## The attack `id` at the hero's rank (a copy when trained), or null.
+func skill_with_rank(id: String) -> Resource:
+	var skill: Resource = get_class_data().find_skill(id)
+	if skill == null:
+		return null
+	var r := rank_of(id)
+	if r > 1:
+		skill = skill.duplicate()
+		skill.rank = r
+	return skill
+
+
+# -----------------------------------------------------------------------------
+# Phase 10: skill points and ranks
+# -----------------------------------------------------------------------------
+
+## One skill point per level after the first.
+func skill_points_total() -> int:
+	return maxi(0, level - 1)
+
+
+func skill_points_spent() -> int:
+	var n := 0
+	for id: String in skill_ranks:
+		var r := int(skill_ranks[id])
+		for k in range(1, r):
+			n += rank_cost_from(k)
+	return n
+
+
+func skill_points_free() -> int:
+	return maxi(0, skill_points_total() - skill_points_spent())
+
+
+func rank_of(id: String) -> int:
+	return clampi(int(skill_ranks.get(id, 1)), 1, CombatRules.MAX_RANK)
+
+
+## Points to go from rank `r` to r + 1 (1, 2, 3, 4).
+static func rank_cost_from(r: int) -> int:
+	return r
+
+
+## Why `id` cannot be trained now ("" = it can).
+func rank_up_block_reason(id: String) -> String:
+	if not id in learned_skills:
+		return "Du kan ikke det angrepet."
+	var r := rank_of(id)
+	if r >= CombatRules.MAX_RANK:
+		return "Angrepet er allerede på høyeste rang."
+	if skill_points_free() < rank_cost_from(r):
+		return "Du trenger %d ferdighetspoeng." % rank_cost_from(r)
+	return ""
+
+
+func rank_up(id: String) -> String:
+	var reason := rank_up_block_reason(id)
+	if reason == "":
+		skill_ranks[id] = rank_of(id) + 1
+	return reason
+
+
+## Takes back every skill point (ranks back to 1).
+func reset_ranks() -> void:
+	skill_ranks = {}
+
+
+# -----------------------------------------------------------------------------
+# Phase 10: paths (specialisations)
+# -----------------------------------------------------------------------------
+
+func path_unlocked() -> bool:
+	return level >= PathCatalog.PATH_LEVEL
+
+
+## True when the hero may pick a path but has not done so yet.
+func path_ready() -> bool:
+	return path_unlocked() and path == ""
+
+
+func path_data() -> Dictionary:
+	return PathCatalog.find_path(path) if path != "" else {}
+
+
+## Gold to switch to the other path (choosing the first one is free).
+func path_change_cost() -> int:
+	return 0 if path == "" else level * 40
+
+
+func choose_path_block_reason(path_id: String) -> String:
+	if not path_unlocked():
+		return "Du kan velge retning på nivå %d." % PathCatalog.PATH_LEVEL
+	if PathCatalog.class_of_path(path_id) != class_id:
+		return "Den retningen hører ikke til klassen din."
+	if path_id == path:
+		return "Du har allerede valgt den retningen."
+	if gold < path_change_cost():
+		return "Du trenger %d gull for å bytte retning." % path_change_cost()
+	return ""
+
+
+## Picks (or switches to) a path: the old path's attacks and their ranks are
+## forgotten, the new path's attacks up to this level are learned.
+func choose_path(path_id: String) -> String:
+	var reason := choose_path_block_reason(path_id)
+	if reason != "":
+		return reason
+	gold -= path_change_cost()
+	var cls := get_class_data()
+	if path != "":
+		for s: Resource in PathCatalog.skills_for_path(path):
+			learned_skills.erase(s.id)
+			pending_skills.erase(s.id)
+			skill_ranks.erase(s.id)
+			var slot := equipped_skills.find(s.id)
+			if slot >= 0:
+				equipped_skills.remove_at(slot)
+	path = path_id
+	recently_learned = []
+	for s: Resource in cls.skills:
+		if str(s.path) == path_id and int(s.unlock_level) <= level:
+			_learn_skill(s.id)
+	_keep_free_attack()
+	health = mini(health, get_max_health())
+	mana = mini(mana, get_max_mana())
+	return ""
+
+
+## The path's lasting bonus {"stats": {..}, "effects": {..}}.
+func path_bonus() -> Dictionary:
+	return path_data().get("bonus", {})
+
+
+## Always keep one attack that costs no mana among the equipped ones.
+func _keep_free_attack() -> void:
+	var cls := get_class_data()
+	if equipped_skills.is_empty():
+		equipped_skills = cls.starting_skill_ids()
+	for skill: Resource in get_equipped_skills():
+		if CombatRules.skill_mana_cost(skill) == 0:
+			return
+	var free_id: String = cls.starting_skill_ids()[0]
+	if not free_id in equipped_skills:
+		if equipped_skills.size() < MAX_EQUIPPED_SKILLS:
+			equipped_skills.append(free_id)
+		else:
+			equipped_skills[equipped_skills.size() - 1] = free_id
 
 
 ## Why `new_id` may not go into `slot` ("" = allowed). The hero must always
@@ -234,6 +391,8 @@ func to_dict() -> Dictionary:
 		"pending_rewards": pending_rewards.duplicate(true),
 		"learned_recipes": learned_recipes.duplicate(),
 		"buffs": buffs.duplicate(true),
+		"path": path,
+		"skill_ranks": skill_ranks.duplicate(),
 	}
 
 
@@ -255,10 +414,34 @@ func load_dict(data: Dictionary) -> void:
 	defense = int(data.get("defense", defense))
 	speed = int(data.get("speed", speed))
 	_load_items(data)
+	_load_path(data)
 	health = clampi(int(data.get("health", get_max_health())), 0, get_max_health())
 	mana = clampi(int(data.get("mana", get_max_mana())), 0, get_max_mana())
 	_load_skills(data)
+	_load_ranks(data)
 	_load_crafting(data)
+
+
+## Phase 10: the chosen path (only one of the hero's own class counts).
+func _load_path(data: Dictionary) -> void:
+	path = str(data.get("path", ""))
+	if path != "" and (PathCatalog.class_of_path(path) != class_id or not path_unlocked()):
+		path = ""
+
+
+## Phase 10: trained attacks. Unknown attacks and impossible ranks are
+## dropped; if more points were spent than the hero has, all are refunded.
+func _load_ranks(data: Dictionary) -> void:
+	skill_ranks = {}
+	var saved: Variant = data.get("skill_ranks", {})
+	if typeof(saved) == TYPE_DICTIONARY:
+		for key: Variant in saved:
+			var id := str(key)
+			var r := clampi(int(saved[key]), 1, CombatRules.MAX_RANK)
+			if r > 1 and id in learned_skills:
+				skill_ranks[id] = r
+	if skill_points_spent() > skill_points_total():
+		skill_ranks = {}
 
 
 ## Learned recipes and active elixirs (both missing in older saves).
@@ -322,9 +505,15 @@ func _load_skills(data: Dictionary) -> void:
 		learned_skills = []
 		equipped_skills = []
 		pending_skills = []
+	# Attacks of another path (or before a path was chosen) are not known.
+	for list: Array in [learned_skills, equipped_skills, pending_skills]:
+		for id: String in (list as Array).duplicate():
+			var s: Resource = cls.find_skill(id)
+			if s != null and not cls.on_path(s, path):
+				(list as Array).erase(id)
 	# Starting attacks and anything unlocked up to this level are known.
 	for skill: Resource in cls.skills:
-		if int(skill.unlock_level) <= level and not skill.id in learned_skills:
+		if int(skill.unlock_level) <= level and not skill.id in learned_skills and cls.on_path(skill, path):
 			_learn_skill(skill.id)
 	recently_learned = []
 	for id: String in equipped_skills:
@@ -367,20 +556,31 @@ func _set_item_count(item_id: String, value: int) -> void:
 ## The ONE place where the hero's real stats are worked out: the base stats
 ## from class and level plus the bonuses of everything worn. Gear never
 ## changes the base values, so taking it off always gives them back.
+## Phase 10: the path's bonus multiplies the total (base + gear).
 func get_total_stats() -> Dictionary:
 	var bonus := equipment.total_bonuses()
+	var pct: Dictionary = path_bonus().get("stats", {})
+	var f := func(key: String) -> float: return 1.0 + float(pct.get(key, 0.0))
 	return {
-		"max_health": maxi(1, max_health + int(bonus["max_health"])),
-		"max_mana": maxi(0, max_mana + int(bonus["max_mana"])),
-		"attack": maxi(1, attack + int(bonus["attack"])),
-		"defense": maxi(0, defense + int(bonus["defense"])),
-		"speed": maxi(1, speed + int(bonus["speed"])),
+		"max_health": maxi(1, roundi((max_health + int(bonus["max_health"])) * f.call("max_health"))),
+		"max_mana": maxi(0, roundi((max_mana + int(bonus["max_mana"])) * f.call("max_mana"))),
+		"attack": maxi(1, roundi((attack + int(bonus["attack"])) * f.call("attack"))),
+		"defense": maxi(0, roundi((defense + int(bonus["defense"])) * f.call("defense"))),
+		"speed": maxi(1, roundi((speed + int(bonus["speed"])) * f.call("speed"))),
 	}
 
 
-## Special effects of the worn gear and set bonuses (gear_catalog.gd).
+## Special effects of the worn gear and set bonuses (gear_catalog.gd), plus
+## the path's effects (phase 10).
 func get_effects() -> Dictionary:
-	return equipment.total_effects()
+	var fx: Dictionary = equipment.total_effects()
+	var extra: Dictionary = path_bonus().get("effects", {})
+	if extra.is_empty():
+		return fx
+	fx = fx.duplicate(true)
+	for key: String in extra:
+		fx[key] = float(fx.get(key, 0.0)) + float(extra[key])
+	return fx
 
 
 func get_base_stats() -> Dictionary:
@@ -388,11 +588,11 @@ func get_base_stats() -> Dictionary:
 
 
 func get_max_health() -> int:
-	return maxi(1, max_health + int(equipment.total_bonuses()["max_health"]))
+	return int(get_total_stats()["max_health"])
 
 
 func get_max_mana() -> int:
-	return maxi(0, max_mana + int(equipment.total_bonuses()["max_mana"]))
+	return int(get_total_stats()["max_mana"])
 
 
 ## Health and mana never exceed the (new) maximum after a gear change.

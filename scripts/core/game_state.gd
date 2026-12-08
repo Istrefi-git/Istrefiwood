@@ -235,6 +235,10 @@ func _after_xp(levels_gained: int) -> void:
 		var cls: Resource = character.get_class_data()
 		for id: String in character.recently_learned:
 			Events.notification_requested.emit("Nytt angrep: %s" % cls.find_skill(id).display_name)
+		# Phase 10: skill points and the path choice.
+		Events.notification_requested.emit("+%d ferdighetspoeng (Meny > Mine angrep)" % levels_gained)
+		if character.path_ready():
+			Events.notification_requested.emit("Du kan nå velge retning! Åpne Meny > Mine angrep.")
 		quests_changed.emit()  # new quests may be offered at the new level
 	if not character.pending_skills.is_empty():
 		skill_choice_needed.emit.call_deferred()

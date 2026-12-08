@@ -13,7 +13,9 @@ static func cost_text(skill: Resource) -> String:
 
 ## "Styrke 2,4x": the attack's worth compared with a plain attack.
 static func strength_text(skill: Resource) -> String:
-	return "Styrke %sx" % _decimal(CombatRules.skill_value(skill))
+	# Trained attacks (phase 10 ranks) hit harder than their base value.
+	var rank_factor := CombatRules.skill_power(skill) / maxf(0.01, float(skill.power))
+	return "Styrke %sx" % _decimal(CombatRules.skill_value(skill) * rank_factor)
 
 
 ## Short list of what is special about the attack.

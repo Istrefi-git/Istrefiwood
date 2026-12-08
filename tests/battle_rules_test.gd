@@ -210,7 +210,12 @@ func _test_skills() -> void:
 	var ClassReg := ClassRegistry
 	print("--- Angrep: styrke og mana (nivå, klasse-mana på det nivået) ---")
 	for cls: Resource in ClassReg.get_all():
-		check(cls.skills.size() == 8, "%s har 8 angrep" % cls.id)
+		var base_count := 0
+		for sk: Resource in cls.skills:
+			if str(sk.path) == "":
+				base_count += 1
+		check(base_count == 8, "%s har 8 grunnangrep" % cls.id)
+		check(cls.skills.size() == 18, "%s har 10 retningsangrep i tillegg" % cls.id)
 		var free := 0
 		for sk: Resource in cls.skills:
 			var cost := CombatRules.skill_mana_cost(sk)

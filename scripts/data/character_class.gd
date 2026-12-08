@@ -86,18 +86,27 @@ func starting_skill_ids() -> Array[String]:
 	return ids
 
 
+## True if a hero on `path` learns this attack (phase 10: path attacks
+## only for heroes on that path; "" = no path chosen yet).
+static func on_path(s: Resource, path: String) -> bool:
+	var p := str(s.get("path")) if s.get("path") != null else ""
+	return p == "" or p == path
+
+
 ## Attacks learned when reaching exactly this level.
-func skills_unlocked_at(level: int) -> Array[Resource]:
+func skills_unlocked_at(level: int, path: String = "") -> Array[Resource]:
 	var out: Array[Resource] = []
 	for s: Resource in skills:
-		if int(s.unlock_level) == level and level > 1:
+		if int(s.unlock_level) == level and level > 1 and on_path(s, path):
 			out.append(s)
 	return out
 
 
 ## The next attack still to learn after `level`, or null.
-func next_skill_after(level: int) -> Resource:
+func next_skill_after(level: int, path: String = "") -> Resource:
+	var best: Resource = null
 	for s: Resource in skills:
-		if int(s.unlock_level) > level:
-			return s
-	return null
+		if int(s.unlock_level) > level and on_path(s, path):
+			if best == null or int(s.unlock_level) < int(best.unlock_level):
+				best = s
+	return best

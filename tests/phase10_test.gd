@@ -9,6 +9,9 @@ const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const StatusEffects := preload("res://scripts/battle/status_effects.gd")
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
+const CharacterData := preload("res://scripts/core/character_data.gd")
+const PathCatalog := preload("res://scripts/data/path_catalog.gd")
+const ClassRegistry := preload("res://scripts/data/class_registry.gd")
 
 var fails := 0
 var checks := 0
@@ -55,6 +58,8 @@ func _run() -> void:
 	_test_status_rules()
 	_test_status_in_battle()
 	_test_monster_status()
+	_test_levels_and_points()
+	_test_paths()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -208,3 +213,107 @@ func _test_monster_status() -> void:
 				if ev["type"] == "status" and ev["target"] == "player":
 					landed += 1
 	check(landed > 0, "Monstre kan gi helten statuseffekter (%d)" % landed)
+
+
+# -----------------------------------------------------------------------------
+# Levels, skill points and paths
+# -----------------------------------------------------------------------------
+
+func _test_levels_and_points() -> void:
+	check(CharacterData.MAX_LEVEL == 70, "Maks nivå er 70")
+	var ch := _hero("kriger", 70)
+	check(ch.level == 70, "Helten kan nå nivå 70")
+	check(ch.add_xp(999999) == 0 and ch.level == 70, "Ingen nivå over 70")
+	ch = _hero("kriger", 10)
+	check(ch.skill_points_total() == 9 and ch.skill_points_free() == 9, "Ett ferdighetspoeng per nivå")
+	check(ch.rank_up("kraftslag") == "" and ch.rank_of("kraftslag") == 2, "Tren Kraftslag til rang 2")
+	check(ch.skill_points_free() == 8, "Rang 2 koster 1 poeng")
+	ch.rank_up("kraftslag")
+	ch.rank_up("kraftslag")
+	check(ch.rank_of("kraftslag") == 4 and ch.skill_points_free() == 3, "Rang 3 koster 2, rang 4 koster 3")
+	check(ch.rank_up("kraftslag") != "", "Rang 5 koster 4: ikke nok poeng")
+	check(ch.rank_up("blodhogg") != "", "Kan ikke trene angrep man ikke kan")
+	var eq: Array = ch.get_equipped_skills()
+	var ranked: Resource = null
+	for sk: Resource in eq:
+		if sk.id == "kraftslag":
+			ranked = sk
+	check(ranked != null and int(ranked.rank) == 4, "Utstyrt angrep bærer rangen")
+	check(int(ch.get_class_data().find_skill("kraftslag").rank) == 1, "Delt ressurs endres ikke")
+	# Save and load keep the ranks.
+	var copy := CharacterData.new()
+	copy.load_dict(ch.to_dict())
+	check(copy.rank_of("kraftslag") == 4, "Rang lagres")
+	# A save with more spent points than the level allows is refunded.
+	var bad: Dictionary = ch.to_dict()
+	bad["level"] = 2
+	bad["skill_ranks"] = {"kraftslag": 5}
+	var copy2 := CharacterData.new()
+	copy2.load_dict(bad)
+	check(copy2.skill_ranks.is_empty(), "For mange brukte poeng gis tilbake")
+	ch.reset_ranks()
+	check(ch.skill_points_free() == 9, "Glem trening gir alle poeng tilbake")
+
+
+func _test_paths() -> void:
+	for cls: Resource in ClassRegistry.get_all():
+		var paths: Array = PathCatalog.paths_of(str(cls.id))
+		check(paths.size() == 2, "%s har to retninger" % cls.id)
+		for p: Dictionary in paths:
+			var list := PathCatalog.skills_for_path(str(p["id"]))
+			var levels: Array = []
+			for sk: Resource in list:
+				levels.append(int(sk.unlock_level))
+				check(cls.find_skill(sk.id) == sk, "%s finnes i klassen" % sk.display_name)
+			check(levels == [15, 25, 35, 45, 60], "%s: angrep på nivå 15-60" % p["name"])
+	var ch := _hero("magiker", 14)
+	check(ch.choose_path("flammemester") != "", "Retning kan ikke velges før nivå 15")
+	ch.add_xp(ch.xp_to_next_level)
+	check(ch.path_ready(), "Nivå 15: kan velge retning")
+	check(ch.choose_path("berserker") != "", "Kan ikke velge en annen klasses retning")
+	var atk_before: int = ch.get_total_stats()["defense"]
+	check(ch.choose_path("frostvever") == "", "Velger Frostvever")
+	check("isskjold" in ch.learned_skills, "Lærer Isskjold med en gang")
+	check(not "frostlenke" in ch.learned_skills, "Frostlenke kommer først på nivå 25")
+	check(int(ch.get_total_stats()["defense"]) > atk_before, "Frostvever gir mer forsvar")
+	while ch.level < 25:
+		ch.add_xp(ch.xp_to_next_level)
+	check("frostlenke" in ch.learned_skills, "Frostlenke læres på nivå 25")
+	check(not "glodende_sjel" in ch.learned_skills, "Ingen angrep fra den andre retningen")
+	# Switching costs gold and swaps the attacks.
+	ch.gold = 0
+	check(ch.choose_path("flammemester") != "", "Bytte koster gull")
+	ch.gold = ch.path_change_cost() + 5
+	ch.rank_up("frostlenke")
+	check(ch.choose_path("flammemester") == "" and ch.gold == 5, "Bytter retning for gull")
+	check(not "isskjold" in ch.learned_skills and not "frostlenke" in ch.equipped_skills, "Gamle retningsangrep glemmes")
+	check(not ch.skill_ranks.has("frostlenke"), "Trening i gamle angrep gis tilbake")
+	check("flammebolge" in ch.learned_skills and "glodende_sjel" in ch.learned_skills, "Nye retningsangrep læres")
+	check(float(ch.get_effects().get("magic", 0.0)) >= 0.08, "Flammemester gir magisk skade")
+	var free_ok := false
+	for sk: Resource in ch.get_equipped_skills():
+		free_ok = free_ok or CombatRules.skill_mana_cost(sk) == 0
+	check(free_ok, "Beholder et gratis angrep")
+	# Save and load.
+	var copy := CharacterData.new()
+	copy.load_dict(ch.to_dict())
+	check(copy.path == "flammemester" and "flammebolge" in copy.learned_skills and not "isskjold" in copy.learned_skills,
+		"Retning lagres")
+	var bad: Dictionary = ch.to_dict()
+	bad["path"] = "berserker"
+	var copy2 := CharacterData.new()
+	copy2.load_dict(bad)
+	check(copy2.path == "" and not "flammebolge" in copy2.learned_skills, "Ugyldig retning i lagring forkastes")
+	# Path attacks work in battle.
+	var c := _make("jeger", [["goblinkriger", 20]], 2, 20)
+	c.character.choose_path("villmarksjeger")
+	c.player.skills = [c.character.skill_with_rank("giftpil")]
+	c.start()
+	var poisoned := false
+	for i in 12:
+		if c.is_over():
+			break
+		var evs: Array = c.player_act("skill_0") if c.is_player_turn() else c.enemy_act()
+		for ev: Dictionary in evs:
+			poisoned = poisoned or (ev["type"] == "status" and ev["id"] == "gift")
+	check(poisoned, "Giftpil forgifter i kamp")

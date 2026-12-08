@@ -9,6 +9,7 @@ const CLASS_PATHS := [
 	"res://data/classes/paladin.tres",
 ]
 const DEFAULT_CLASS_ID := "kriger"
+const PathCatalog := preload("res://scripts/data/path_catalog.gd")
 
 static var _classes: Array[Resource] = []
 
@@ -20,6 +21,10 @@ static func get_all() -> Array[Resource]:
 			if res == null:
 				push_error("Fant ikke klassefil: %s" % path)
 				continue
+			# Phase 10: the attacks of the class's paths join its list.
+			for s: Resource in PathCatalog.skills_for_class(str(res.id)):
+				if res.find_skill(s.id) == null:
+					res.skills.append(s)
 			_classes.append(res)
 	return _classes
 
