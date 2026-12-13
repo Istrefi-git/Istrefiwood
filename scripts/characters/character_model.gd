@@ -10,6 +10,7 @@ extends "res://scripts/characters/model_builder.gd"
 
 const CharacterClass := preload("res://scripts/data/character_class.gd")
 const GearModel := preload("res://scripts/characters/gear_model.gd")
+const WeaponModel := preload("res://scripts/characters/weapon_model.gd")
 
 # Shared palette.
 const STEEL := Color("c9d1da")
@@ -619,30 +620,37 @@ func _build_greatsword() -> void:
 	var cls := class_data
 	var b: float = cls.bulk
 	var accent: Color = cls.accent_color
-	var sword: Node3D
+	var design := _weapon_design("storsverd")
+	var w: Node3D
 	if combat_stance:
-		# Held ready in the sword hand: blade up and forward.
+		# Held ready in the weapon hand: blade up and forward, its flat turned
+		# to the side so the battle camera sees the shape.
 		_r_shoulder_pose = -0.3
 		_r_elbow_pose = -0.9
 		var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
-		sword = _pivot(Vector3(0, 0.19, 0.089), hand, Vector3(205, 0, 0))
+		var tilt := _pivot(Vector3.ZERO, hand, Vector3(25, 0, 0))
+		w = _pivot(Vector3.ZERO, tilt, Vector3(0, -90, 0))
+	elif WeaponModel.TWO_HAND_BLADES.has(design):
+		# On the back, hilt over the left shoulder.
+		w = _pivot(Vector3(-0.2, 0.815, -0.27 * b), _body, Vector3(180, 0, -22))
 	else:
-		sword = _pivot(Vector3(-0.12, 0.62, -0.27 * b), _body, Vector3(0, 0, 22))
-	var bs := GearModel.blade_scale(self)
-	_blade(sword, 1.12 * bs.x, 0.13 * bs.y, 0.03, -0.62 * bs.x)
-	# Ricasso and an ornate guard with down-swept quillons.
-	_box(sword, Vector3(0.1, 0.1, 0.034), STEEL_DARK, Vector3(0, -0.02, 0), Vector3.ZERO, true)
-	_box(sword, Vector3(0.24, 0.05, 0.06), accent, Vector3(0, 0.05, 0), Vector3.ZERO, true)
-	for sx: float in [-1.0, 1.0]:
-		_box(sword, Vector3(0.12, 0.045, 0.055), accent, Vector3(sx * 0.16, 0.02, 0), Vector3(0, 0, sx * 28.0), true)
-		_sph(sword, 0.03, accent, Vector3(sx * 0.21, -0.01, 0), Vector3.ONE, true, 8)
-	_sph(sword, 0.04, Color("b8322a"), Vector3(0, 0.05, 0.03), Vector3(1, 1, 0.5), true, 8)
-	_grip(sword, 0.08, 0.26, 0.03, accent)
-	_sph(sword, 0.05, accent, Vector3(0, 0.37, 0), Vector3(1, 1.2, 0.8), true, 10)
-	# Scabbard straps across the chest.
+		# Axes, hammers and the glaive: head up over the left shoulder.
+		w = _pivot(Vector3(0.05, 0.12, -0.27 * b), _body, Vector3(0, 0, 22))
+	WeaponModel.two_hander(self, w, design, gear.get("vapen", {}))
+	# Carrying straps across the chest (not part of the weapon's icon).
+	var kept := _in_gear
+	_in_gear = false
 	_box(_body, Vector3(0.05, 0.62, 0.02), LEATHER, Vector3(0.0, 0.33, 0.165 * b), Vector3(-6, 0, -36))
 	_box(_body, Vector3(0.05, 0.62, 0.02), LEATHER, Vector3(0.0, 0.33, -0.17 * b), Vector3(6, 0, 36))
 	_box(_body, Vector3(0.06, 0.06, 0.025), accent, Vector3(-0.02, 0.36, 0.175 * b), Vector3(0, 0, -36), true)
+	_in_gear = kept
+
+
+## The design of the worn weapon (gear_designs.gd), or the class default.
+func _weapon_design(fallback: String) -> String:
+	var e: Dictionary = gear.get("vapen", {})
+	var d := str(e.get("design", ""))
+	return d if d != "" else fallback
 
 
 ## Miners (villagers and the mine's monsters): a pickaxe in hand.
@@ -659,75 +667,13 @@ func _build_pickaxe() -> void:
 		_prism(pick, Vector3(0.05, 0.12, 0.05), STEEL, Vector3(0, 0.68, sz * 0.28), Vector3(sz * -76.0, 0, 0), true)
 
 
-## Blade along local -Y starting at y = 0 (with a fuller and a pointed tip).
-func _blade(parent: Node3D, length: float, width: float, thick: float, start: float) -> void:
-	var mid := start
-	var steel := GearModel.blade_color(self, STEEL)
-	var dark := GearModel.blade_color(self, STEEL_DARK)
-	_box(parent, Vector3(width, length, thick), steel, Vector3(0, mid, 0), Vector3.ZERO, true)
-	_box(parent, Vector3(width * 0.28, length * 0.85, thick + 0.008), dark, Vector3(0, mid + length * 0.05, 0), Vector3.ZERO, true)
-	_prism(parent, Vector3(width, width * 1.3, thick), steel, Vector3(0, mid - length * 0.5 - width * 0.65, 0), Vector3(180, 0, 0), true)
-	GearModel.blade_glow(self, parent, length, width, thick, mid)
-
-
-func _grip(parent: Node3D, y0: float, length: float, radius: float, accent: Color) -> void:
-	_cyl(parent, radius, radius, length, LEATHER_DARK, Vector3(0, y0 + length * 0.5, 0), Vector3.ZERO, false, 8)
-	var wraps := int(length / 0.045)
-	for k in wraps:
-		_cyl(parent, radius + 0.004, radius + 0.004, 0.012, LEATHER, Vector3(0, y0 + 0.02 + k * 0.045, 0), Vector3.ZERO, false, 8)
-	_cyl(parent, radius + 0.008, radius + 0.008, 0.02, accent, Vector3(0, y0 + length, 0), Vector3.ZERO, true, 8)
-
-
 func _build_staff() -> void:
-	var cls := class_data
-	var accent: Color = cls.accent_color
 	_r_shoulder_pose = -0.12
 	_r_elbow_pose = -1.1
-	var staff := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
-	# Shaft from the ground to above the head, with golden bands.
-	_cyl(staff, 0.026, 0.032, 1.78, WOOD, Vector3(0, -0.2, 0), Vector3.ZERO, false, 8)
-	for y: float in [-1.0, -0.55, 0.12, 0.45]:
-		_cyl(staff, 0.036, 0.036, 0.03, accent, Vector3(0, y, 0), Vector3.ZERO, true, 8)
-	_cyl(staff, 0.02, 0.035, 0.06, accent, Vector3(0, -1.1, 0), Vector3.ZERO, true, 8)
-	# Head: a crescent cradle around a floating crystal.
-	_cyl(staff, 0.05, 0.03, 0.12, accent, Vector3(0, 0.74, 0), Vector3.ZERO, true, 10)
-	var arc_r := 0.15
-	var pts: Array[Vector3] = []
-	_cyl(staff, 0.022, 0.022, 0.06, accent, Vector3(0, 0.82, 0), Vector3.ZERO, true, 8)
-	for i in 11:
-		var a := deg_to_rad(160.0 + i * 22.0)
-		pts.append(Vector3(cos(a) * arc_r, 0.98 + sin(a) * arc_r, 0))
-	for i in pts.size() - 1:
-		var p := pts[i]
-		var q := pts[i + 1]
-		var d := q - p
-		var thick := 0.024 - absf(i - 4.5) * 0.0025
-		_cyl(staff, thick, thick, d.length() + 0.012, accent, (p + q) * 0.5,
-			Vector3(0, 0, -rad_to_deg(atan2(d.x, d.y))), true, 6)
-	var wg: Dictionary = gear.get("vapen", {})
-	var wtier: int = int(wg.get("tier", 0))
-	var crystal_col: Color = cls.aura_color
-	if not wg.is_empty():
-		crystal_col = cls.aura_color.lerp(GearModel.glow_color(wg), 0.5)
-		# Bigger head ornaments on better staffs.
-		for k in wtier + 1:
-			var ang := deg_to_rad(90.0 + (k - wtier * 0.5) * 70.0)
-			_prism(staff, Vector3(0.05, 0.14 + 0.03 * wtier, 0.03), accent, Vector3(cos(ang) * 0.2, 0.98 + sin(ang) * 0.2, 0),
-				Vector3(0, 0, rad_to_deg(ang) - 90.0), true)
-	var crystal_mesh := SphereMesh.new()
-	crystal_mesh.radius = 0.06 + 0.012 * wtier
-	crystal_mesh.height = 0.12
-	crystal_mesh.radial_segments = 4
-	crystal_mesh.rings = 2
-	var crystal := _add(staff, crystal_mesh, crystal_col, Vector3(0, 0.98, 0), Vector3.ZERO, Vector3(1, 1.7, 1), false, 2.4)
-	crystal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_orbit = Node3D.new()
-	_orbit.position = Vector3(0, 0.98, 0)
-	staff.add_child(_orbit)
-	var shards := 3 + wtier * 2
-	for k in shards:
-		var a := float(k) / float(shards) * TAU
-		_glow(_orbit, 0.016, crystal_col.lightened(0.3), Vector3(cos(a) * 0.13, sin(a * 2.0) * 0.03, sin(a) * 0.13), Vector3.ONE, 2.0, 6, 4)
+	var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
+	# Turned so the flat ornaments face the sides (and the battle camera).
+	var w := _pivot(Vector3.ZERO, hand, Vector3(0, -90, 0))
+	WeaponModel.staff(self, w, _weapon_design("krystall"), gear.get("vapen", {}))
 
 
 func _build_bow() -> void:
@@ -736,42 +682,9 @@ func _build_bow() -> void:
 	_l_shoulder_pose = -0.1
 	_l_elbow_pose = -0.62
 	var bow := _hand_pivot(_left_elbow, _l_shoulder_pose + _l_elbow_pose)
-	# Recurve bow: limbs bend away from the archer and curl back at the tips.
-	var pts: Array[Vector3] = []
-	var wg: Dictionary = gear.get("vapen", {})
-	var bow_wood := WOOD.lightened(0.12)
-	if not wg.is_empty():
-		bow_wood = bow_wood.lerp(wg["col"], 0.6)
-	var steps := 7
-	for i in steps * 2 + 1:
-		var t := float(i - steps) / steps # -1 .. 1
-		var y := t * 0.6
-		var z := 0.13 * (1.0 - t * t) - 0.11
-		if absf(t) > 0.8:
-			z -= (absf(t) - 0.8) * 0.45
-		pts.append(Vector3(0, y, z))
-	for i in pts.size() - 1:
-		var p := pts[i]
-		var q := pts[i + 1]
-		var d := q - p
-		var t := absf(float(i) + 0.5 - steps) / steps
-		var r := lerpf(0.026, 0.012, t)
-		_cyl(bow, r, r, d.length() + 0.01, bow_wood, (p + q) * 0.5,
-			Vector3(rad_to_deg(atan2(d.z, d.y)), 0, 0), false, 6)
-	for end: int in [0, pts.size() - 1]:
-		_sph(bow, 0.016, accent, pts[end], Vector3.ONE, true, 6)
-		if not wg.is_empty() and (wg.get("glow", false) or wg.get("frost", false) or int(wg["tier"]) >= 2):
-			_glow(bow, 0.026, GearModel.glow_color(wg), pts[end], Vector3.ONE, 2.4, 8, 4)
-		if not wg.is_empty() and int(wg["tier"]) >= 1:
-			_prism(bow, Vector3(0.03, 0.1, 0.02), accent, pts[end] + Vector3(0, 0.02 if end == 0 else -0.02, -0.03),
-				Vector3(0, 0, 180 if end == 0 else 0), true)
-	_cyl(bow, 0.032, 0.032, 0.14, LEATHER_DARK, pts[steps], Vector3.ZERO, false, 8)
-	for y: float in [-0.08, 0.08]:
-		_cyl(bow, 0.035, 0.035, 0.015, accent, pts[steps] + Vector3(0, y, 0), Vector3.ZERO, true, 8)
-	var top := pts[pts.size() - 1]
-	var bottom := pts[0]
-	_cyl(bow, 0.004, 0.004, top.distance_to(bottom), Color("f3ecd8"), (top + bottom) * 0.5,
-		Vector3(rad_to_deg(atan2(top.z - bottom.z, top.y - bottom.y)), 0, 0), false, 4)
+	WeaponModel.bow(self, bow, _weapon_design("recurve"), gear.get("vapen", {}))
+	var kept := _in_gear
+	_in_gear = false
 	# Quiver with fletched arrows on the back.
 	var quiver := _pivot(Vector3(0.08, 0.34, -0.2 * cls.bulk), _body, Vector3(0, 0, -20))
 	_cyl(quiver, 0.07, 0.06, 0.5, LEATHER, Vector3.ZERO, Vector3.ZERO, false, 10)
@@ -786,28 +699,21 @@ func _build_bow() -> void:
 		_box(quiver, Vector3(0.004, 0.07, 0.04), fletch[i], off + Vector3(0, 0.04, 0))
 	_box(_body, Vector3(0.04, 0.62, 0.02), LEATHER_DARK, Vector3(0.0, 0.33, 0.17 * cls.bulk), Vector3(-6, 0, 34))
 	_box(_body, Vector3(0.04, 0.62, 0.02), LEATHER_DARK, Vector3(0.0, 0.33, -0.17 * cls.bulk), Vector3(6, 0, -34))
+	_in_gear = kept
 
 
 func _build_sword_and_shield() -> void:
 	var cls := class_data
 	var accent: Color = cls.accent_color
 	var blue: Color = cls.cape_color
-	# Longsword in the right hand, resting forward and down.
+	# One-handed weapon in the right hand, resting forward and down, its flat
+	# turned to the side.
 	_r_shoulder_pose = -0.08
 	_r_elbow_pose = -0.5
 	var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
-	var sword := _pivot(Vector3.ZERO, hand, Vector3(115, 0, 0))
-	_grip(sword, -0.06, 0.16, 0.022, accent)
-	_sph(sword, 0.035, accent, Vector3(0, -0.09, 0), Vector3(1, 1.2, 1), true, 8)
-	# Guard (blade is along -Y from the guard, so the guard sits above the grip).
-	var guard := _pivot(Vector3(0, 0.12, 0), sword, Vector3(180, 0, 0))
-	_box(guard, Vector3(0.1, 0.035, 0.045), accent, Vector3.ZERO, Vector3.ZERO, true)
-	for sx: float in [-1.0, 1.0]:
-		_box(guard, Vector3(0.09, 0.03, 0.04), accent, Vector3(sx * 0.085, 0.015, 0), Vector3(0, 0, -sx * 22.0), true)
-		_sph(guard, 0.02, accent, Vector3(sx * 0.13, 0.035, 0), Vector3.ONE, true, 6)
-	_sph(guard, 0.022, blue, Vector3(0, 0, 0.024), Vector3(1, 1, 0.5), true, 8)
-	var bs := GearModel.blade_scale(self)
-	_blade(guard, 0.78 * bs.x, 0.07 * bs.y, 0.022, -0.41 * bs.x)
+	var holder := _pivot(Vector3.ZERO, hand, Vector3(115, 0, 0))
+	var weapon := _pivot(Vector3.ZERO, holder, Vector3(0, -90, 0))
+	WeaponModel.one_hander(self, weapon, _weapon_design("langsverd"), gear.get("vapen", {}))
 
 	# Heater shield strapped to the left forearm.
 	_l_shoulder_pose = 0.05
@@ -815,32 +721,14 @@ func _build_sword_and_shield() -> void:
 	var mount := _pivot(Vector3(-0.07, -0.14, 0.0), _left_elbow,
 		Vector3(-rad_to_deg(_l_shoulder_pose + _l_elbow_pose), 0, 0))
 	var shield := _pivot(Vector3.ZERO, mount, Vector3(0, -78, 0))
-	var w := 0.46
 	# Gear icons: the shield is its own item, separate from the sword.
 	var sword_kept := _in_gear
 	_in_gear = gear.has("skjold")
-	var face: Color = cls.secondary_color
-	if gear.has("skjold"):
-		face = gear["skjold"]["col"]
-		accent = gear["skjold"]["trim"]
-	_box(shield, Vector3(w, 0.4, 0.04), face, Vector3(0, 0.08, 0), Vector3.ZERO, true)
-	_prism(shield, Vector3(w, 0.36, 0.04), face, Vector3(0, -0.3, 0), Vector3(180, 0, 0), true)
-	# Gold rim following the outline.
-	_box(shield, Vector3(w + 0.04, 0.035, 0.055), accent, Vector3(0, 0.28, 0), Vector3.ZERO, true)
-	for sx: float in [-1.0, 1.0]:
-		_box(shield, Vector3(0.035, 0.42, 0.055), accent, Vector3(sx * (w * 0.5 + 0.0), 0.07, 0), Vector3.ZERO, true)
-		var edge := Vector3(sx * w * 0.25, -0.3, 0)
-		var ang := rad_to_deg(atan2(w * 0.5, 0.36))
-		_box(shield, Vector3(0.035, 0.45, 0.055), accent, edge, Vector3(0, 0, -sx * ang), true)
-	# Blue field with a golden sun.
-	_box(shield, Vector3(0.12, 0.62, 0.012), blue, Vector3(0, -0.06, 0.024))
-	_box(shield, Vector3(w - 0.03, 0.1, 0.012), blue, Vector3(0, 0.12, 0.024))
-	_cyl(shield, 0.07, 0.07, 0.02, accent, Vector3(0, 0.12, 0.03), Vector3(90, 0, 0), true, 16)
-	for k in 8:
-		var a := k * 45.0
-		_box(shield, Vector3(0.016, 0.06, 0.012), accent,
-			Vector3(cos(deg_to_rad(a)) * 0.1, 0.12 + sin(deg_to_rad(a)) * 0.1, 0.032), Vector3(0, 0, a - 90.0), true)
-	_sph(shield, 0.03, Color("f6f2e8"), Vector3(0, 0.12, 0.04), Vector3(1, 1, 0.6), true, 8)
+	var e: Dictionary = gear.get("skjold", {})
+	var face: Color = e.get("col", cls.secondary_color)
+	var trim: Color = e.get("trim", accent)
+	var design := str(e.get("design", ""))
+	GearModel.shield_face(self, shield, design if design != "" else "heater", 0.46, face, trim, blue, e)
 	_in_gear = sword_kept
 
 

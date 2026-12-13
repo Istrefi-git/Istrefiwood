@@ -6,6 +6,7 @@ extends RefCounted
 ## character_model.gd apply_class().
 
 const ItemData := preload("res://scripts/data/item_data.gd")
+const GearDesigns := preload("res://scripts/characters/gear_designs.gd")
 
 const SLOTS := ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor", "ring", "vapen"]
 
@@ -52,6 +53,7 @@ static func _entry(item: RefCounted) -> Dictionary:
 	if item.rarity >= ItemData.Rarity.RARE:
 		trim = item.rarity_color().lightened(0.1)
 	return {"id": item.id, "col": col, "trim": trim, "tier": tier, "icon": item.icon,
+		"design": GearDesigns.design_for(item), "level": lvl, "upgrade": int(item.upgrade),
 		"rarity": item.rarity, "glow": item.rarity >= ItemData.Rarity.EPIC or int(item.upgrade) >= 7,
 		"frost": item.effects.has("frost")}
 

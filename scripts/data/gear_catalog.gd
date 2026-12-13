@@ -106,6 +106,27 @@ const CLASS_GEAR := {
 	},
 }
 
+## Phase 11: every tier's weapon has its own shape (gear_designs.gd), so the
+## name follows it: level -> [noun, gear type]. Missing levels keep CLASS_GEAR.
+const TIER_WEAPON_NAMES := {
+	"kriger": {10: ["stridsøks", "Tohåndsøks"], 15: ["storsverd", "Tohåndssverd"], 20: ["stridshammer", "Krigshammer"],
+		25: ["kløyver", "Tohåndssverd"], 30: ["flamberge", "Tohåndssverd"], 35: ["glefe", "Stangvåpen"],
+		40: ["runeklinge", "Tohåndssverd"], 45: ["dobbeløks", "Tohåndsøks"], 50: ["krumsverd", "Tohåndssverd"],
+		55: ["piggkølle", "Tohåndskølle"], 60: ["flammeklinge", "Tohåndssverd"], 65: ["drageklinge", "Tohåndssverd"],
+		70: ["stjerneklinge", "Tohåndssverd"]},
+	"paladin": {15: ["stridskolbe", "Kølle"], 20: ["bredsverd", "Sverd"], 25: ["morgenstjerne", "Kølle"],
+		30: ["vingesverd", "Sverd"], 35: ["krigshammer", "Hammer"], 40: ["solklinge", "Sverd"], 45: ["stridsøks", "Øks"],
+		50: ["korssverd", "Sverd"], 55: ["morgenstjerne", "Kølle"], 60: ["flammesverd", "Sverd"],
+		65: ["dragesverd", "Sverd"], 70: ["stjernesverd", "Sverd"]},
+	"magiker": {10: ["rotstav", "Stav"], 15: ["kulestav", "Stav"], 20: ["krystallstav", "Stav"], 25: ["beinstav", "Stav"],
+		30: ["isspir", "Stav"], 35: ["slangestav", "Stav"], 40: ["septer", "Stav"], 45: ["månestav", "Stav"],
+		50: ["flammestav", "Stav"], 55: ["glasspir", "Stav"], 60: ["solstav", "Stav"], 65: ["skallestav", "Stav"],
+		70: ["stjernestav", "Stav"]},
+	"jeger": {10: ["kortbue", "Bue"], 15: ["jaktbue", "Bue"], 25: ["hornbue", "Bue"], 30: ["isbue", "Bue"],
+		35: ["runebue", "Bue"], 40: ["vingebue", "Bue"], 45: ["beinbue", "Bue"], 50: ["stålbue", "Bue"],
+		55: ["glassbue", "Bue"], 60: ["flammebue", "Bue"], 65: ["dragebue", "Bue"], 70: ["stjernebue", "Bue"]},
+}
+
 ## Frost runes on Frostheim's weapons from level 30 (Ulf: "Våpnene med
 ## frostrunen biter hardere").
 const TIER_WEAPON_EFFECTS := {30: {"frost": 0.05}, 35: {"frost": 0.06}, 40: {"frost": 0.08},
@@ -135,7 +156,8 @@ const NAMED := {
 	"fjellknuseren": {"class": "kriger", "level": 40, "rarity": 4, "name": "Fjellknuseren",
 		"focus": {"attack": 1.18, "max_health": 1.4}, "effects": {"crit": 0.08, "vs": {"kjempe": 0.2, "konstrukt": 0.2}},
 		"color": "d8c8a8",
-		"desc": "Et sverd tungt som en fjellside. Troll og steinvoktere kjenner igjen lyden av det."},
+		"type": "Krigshammer",
+		"desc": "En hammer tung som en fjellside. Troll og steinvoktere kjenner igjen lyden av den."},
 	# Magiker
 	"vinterens_arkanstav": {"class": "magiker", "level": 25, "rarity": 2, "name": "Vinterens arkanstav",
 		"focus": {"max_mana": 1.2}, "effects": {"magic": 0.1, "frost": 0.05}, "color": "c8e8ff",
@@ -306,6 +328,9 @@ static func items() -> Dictionary:
 			var gear: Dictionary = CLASS_GEAR[class_id]
 			for slot: String in gear:
 				var g: Array = gear[slot]
+				if slot == "vapen" and (TIER_WEAPON_NAMES[class_id] as Dictionary).has(level):
+					var w: Array = TIER_WEAPON_NAMES[class_id][level]
+					g = [w[0], w[1], "axe" if str(w[1]).ends_with("øks") or w[1] == "Øks" else g[2]]
 				var d := _base(class_id, slot, level, 1, {})
 				d["name"] = "%s %s" % [tier["word"], g[0]]
 				d["type"] = g[1]
@@ -325,8 +350,8 @@ static func items() -> Dictionary:
 		var g: Array = CLASS_GEAR[class_id]["vapen"]
 		var d := _base(class_id, "vapen", int(n["level"]), int(n["rarity"]), n.get("focus", {}))
 		d["name"] = n["name"]
-		d["type"] = g[1]
-		d["icon"] = g[2]
+		d["type"] = n.get("type", g[1])
+		d["icon"] = n.get("icon", g[2])
 		d["color"] = n["color"]
 		d["desc"] = n["desc"]
 		d["effects"] = (n.get("effects", {}) as Dictionary).duplicate(true)

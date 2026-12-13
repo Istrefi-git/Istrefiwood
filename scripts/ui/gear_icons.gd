@@ -155,7 +155,7 @@ func _build(item: RefCounted, key: String) -> void:
 		var left: Node3D = _model.get("_left_elbow")
 		if left != null:
 			left.visible = false
-	_frame(_model_slot(item), _view(item, cls))
+	_frame(_model_slot(item), _view(item, cls), int(cls.weapon) == 1, int(cls.weapon) == 2)  # STAFF, BOW
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_wait = SETTLE_FRAMES
 
@@ -178,14 +178,15 @@ func _class_for(item: RefCounted) -> Resource:
 ## so they are seen from the side; rings from above.
 func _view(item: RefCounted, cls: Resource) -> Vector2:
 	var slot := _model_slot(item)
-	if slot == "vapen" and int(cls.weapon) in [1, 2]:  # Weapon.STAFF, Weapon.BOW
+	if slot == "vapen":
+		# Weapons are held with their flat to the side (weapon_model.gd).
 		return Vector2(90, 4)
 	if slot == "tilbehor" and str(item.icon) == "ring":
 		return Vector2(15, 60)
 	return VIEW.get(slot, Vector2(25, 6))
 
 
-func _frame(slot: String, view: Vector2) -> void:
+func _frame(slot: String, view: Vector2, staff: bool = false, bow: bool = false) -> void:
 	var yaw := deg_to_rad(view.x)
 	var pitch := deg_to_rad(view.y)
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)).normalized()
@@ -195,23 +196,64 @@ func _frame(slot: String, view: Vector2) -> void:
 		_camera.size = 1.0
 		_camera.look_at_from_position(Vector3(0, 1, 3), Vector3(0, 1, 0))
 		return
+	var centre := _box_centre(points)
+	_camera.look_at_from_position(centre + dir * 5.0, centre, Vector3.UP)
+	# Weapons lie diagonally across the square, head up to the right, like
+	# on a weapon rack. Staffs show their head and the top of the shaft.
+	if slot == "vapen":
+		var basis := _camera.global_transform.basis
+		# The hand holds the grip: the head is the part farthest from it.
+		var hand := centre
+		var elbow: Node3D = _model.get("_left_elbow") if bow else _model.get("_right_elbow")
+		if elbow != null:
+			hand = elbow.global_position
+		var far := centre
+		var best := -1.0
+		for p in points:
+			var d := p - hand
+			var l := d.dot(basis.x) * d.dot(basis.x) + d.dot(basis.y) * d.dot(basis.y)
+			if staff:
+				l = p.y  # the head is the top of the staff, not its far foot
+			if l > best:
+				best = l
+				far = p
+		var axis := far - hand
+		axis -= basis.z * axis.dot(basis.z)
+		axis = axis.normalized()
+		if staff:
+			var lo_t := INF
+			var hi_t := -INF
+			for p in points:
+				var t := (p - centre).dot(axis)
+				lo_t = minf(lo_t, t)
+				hi_t = maxf(hi_t, t)
+			var cut := lerpf(lo_t, hi_t, 0.6)
+			var kept: Array[Vector3] = []
+			for p in points:
+				if (p - centre).dot(axis) >= cut:
+					kept.append(p)
+			if kept.size() >= 8:
+				points = kept
+				centre = _box_centre(points)
+				_camera.look_at_from_position(centre + dir * 5.0, centre, Vector3.UP)
+		var ang := atan2(axis.dot(basis.y), axis.dot(basis.x))
+		_camera.rotate_object_local(Vector3(0, 0, 1), ang - deg_to_rad(45.0))
+	# Fit every corner in the square picture (in camera space).
+	var cam_basis := _camera.global_transform.basis
+	var ext := 0.0
+	for p in points:
+		var d := p - centre
+		ext = maxf(ext, maxf(absf(d.dot(cam_basis.x)), absf(d.dot(cam_basis.y))))
+	_camera.size = maxf(0.05, ext * 2.0 * 1.08)
+
+
+static func _box_centre(points: Array[Vector3]) -> Vector3:
 	var lo := points[0]
 	var hi := points[0]
 	for p in points:
 		lo = lo.min(p)
 		hi = hi.max(p)
-	var centre := (lo + hi) * 0.5
-	_camera.look_at_from_position(centre + dir * 5.0, centre, Vector3.UP)
-	# Weapons lie diagonally across the square, like on a weapon rack.
-	if slot == "vapen":
-		_camera.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(-38.0))
-	# Fit every corner in the square picture (in camera space).
-	var basis := _camera.global_transform.basis
-	var ext := 0.0
-	for p in points:
-		var d := p - centre
-		ext = maxf(ext, maxf(absf(d.dot(basis.x)), absf(d.dot(basis.y))))
-	_camera.size = maxf(0.05, ext * 2.0 * 1.12)
+	return (lo + hi) * 0.5
 
 
 ## Corners of every visible mesh of the model, in world space.
@@ -221,10 +263,14 @@ func _collect(node: Node, out: Array[Vector3]) -> void:
 			continue
 		if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
 			var mi := child as MeshInstance3D
-			var box := mi.get_aabb()
 			var xf := mi.global_transform
-			for i in 8:
-				out.append(xf * box.get_endpoint(i))
+			# Real vertices (not box corners), so long merged parts like a
+			# staff do not stretch the frame around empty space.
+			for si in mi.mesh.get_surface_count():
+				var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+				var step := maxi(1, verts.size() / 400)
+				for i in range(0, verts.size(), step):
+					out.append(xf * verts[i])
 		_collect(child, out)
 
 
