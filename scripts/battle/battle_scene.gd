@@ -20,6 +20,7 @@ const MonsterRegistry := preload("res://scripts/data/monster_registry.gd")
 const CharacterClass := preload("res://scripts/data/character_class.gd")
 const StatusEffects := preload("res://scripts/battle/status_effects.gd")
 const Combatant := preload("res://scripts/battle/combatant.gd")
+const PropFactory := preload("res://scripts/world/prop_factory.gd")
 
 const PLAYER_HOME := Vector3(-2.5, 0, 0.3)
 const ENEMY_HOME := Vector3(2.5, 0, 0.0)
@@ -216,6 +217,8 @@ func _ready() -> void:
 	arena.set_script(BattleArena)
 	add_child(arena)
 	arena.call("build", monster.is_boss, str(GameState.pending_battle.get("arena", "forest")))
+	# Phase 11: one faceted, wind-swayed mesh for the backdrop (fewer draw calls).
+	PropFactory.merge_static_meshes(arena)
 
 	_build_fighters()
 	_build_camera()

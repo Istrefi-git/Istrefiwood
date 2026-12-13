@@ -22,19 +22,19 @@ const RANDOM_SEED := 20261205
 ## pos (x, z), rotation in degrees (0 = door faces +Z), size (width, depth, wall height).
 ## Phase 9: every house has its own style and extras (house_builder.gd).
 const HOUSES := [
-	{"pos": Vector2(-8.0, -8.0), "rot": 0.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e3c3", "roof": "c8553d", "shutter": "3d6e8f",
+	{"pos": Vector2(-8.0, -8.0), "rot": 0.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e3c3", "roof": "a4533b", "shutter": "3d6e8f",
 		"style": "timber", "icon": "sverd", "sign": "Torsteins våpen", "barrel": true},
-	{"pos": Vector2(-15.5, -8.5), "rot": 0.0, "size": Vector3(4.5, 4.5, 2.6), "wall": "b8b0a2", "roof": "3f6fb5", "shutter": "b5462f",
+	{"pos": Vector2(-15.5, -8.5), "rot": 0.0, "size": Vector3(4.5, 4.5, 2.6), "wall": "b8b0a2", "roof": "4f6375", "shutter": "b5462f",
 		"style": "stone", "icon": "skjold", "sign": "Ragnas rustninger"},
-	{"pos": Vector2(8.5, -9.0), "rot": 0.0, "size": Vector3(6.0, 5.0, 3.6), "wall": "f1dcb5", "roof": "d9822b", "shutter": "2f6b3a",
+	{"pos": Vector2(8.5, -9.0), "rot": 0.0, "size": Vector3(6.0, 5.0, 3.6), "wall": "f1dcb5", "roof": "9c6a3a", "shutter": "2f6b3a",
 		"style": "jetty", "icon": "krus", "sign": "Den gylne kjelen", "balcony": true, "lit": 0.5},
-	{"pos": Vector2(16.0, -9.0), "rot": 0.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "c9bfae", "roof": "2f8f83", "shutter": "c8553d",
+	{"pos": Vector2(16.0, -9.0), "rot": 0.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "c9bfae", "roof": "466d63", "shutter": "c8553d",
 		"style": "stone", "icon": "flaske", "sign": "Livs urter", "barrel": true},
-	{"pos": Vector2(8.5, 9.0), "rot": 180.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e6cf", "roof": "8e5bb5", "shutter": "d9822b",
+	{"pos": Vector2(8.5, 9.0), "rot": 180.0, "size": Vector3(5.0, 4.5, 2.8), "wall": "f3e6cf", "roof": "6d5872", "shutter": "d9822b",
 		"style": "timber", "woodpile": true},
-	{"pos": Vector2(-8.5, 9.0), "rot": 180.0, "size": Vector3(4.8, 4.8, 2.8), "wall": "efe2c8", "roof": "5c9e48", "shutter": "8e5bb5",
+	{"pos": Vector2(-8.5, 9.0), "rot": 180.0, "size": Vector3(4.8, 4.8, 2.8), "wall": "efe2c8", "roof": "5e7a44", "shutter": "8e5bb5",
 		"style": "timber", "dormer": true, "barrel": true},
-	{"pos": Vector2(-16.0, 9.0), "rot": 180.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "f0e4cc", "roof": "b04a3a", "shutter": "3f6fb5",
+	{"pos": Vector2(-16.0, 9.0), "rot": 180.0, "size": Vector3(4.2, 4.2, 2.6), "wall": "f0e4cc", "roof": "8f4636", "shutter": "3f6fb5",
 		"style": "jetty", "woodpile": true},
 ]
 

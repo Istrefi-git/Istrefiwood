@@ -18,6 +18,8 @@ uniform float wind = 1.0;
 uniform vec3 sky_tint : source_color = vec3(1.0, 0.97, 0.9);
 uniform vec3 under_tint : source_color = vec3(0.86, 0.9, 1.0);
 uniform float see_radius = 1.4;
+// Phase 11: faceted low-poly shading (each triangle lit as one flat face).
+uniform float facet = 1.0;
 global uniform vec3 see_cam;
 global uniform vec3 see_target;
 
@@ -72,11 +74,23 @@ void fragment() {
 			}
 		}
 	}
+	// Flat face normals from the screen-space derivatives of the position,
+	// turned towards the camera.
+	vec3 flat_view = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (dot(flat_view, -VERTEX) < 0.0) {
+		flat_view = -flat_view;
+	}
+	NORMAL = normalize(mix(NORMAL, flat_view, facet));
+	vec3 flat_world = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
+	if (dot(flat_world, CAMERA_POSITION_WORLD - world_pos) < 0.0) {
+		flat_world = -flat_world;
+	}
+	vec3 wn = normalize(mix(world_normal, flat_world, facet));
 	vec3 c = COLOR.rgb;
 	// Large soft blotches plus fine grain, so big faces never look flat.
 	float n = noise3(world_pos * 0.9) * 0.55 + noise3(world_pos * 4.3) * 0.3 + noise3(world_pos * 13.0) * 0.15;
 	c *= 1.0 + (n - 0.5) * 2.0 * grain;
-	float up = world_normal.y;
+	float up = wn.y;
 	c *= mix(under_tint, sky_tint, smoothstep(-0.6, 0.8, up));
 	ALBEDO = c;
 	ROUGHNESS = 0.82;

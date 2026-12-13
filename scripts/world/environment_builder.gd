@@ -36,7 +36,7 @@ static func build(parent: Node) -> void:
 	env.fog_density = 0.0032
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
+	env.adjustment_saturation = 0.98
 	env.adjustment_contrast = 1.12
 	env.adjustment_brightness = 1.0
 

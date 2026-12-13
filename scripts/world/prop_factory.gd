@@ -122,6 +122,91 @@ static func _pick(rng: RandomNumberGenerator, colors: Array) -> Color:
 
 
 # -----------------------------------------------------------------------------
+# Phase 11: low-poly nature shapes (faceted by world_static.gdshader)
+# -----------------------------------------------------------------------------
+
+static var _shape_cache: Dictionary = {}
+
+
+static func _hash3(v: Vector3, variant: int) -> float:
+	var d := v.x * 12.9898 + v.y * 78.233 + v.z * 37.719 + float(variant) * 17.17
+	return fposmod(sin(d) * 43758.5453, 1.0)
+
+
+## A unit-diameter sphere with its vertices pushed in and out, for crowns,
+## bushes and boulders. Shared vertices move together, so the surface stays
+## closed. Cached per (segments, variant, jitter).
+static func lumpy_sphere(segments: int, variant: int, jitter: float = 0.16) -> ArrayMesh:
+	var key := "lumpy|%d|%d|%.2f" % [segments, variant % 6, jitter]
+	if _shape_cache.has(key):
+		return _shape_cache[key]
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = segments
+	sm.rings = maxi(3, segments / 2)
+	var arrays := sm.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in verts.size():
+		var v := verts[i]
+		var k := Vector3(snappedf(v.x, 0.002), snappedf(v.y, 0.002), snappedf(v.z, 0.002))
+		verts[i] = v * (1.0 + (_hash3(k, variant % 6) - 0.5) * 2.0 * jitter)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shape_cache[key] = mesh
+	return mesh
+
+
+## A drooping pine tier: a cone whose rim alternates long and short points
+## (a jagged, needly edge), with a shallow underside. Unit radius and height.
+static func jagged_cone(points: int, variant: int) -> ArrayMesh:
+	var key := "cone|%d|%d" % [points, variant % 4]
+	if _shape_cache.has(key):
+		return _shape_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var apex := Vector3(0, 0.5, 0)
+	var under := Vector3(0, -0.3, 0)
+	var ring: Array[Vector3] = []
+	for i in points * 2:
+		var a := TAU * i / (points * 2) + float(variant % 4) * 0.4
+		var tip := i % 2 == 0
+		var r := 1.0 if tip else 0.7
+		r *= 1.0 + (_hash3(Vector3(i, variant, 1), variant) - 0.5) * 0.16
+		ring.append(Vector3(cos(a) * r, -0.5 if tip else -0.36, sin(a) * r))
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_face(st, apex, a, b, Vector3.UP)
+		_face(st, under, b, a, Vector3.DOWN)
+	st.generate_normals()
+	var mesh := st.commit()
+	_shape_cache[key] = mesh
+	return mesh
+
+
+## Adds a triangle wound so its front faces `outward` (Godot: clockwise).
+static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3) -> void:
+	var n := (b - a).cross(c - a)
+	var centre := (a + b + c) / 3.0
+	var out := outward if outward.y != 0.0 else centre
+	if n.dot(out + centre * 0.001) > 0.0:
+		var t := b
+		b = c
+		c = t
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
+
+
+static func add_lumpy(parent: Node3D, rng: RandomNumberGenerator, radius: float, color: Color, pos: Vector3,
+		squash: Vector3 = Vector3.ONE, segments: int = 7, jitter: float = 0.16) -> MeshInstance3D:
+	return add_mesh(parent, lumpy_sphere(segments, rng.randi() % 6, jitter), color, pos,
+		Vector3(0, rng.randf() * 360.0, 0), squash * radius * 2.0)
+
+
+# -----------------------------------------------------------------------------
 # Houses
 # -----------------------------------------------------------------------------
 
@@ -215,8 +300,8 @@ static func _oak(rng: RandomNumberGenerator, simple: bool, fruit: bool) -> Node3
 		var y := crown_y + (0.75 * s if i == 0 else rng.randf_range(-0.15, 0.35) * s)
 		var r := rng.randf_range(0.62, 0.85) * s
 		var col := base.darkened(0.12) if y < crown_y + 0.2 * s else base.lightened(0.04)
-		add_sphere(tree, r, col, Vector3(cos(a) * ring, y, sin(a) * ring), Vector3(1.0, 0.82, 1.0), 7)
-	add_sphere(tree, 0.7 * s, base.lightened(0.12), Vector3(rng.randf_range(-0.2, 0.2) * s, crown_y + 1.05 * s, rng.randf_range(-0.2, 0.2) * s), Vector3(1.0, 0.8, 1.0), 7)
+		add_lumpy(tree, rng, r, col, Vector3(cos(a) * ring, y, sin(a) * ring), Vector3(1.0, 0.82, 1.0))
+	add_lumpy(tree, rng, 0.7 * s, base.lightened(0.12), Vector3(rng.randf_range(-0.2, 0.2) * s, crown_y + 1.05 * s, rng.randf_range(-0.2, 0.2) * s), Vector3(1.0, 0.8, 1.0))
 	if fruit:
 		var fc := _pick(rng, [Color("e63946"), Color("ffb4c8"), Color("ffd166"), Color("f8f4ff")])
 		for i in 8:
@@ -240,7 +325,7 @@ static func _birch(rng: RandomNumberGenerator, simple: bool) -> Node3D:
 	for i in (3 if simple else 6):
 		var a := rng.randf() * TAU
 		var y := trunk_h * 0.65 + rng.randf_range(0.0, 1.3) * s
-		add_sphere(tree, rng.randf_range(0.42, 0.6) * s, base.lightened(rng.randf_range(-0.08, 0.1)),
+		add_lumpy(tree, rng, rng.randf_range(0.42, 0.6) * s, base.lightened(rng.randf_range(-0.08, 0.1)),
 			Vector3(cos(a) * 0.45 * s, y, sin(a) * 0.45 * s), Vector3(1, 1.15, 1), 6)
 	add_cylinder_collider(tree, 0.3 * s, 2.2, Vector3(0, 1.1, 0))
 	return mark_sway(tree, trunk_h + 1.3 * s)
@@ -253,7 +338,7 @@ static func _poplar(rng: RandomNumberGenerator) -> Node3D:
 	add_cylinder(tree, 0.12 * s, 0.22 * s, 1.2 * s, Color("6a4a30"), Vector3(0, 0.6 * s, 0), 6)
 	var base := _leaf_color(rng).darkened(0.05)
 	for i in 4:
-		add_sphere(tree, (0.75 - i * 0.12) * s, base.lightened(i * 0.05), Vector3(0, 1.6 * s + i * 0.9 * s, 0), Vector3(1, 1.7, 1), 7)
+		add_lumpy(tree, rng, (0.75 - i * 0.12) * s, base.lightened(i * 0.05), Vector3(0, 1.6 * s + i * 0.9 * s, 0), Vector3(1, 1.7, 1))
 	add_cylinder_collider(tree, 0.35 * s, 2.2, Vector3(0, 1.1, 0))
 	return mark_sway(tree, 5.0 * s)
 
@@ -271,8 +356,8 @@ static func create_pine_tree(rng: RandomNumberGenerator) -> Node3D:
 		var r := (1.45 - i * 0.25) * s
 		var h := (1.0 - i * 0.05) * s
 		var y := trunk_h * 0.75 + i * 0.68 * s + h * 0.5
-		add_cylinder(tree, r * 0.92, r * 0.98, 0.14 * s, color.darkened(0.22), Vector3(0, y - h * 0.5 + 0.05, 0), 8)
-		add_cylinder(tree, 0.0, r, h, color.lightened(i * 0.035), Vector3(0, y, 0), 8, Vector3(0, i * 22.0, 0))
+		var tier := jagged_cone(7 if i < 3 else 6, rng.randi())
+		add_mesh(tree, tier, color.lightened(i * 0.035), Vector3(0, y, 0), Vector3(0, rng.randf() * 360.0, 0), Vector3(r, h, r))
 	add_cylinder(tree, 0.0, 0.22 * s, 0.6 * s, color.lightened(0.18), Vector3(0, trunk_h * 0.75 + tiers * 0.68 * s + 0.35 * s, 0), 6)
 	add_cylinder_collider(tree, 0.4 * s, 2.2, Vector3(0, 1.1, 0))
 	return mark_sway(tree, trunk_h + tiers * 0.7 * s + 0.6)
@@ -288,8 +373,8 @@ static func create_bush(rng: RandomNumberGenerator, with_collision: bool = false
 		var a := float(i) / n * TAU
 		var ring := 0.0 if i == 0 else 0.38 * s
 		var y := (0.42 if i == 0 else 0.3) * s
-		add_sphere(bush, rng.randf_range(0.36, 0.5) * s, color.lightened(0.1) if i == 0 else color.darkened(rng.randf_range(0.0, 0.12)),
-			Vector3(cos(a) * ring, y, sin(a) * ring), Vector3(1, 0.85, 1), 7)
+		add_lumpy(bush, rng, rng.randf_range(0.36, 0.5) * s, color.lightened(0.1) if i == 0 else color.darkened(rng.randf_range(0.0, 0.12)),
+			Vector3(cos(a) * ring, y, sin(a) * ring), Vector3(1, 0.85, 1), 6, 0.2)
 	if rng.randf() < 0.45:
 		var berry := _pick(rng, [Color("ff5d73"), Color("ffffff"), Color("ffd166"), Color("b388ff")])
 		for i in 7:
@@ -303,16 +388,16 @@ static func create_bush(rng: RandomNumberGenerator, with_collision: bool = false
 static func create_rock(rng: RandomNumberGenerator, size: float = 1.0, with_collision: bool = true) -> Node3D:
 	var rock := Node3D.new()
 	rock.name = "Rock"
-	var color := _pick(rng, [Color("8f8c87"), Color("a19d96"), Color("7d7a76")])
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.5
-	mesh.height = 1.0
-	mesh.radial_segments = 6
-	mesh.rings = 3
+	var color := _pick(rng, [Color("8f8c87"), Color("a19d96"), Color("7d7a76"), Color("8a8478")])
+	var mesh := lumpy_sphere(6, rng.randi() % 6, 0.24)
 	var sc := Vector3(rng.randf_range(0.9, 1.4), rng.randf_range(0.55, 0.85), rng.randf_range(0.8, 1.2)) * size
 	add_mesh(rock, mesh, color, Vector3(0, sc.y * 0.3, 0), Vector3(0, rng.randf() * 360.0, rng.randf_range(-8, 8)), sc)
+	# A cap of moss on some of the stones.
+	if rng.randf() < 0.4:
+		add_mesh(rock, lumpy_sphere(6, rng.randi() % 6, 0.2), Color("5d7a3a").lerp(color, 0.2),
+			Vector3(0, sc.y * 0.52, 0), Vector3(0, rng.randf() * 360.0, 0), Vector3(sc.x * 0.75, sc.y * 0.3, sc.z * 0.75))
 	if rng.randf() < 0.5:
-		add_mesh(rock, mesh, color.darkened(0.1), Vector3(sc.x * 0.45, sc.y * 0.15, sc.z * 0.2),
+		add_mesh(rock, lumpy_sphere(5, rng.randi() % 6, 0.25), color.darkened(0.1), Vector3(sc.x * 0.45, sc.y * 0.15, sc.z * 0.2),
 			Vector3(0, rng.randf() * 360.0, 0), sc * 0.5)
 	if with_collision and size > 0.6:
 		add_cylinder_collider(rock, 0.5 * maxf(sc.x, sc.z), 1.0, Vector3(0, 0.5, 0))

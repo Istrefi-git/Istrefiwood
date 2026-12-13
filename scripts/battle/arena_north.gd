@@ -57,8 +57,8 @@ func _flat_ground(color: Color, size: float = 80.0) -> void:
 
 ## The circle the fighters stand on.
 func _floor_circle(edge: Color, inner: Color) -> void:
-	PropFactory.add_cylinder(self, 5.6, 5.6, 0.03, edge, Vector3(0, 0.015, 0), 40)
-	PropFactory.add_cylinder(self, 5.0, 5.0, 0.04, inner, Vector3(0, 0.02, 0), 40)
+	PropFactory.add_cylinder(self, 5.6, 5.6, 0.03, edge, Vector3(0, 0.015, 0), 40).add_to_group(PropFactory.DYNAMIC_GROUP)
+	PropFactory.add_cylinder(self, 5.0, 5.0, 0.04, inner, Vector3(0, 0.02, 0), 40).add_to_group(PropFactory.DYNAMIC_GROUP)
 
 
 ## Points in a horseshoe behind and beside the fighters (camera side open).

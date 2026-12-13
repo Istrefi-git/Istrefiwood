@@ -85,9 +85,9 @@ func _ground_for_theme() -> void:
 		ground.mesh = plane
 		var mat := ShaderMaterial.new()
 		mat.shader = GrassShader
-		mat.set_shader_parameter("color_dark", Color(0.22, 0.42, 0.16))
-		mat.set_shader_parameter("color_mid", Color(0.31, 0.53, 0.2))
-		mat.set_shader_parameter("color_light", Color(0.43, 0.61, 0.25))
+		mat.set_shader_parameter("color_dark", Color(0.23, 0.38, 0.16))
+		mat.set_shader_parameter("color_mid", Color(0.32, 0.47, 0.2))
+		mat.set_shader_parameter("color_light", Color(0.44, 0.55, 0.26))
 		mat.set_shader_parameter("color_dry", Color(0.62, 0.6, 0.3))
 		ground.material_override = mat
 		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

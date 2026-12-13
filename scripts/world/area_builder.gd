@@ -90,7 +90,7 @@ func _environment(bg: Color, ambient: Color, ambient_energy: float, fog: Color, 
 		env.fog_light_color = fog
 		env.fog_density = fog_density
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 1.0
 	env.adjustment_contrast = 1.1
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env

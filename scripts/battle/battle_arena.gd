@@ -43,8 +43,8 @@ func _build_ground(boss: bool) -> void:
 	add_child(ground)
 	# Trodden dirt circle where the fighters stand.
 	var dirt := Color("8a6a45") if boss else Color("b08d5e")
-	PropFactory.add_cylinder(self, 5.6, 5.6, 0.03, dirt.darkened(0.15), Vector3(0, 0.015, 0), 40)
-	PropFactory.add_cylinder(self, 5.0, 5.0, 0.04, dirt, Vector3(0, 0.02, 0), 40)
+	PropFactory.add_cylinder(self, 5.6, 5.6, 0.03, dirt.darkened(0.15), Vector3(0, 0.015, 0), 40).add_to_group(PropFactory.DYNAMIC_GROUP)
+	PropFactory.add_cylinder(self, 5.0, 5.0, 0.04, dirt, Vector3(0, 0.02, 0), 40).add_to_group(PropFactory.DYNAMIC_GROUP)
 	# Stepping stones around the edge.
 	for i in 14:
 		var a := TAU * i / 14.0 + _rng.randf_range(-0.1, 0.1)

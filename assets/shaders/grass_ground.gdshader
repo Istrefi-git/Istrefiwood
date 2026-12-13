@@ -1,10 +1,10 @@
 shader_type spatial;
 // Stylized grass ground: soft multi-octave colour variation in world space.
 
-uniform vec3 color_dark : source_color = vec3(0.24, 0.45, 0.17);
-uniform vec3 color_mid : source_color = vec3(0.34, 0.57, 0.21);
-uniform vec3 color_light : source_color = vec3(0.43, 0.62, 0.25);
-uniform vec3 color_dry : source_color = vec3(0.6, 0.64, 0.31);
+uniform vec3 color_dark : source_color = vec3(0.25, 0.4, 0.17);
+uniform vec3 color_mid : source_color = vec3(0.35, 0.5, 0.22);
+uniform vec3 color_light : source_color = vec3(0.45, 0.56, 0.27);
+uniform vec3 color_dry : source_color = vec3(0.6, 0.6, 0.34);
 
 varying vec3 world_pos;
 
