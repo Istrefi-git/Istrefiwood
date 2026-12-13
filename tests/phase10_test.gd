@@ -765,3 +765,20 @@ func _test_economy_and_slots() -> void:
 	var sum_two: float = float(ItemRegistry.find("kriger_ring_30").bonus("max_health") + ItemRegistry.find("kriger_tilbehor_30").bonus("max_health"))
 	var old_share: float = GearBudget.full_set("kriger", 30, 1)["max_health"] * 0.13
 	check(absf(sum_two - old_share) < 4.0, "Ring og amulett: sammen gir de like mye som det gamle tilbehøret (%.0f mot %.0f)" % [sum_two, old_share])
+
+	# Weapons and armour can also be bought with gold coins, at a steep price.
+	var sword: RefCounted = ItemRegistry.find("kriger_vapen_45")
+	var low: RefCounted = ItemRegistry.find("kriger_vapen_20")
+	check(ShopCatalog.coin_price(low) >= 5 and ShopCatalog.coin_price(sword) > ShopCatalog.coin_price(low) * 2,
+		"Gull for utstyr: dyrt og dyrere jo høyere nivå (%d og %d gullmynter)" % [ShopCatalog.coin_price(low), ShopCatalog.coin_price(sword)])
+	var buyer := _hero("kriger", 50)
+	buyer.inventory.entries.clear()
+	buyer.gold = 100000
+	buyer.gold_coins = 0
+	check(ShopCatalog.buy_block_reason(buyer, "kriger_vapen_45", "glodhavn_vapen", true).contains("gullmynter"), "Gull for utstyr: uten gullmynter går det ikke")
+	buyer.gold_coins = ShopCatalog.coin_price(sword)
+	var silver_kept: int = buyer.gold
+	check(ShopCatalog.buy(buyer, "kriger_vapen_45", "glodhavn_vapen", true) == "" and buyer.gold_coins == 0 and buyer.gold == silver_kept,
+		"Gull for utstyr: betalt med gullmynter, sølvet urørt")
+	check(ShopCatalog.buy(buyer, "kriger_vapen_50", "glodhavn_vapen") == "" and buyer.gold < silver_kept, "Gull for utstyr: kjøp med sølv virker som før")
+	check(ShopCatalog.buy_block_reason(buyer, "helsedrikk", "frostheim_alkymist", true).contains("sølv"), "Gull for utstyr: drikker kan bare kjøpes med sølv")

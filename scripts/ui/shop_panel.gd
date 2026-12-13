@@ -157,8 +157,11 @@ func _fill_buy(c: RefCounted) -> void:
 		else:
 			var affordable := ShopCatalog.can_afford(c, item)
 			var price_text := Currency.gold_text(price) if ShopCatalog.costs_gold(item) else Currency.silver_text(price)
-			_row(item, 1, price_text, "Kjøp", reason == "", _buy.bind(id),
-				Color("ffe27a") if ShopCatalog.costs_gold(item) and affordable else (Color("ffd76a") if affordable else Color("ff8a7a")))
+			var gold_option: bool = item.is_equipment() and item.gold_price <= 0
+			_row(item, 1, price_text, "Kjøp", reason == "", _buy.bind(id, false),
+				Color("ffe27a") if ShopCatalog.costs_gold(item) and affordable else (Color("ffd76a") if affordable else Color("ff8a7a")),
+				false, _buy.bind(id, true) if gold_option else Callable(), ShopCatalog.coin_price(item) if gold_option else 0,
+				ShopCatalog.buy_block_reason(c, id, _shop_id, true) == "")
 			if reason != "" and affordable:
 				_label(_list, "     " + reason, 13, Color("ffb08a"))
 		shown += 1
@@ -184,7 +187,8 @@ func _fill_sell(c: RefCounted) -> void:
 
 ## One ware: icon, name and details, price and the button.
 func _row(item: RefCounted, count: int, price_text: String, verb: String, enabled: bool, action: Callable,
-		price_color: Color, locked: bool = false) -> void:
+		price_color: Color, locked: bool = false, gold_action: Callable = Callable(), gold_cost: int = 0,
+		gold_enabled: bool = false) -> void:
 	var c := _character()
 	var panel := PanelContainer.new()
 	var style := UIStyle.panel(Color(0.07, 0.055, 0.045, 0.9), Color(item.rarity_color(), 0.25 if locked else 0.55), 10, 1)
@@ -237,6 +241,14 @@ func _row(item: RefCounted, count: int, price_text: String, verb: String, enable
 	b.disabled = not enabled
 	b.pressed.connect(action)
 	row.add_child(b)
+	if gold_cost > 0:
+		# Gear can also be bought with gold coins (steep price).
+		var g := UIStyle.make_button("%d gull" % gold_cost, false, 14, Vector2(78, 44))
+		g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		g.disabled = not gold_enabled
+		g.tooltip_text = "Kjøp med gullmynter"
+		g.pressed.connect(gold_action)
+		row.add_child(g)
 
 
 ## "Bedre enn det du har på: +12 Angrep, +30 Helse" (or "Svakere ...").
@@ -258,29 +270,32 @@ func _compare_short(item: RefCounted, worn: RefCounted) -> String:
 
 
 ## Asks first: "Kjøpe X for N gull?" with the gold before and after.
-func _buy(item_id: String) -> void:
+func _buy(item_id: String, with_gold: bool = false) -> void:
 	var c := _character()
 	var item: RefCounted = ItemRegistry.find(item_id)
-	var reason := ShopCatalog.buy_block_reason(c, item_id, _shop_id)
+	var reason := ShopCatalog.buy_block_reason(c, item_id, _shop_id, with_gold)
 	if reason != "":
 		_flash(reason)
 		return
-	var price := ShopCatalog.price(item)
+	var price := ShopCatalog.price(item, with_gold)
+	var coins := ShopCatalog.costs_gold(item, with_gold)
 	var lines: Array = [[item.display_name, item.rarity_color().lightened(0.15)],
-		"Pris: %s" % (Currency.gold_text(price) if ShopCatalog.costs_gold(item) else Currency.silver_text(price)),
-		["Du har %s, etterpå %s." % [Currency.gold_text(c.gold_coins) if ShopCatalog.costs_gold(item) else Currency.silver_text(c.gold),
-			Currency.gold_text(c.gold_coins - price) if ShopCatalog.costs_gold(item) else Currency.silver_text(c.gold - price)], Color(1, 1, 1, 0.7)]]
+		"Pris: %s" % (Currency.gold_text(price) if coins else Currency.silver_text(price)),
+		["Du har %s, etterpå %s." % [Currency.gold_text(c.gold_coins) if coins else Currency.silver_text(c.gold),
+			Currency.gold_text(c.gold_coins - price) if coins else Currency.silver_text(c.gold - price)], Color(1, 1, 1, 0.7)]]
+	if coins and item.gold_price <= 0:
+		lines.append(["Gullmynter er svært sjeldne. Er du sikker?", Color("ffd76a")])
 	if item.is_equipment():
 		var block := Equipment.block_reason(item, c.class_id, c.level)
 		if block != "":
 			lines.append([block, Color("ff9a8a")])
-	ConfirmDialog.ask(self, "Kjøpe?", lines, "Kjøp", _do_buy.bind(item_id))
+	ConfirmDialog.ask(self, "Kjøpe?", lines, "Kjøp", _do_buy.bind(item_id, with_gold))
 
 
-func _do_buy(item_id: String) -> void:
+func _do_buy(item_id: String, with_gold: bool = false) -> void:
 	var c := _character()
 	var item: RefCounted = ItemRegistry.find(item_id)
-	var reason := ShopCatalog.buy(c, item_id, _shop_id)
+	var reason := ShopCatalog.buy(c, item_id, _shop_id, with_gold)
 	if reason != "":
 		_flash(reason)
 		return

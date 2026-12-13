@@ -128,19 +128,38 @@ static func craft_max(shop_id: String) -> int:
 	return int(info(shop_id).get("craft_max", 99))
 
 
-static func price(item: RefCounted) -> int:
+## Weapons and armour can also be bought with gold coins, at a steep price
+## (about 8 coins at level 20, 26 at level 45, 48 at level 70).
+const GOLD_GEAR_POWER := 1.4
+const GOLD_GEAR_DIVISOR := 8.0
+
+
+## The price in gold coins: fixed for exclusive wares, a formula for gear
+## in the shops, 0 = cannot be bought with gold.
+static func coin_price(item: RefCounted) -> int:
 	if item.gold_price > 0:
 		return item.gold_price
+	if item.is_equipment():
+		return maxi(3, ceili(pow(float(item.level_required), GOLD_GEAR_POWER) / GOLD_GEAR_DIVISOR))
+	return 0
+
+
+## The price in silver, or in gold coins when `with_gold` (or an exclusive ware).
+static func price(item: RefCounted, with_gold: bool = false) -> int:
+	if with_gold or item.gold_price > 0:
+		return coin_price(item)
 	return maxi(1, int(item.value))
 
 
-## True when the ware is paid for with gold coins (exclusive wares).
-static func costs_gold(item: RefCounted) -> bool:
-	return item != null and item.gold_price > 0
+## True when the ware is paid for with gold coins.
+static func costs_gold(item: RefCounted, with_gold: bool = false) -> bool:
+	return item != null and (with_gold or item.gold_price > 0)
 
 
-static func can_afford(character: RefCounted, item: RefCounted) -> bool:
-	return character.gold_coins >= price(item) if costs_gold(item) else character.gold >= price(item)
+static func can_afford(character: RefCounted, item: RefCounted, with_gold: bool = false) -> bool:
+	if costs_gold(item, with_gold):
+		return character.gold_coins >= price(item, with_gold)
+	return character.gold >= price(item)
 
 
 static func sell_price(item: RefCounted) -> int:
@@ -151,7 +170,7 @@ static func sell_price(item: RefCounted) -> int:
 
 ## Why this cannot be bought now ("" = it can). `shop_id` adds the shop's
 ## level lock.
-static func buy_block_reason(character: RefCounted, item_id: String, shop_id: String = "") -> String:
+static func buy_block_reason(character: RefCounted, item_id: String, shop_id: String = "", with_gold: bool = false) -> String:
 	var item: RefCounted = ItemRegistry.find(item_id)
 	if item == null:
 		return "Det finnes ikke."
@@ -159,8 +178,10 @@ static func buy_block_reason(character: RefCounted, item_id: String, shop_id: St
 		return "Låses opp på nivå %d." % unlock_level(shop_id, item_id)
 	if item.category == "oppskrift" and character.knows_all_taught(item.recipe):
 		return "Du kan allerede denne oppskriften."
-	if not can_afford(character, item):
-		return "Du har ikke nok gullmynter." if costs_gold(item) else "Du har ikke nok sølv."
+	if with_gold and coin_price(item) <= 0:
+		return "Dette kan bare kjøpes med sølv."
+	if not can_afford(character, item, with_gold):
+		return "Du har ikke nok gullmynter." if costs_gold(item, with_gold) else "Du har ikke nok sølv."
 	if item_id == character.HEALTH_POTION_ID and character.potions >= character.MAX_POTIONS:
 		return "Du kan ikke bære flere helsedrikker."
 	if character.inventory.space_for(item_id) <= 0:
@@ -170,22 +191,23 @@ static func buy_block_reason(character: RefCounted, item_id: String, shop_id: St
 
 ## Buys one. Returns "" or the reason it failed. Saves at once, so the
 ## purchase can never be undone or doubled by loading.
-static func buy(character: RefCounted, item_id: String, shop_id: String = "") -> String:
-	var reason := buy_block_reason(character, item_id, shop_id)
+static func buy(character: RefCounted, item_id: String, shop_id: String = "", with_gold: bool = false) -> String:
+	var reason := buy_block_reason(character, item_id, shop_id, with_gold)
 	if reason != "":
 		return reason
 	var item: RefCounted = ItemRegistry.find(item_id)
 	# Pay first (it can only fail if the gold is short, checked above), then
 	# deliver; if the bag refuses after all, the gold goes straight back.
-	var with_gold := costs_gold(item)
-	var paid: bool = character.spend_gold_coins(price(item)) if with_gold else character.spend_gold(price(item))
+	var coins := costs_gold(item, with_gold)
+	var cost := price(item, with_gold)
+	var paid: bool = character.spend_gold_coins(cost) if coins else character.spend_gold(cost)
 	if not paid:
-		return "Du har ikke nok gullmynter." if with_gold else "Du har ikke nok sølv."
+		return "Du har ikke nok gullmynter." if coins else "Du har ikke nok sølv."
 	if character.inventory.add(item_id, 1) != 1:
-		if with_gold:
-			character.add_gold_coins(price(item))
+		if coins:
+			character.add_gold_coins(cost)
 		else:
-			character.add_gold(price(item))
+			character.add_gold(cost)
 		return "Sekken er full."
 	return ""
 
