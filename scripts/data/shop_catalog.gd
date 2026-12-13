@@ -56,7 +56,7 @@ const SHOPS := {
 		"slots": ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold"], "levels": [20, 25, 30, 35, 40]},
 	"frostheim_smed": {"title": "Brages smie", "greeting": "Skjold, ringer og amuletter. Jeg smir og oppgraderer også.",
 		"items": ["jernmalm", "treverk", "laer", "forsterket_stal", ["oppskrift_brages_smiebok", 30]],
-		"slots": ["skjold", "tilbehor"], "levels": [20, 25, 30, 35, 40], "station": "smed", "craft_max": 99},
+		"slots": ["skjold", "tilbehor", "ring"], "levels": [20, 25, 30, 35, 40], "station": "smed", "craft_max": 99},
 	"frostheim_alkymist": {"title": "Solveigs urter", "greeting": "Drikker for kropp og sinn, og eliksirer for de modige.",
 		"items": ["helsedrikk", "manadrikk", "helsedrikk_stor", "manadrikk_stor", "styrkeeliksir", "jerneliksir",
 			"vindeliksir", ["helsedrikk_overlegen", 25], ["manadrikk_overlegen", 25], ["oppskrift_solveigs_eliksirbok", 20]],
@@ -68,10 +68,11 @@ const SHOPS := {
 		"items": ["jernmalm", "forsterket_stal", "laer"],
 		"slots": ["vapen"], "levels": [45, 50, 55, 60, 65, 70], "station": "smed", "craft_max": 99},
 	"glodhavn_rustning": {"title": "Askeskjoldet", "greeting": "Rustninger som tåler ild og trolldom, og sekker for byttet ditt.",
-		"items": [["reisesekk", 22], ["eventyrersekk", 42]],
-		"slots": ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor"], "levels": [45, 50, 55, 60, 65, 70]},
+		"items": [["reisesekk", 22], ["eventyrersekk", 42], ["mestersekk", 50]],
+		"slots": ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor", "ring"], "levels": [45, 50, 55, 60, 65, 70]},
 	"glodhavn_alkymist": {"title": "Svovelkjelen", "greeting": "Drikker mot gift, brann og død.",
-		"items": ["helsedrikk_stor", "manadrikk_stor", "helsedrikk_overlegen", "manadrikk_overlegen", "styrkeeliksir", "jerneliksir", "vindeliksir"],
+		"items": ["helsedrikk_stor", "manadrikk_stor", "helsedrikk_overlegen", "manadrikk_overlegen", "styrkeeliksir", "jerneliksir", "vindeliksir",
+			["heltens_eliksir", 30]],
 		"station": "alkymist", "craft_max": 99},
 	"glodhavn_vertshus": {"title": "Den glødende gryte", "greeting": "Krydret stuing og en seng som ikke er full av aske.",
 		"items": ["helsedrikk", "helsedrikk_stor"], "rest": 60},
@@ -128,11 +129,22 @@ static func craft_max(shop_id: String) -> int:
 
 
 static func price(item: RefCounted) -> int:
+	if item.gold_price > 0:
+		return item.gold_price
 	return maxi(1, int(item.value))
 
 
+## True when the ware is paid for with gold coins (exclusive wares).
+static func costs_gold(item: RefCounted) -> bool:
+	return item != null and item.gold_price > 0
+
+
+static func can_afford(character: RefCounted, item: RefCounted) -> bool:
+	return character.gold_coins >= price(item) if costs_gold(item) else character.gold >= price(item)
+
+
 static func sell_price(item: RefCounted) -> int:
-	if item == null or item.is_quest_item() or item.value <= 0:
+	if item == null or item.is_quest_item() or item.value <= 0 or item.gold_price > 0:
 		return 0
 	return maxi(1, roundi(item.value * SELL_SHARE))
 
@@ -147,8 +159,8 @@ static func buy_block_reason(character: RefCounted, item_id: String, shop_id: St
 		return "Låses opp på nivå %d." % unlock_level(shop_id, item_id)
 	if item.category == "oppskrift" and character.knows_all_taught(item.recipe):
 		return "Du kan allerede denne oppskriften."
-	if character.gold < price(item):
-		return "Du har ikke nok gull."
+	if not can_afford(character, item):
+		return "Du har ikke nok gullmynter." if costs_gold(item) else "Du har ikke nok sølv."
 	if item_id == character.HEALTH_POTION_ID and character.potions >= character.MAX_POTIONS:
 		return "Du kan ikke bære flere helsedrikker."
 	if character.inventory.space_for(item_id) <= 0:
@@ -165,10 +177,15 @@ static func buy(character: RefCounted, item_id: String, shop_id: String = "") ->
 	var item: RefCounted = ItemRegistry.find(item_id)
 	# Pay first (it can only fail if the gold is short, checked above), then
 	# deliver; if the bag refuses after all, the gold goes straight back.
-	if not character.spend_gold(price(item)):
-		return "Du har ikke nok gull."
+	var with_gold := costs_gold(item)
+	var paid: bool = character.spend_gold_coins(price(item)) if with_gold else character.spend_gold(price(item))
+	if not paid:
+		return "Du har ikke nok gullmynter." if with_gold else "Du har ikke nok sølv."
 	if character.inventory.add(item_id, 1) != 1:
-		character.add_gold(price(item))
+		if with_gold:
+			character.add_gold_coins(price(item))
+		else:
+			character.add_gold(price(item))
 		return "Sekken er full."
 	return ""
 
@@ -193,7 +210,7 @@ static func rest(character: RefCounted, shop_id: String) -> String:
 	if character.health >= character.get_max_health() and character.mana >= character.get_max_mana():
 		return "Du er allerede uthvilt."
 	if not character.spend_gold(cost):
-		return "Du har ikke nok gull."
+		return "Du har ikke nok sølv."
 	character.set_health(character.get_max_health())
 	character.set_mana(character.get_max_mana())
 	return ""

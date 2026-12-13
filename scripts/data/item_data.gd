@@ -11,7 +11,8 @@ const Category := {
 	LEGS = "bukser",
 	BOOTS = "stovler",
 	GLOVES = "hansker",
-	ACCESSORY = "tilbehor",
+	ACCESSORY = "tilbehor",  # the amulet slot
+	RING = "ring",
 	HEALTH_POTION = "helsedrikk",
 	MANA_POTION = "manadrikk",
 	ELIXIR = "eliksir",
@@ -30,7 +31,8 @@ const CATEGORY_NAMES := {
 	"bukser": "Bukser",
 	"stovler": "Støvler",
 	"hansker": "Hansker",
-	"tilbehor": "Tilbehør",
+	"tilbehor": "Amuletter",
+	"ring": "Ringer",
 	"helsedrikk": "Helsedrikker",
 	"manadrikk": "Manadrikker",
 	"eliksir": "Eliksirer",
@@ -40,8 +42,9 @@ const CATEGORY_NAMES := {
 	"oppdrag": "Oppdragsgjenstander",
 }
 
-## The eight equipment slots, in display order. Slot id = category id.
-const EQUIP_SLOTS := ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor"]
+## The nine equipment slots, in display order. Slot id = category id.
+## "tilbehor" is the amulet slot (kept under its old id for saves); rings have their own slot.
+const EQUIP_SLOTS := ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor", "ring"]
 const SLOT_NAMES := {
 	"vapen": "Våpen",
 	"skjold": "Skjold",
@@ -50,8 +53,12 @@ const SLOT_NAMES := {
 	"bukser": "Bukser",
 	"stovler": "Støvler",
 	"hansker": "Hansker",
-	"tilbehor": "Tilbehør",
+	"tilbehor": "Amulett",
+	"ring": "Ring",
 }
+
+## How many of one stackable item fit in one bag slot.
+const STACK_LIMIT := 100
 
 enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
 const RARITY_NAMES := ["Vanlig", "Uvanlig", "Sjelden", "Episk", "Legendarisk", "Mytisk"]
@@ -87,6 +94,8 @@ var gear_type := ""
 ## Stat key -> bonus added on top of the base stats while equipped.
 var bonuses: Dictionary = {}
 var max_stack := 1
+## Exclusive wares: the price in gold coins (0 = bought with silver).
+var gold_price := 0
 ## Consumables: "heal" or "mana", and the share of max restored.
 var use_effect := ""
 var use_percent := 0.0
@@ -137,7 +146,9 @@ static func from_dict(item_id: String, d: Dictionary) -> RefCounted:
 		item.classes.append(str(c))
 	item.gear_type = str(d.get("type", ""))
 	item.bonuses = (d.get("stats", {}) as Dictionary).duplicate()
-	item.max_stack = maxi(1, int(d.get("stack", 1)))
+	# Everything that stacks at all stacks to STACK_LIMIT (a bag slot holds up to 100).
+	item.max_stack = STACK_LIMIT if int(d.get("stack", 1)) > 1 else 1
+	item.gold_price = int(d.get("gold_price", 0))
 	item.use_effect = str(d.get("use", ""))
 	item.use_percent = float(d.get("use_percent", 0.0))
 	item.use_min = int(d.get("use_min", 0))
@@ -235,5 +246,5 @@ func use_text() -> String:
 		"recipe":
 			return "Lærer deg en ny oppskrift"
 		"bag":
-			return "Gir sekken din 10 plasser til (trinn %d av 3)" % bag_tier
+			return "Gir sekken din 10 plasser til (trinn %d av 4)" % bag_tier
 	return ""

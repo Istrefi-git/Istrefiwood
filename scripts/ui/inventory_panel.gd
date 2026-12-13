@@ -1,6 +1,6 @@
 extends "res://scripts/ui/modal_panel.gd"
 ## The inventory and character profile in one window:
-##   left:  the eight equipment slots and the hero's stats (base + gear)
+##   left:  the nine equipment slots and the hero's stats (base + gear)
 ##   right: the bag as a grid of icons, with category filters
 ## Tapping an item opens its info card with Utstyr / Ta av / Bruk / Kast
 ## and a comparison with what is worn in the same slot.
@@ -8,6 +8,7 @@ extends "res://scripts/ui/modal_panel.gd"
 ## "Lager" view shows the storage next to the bag (tap to move items).
 
 const ItemIcon := preload("res://scripts/ui/item_icon.gd")
+const Currency := preload("res://scripts/data/currency.gd")
 const CharacterModel := preload("res://scripts/characters/character_model.gd")
 const GearLook := preload("res://scripts/characters/gear_look.gd")
 const ItemText := preload("res://scripts/ui/item_text.gd")
@@ -17,23 +18,23 @@ const Equipment := preload("res://scripts/core/equipment.gd")
 
 ## Faint outline in each empty equipment slot.
 const SLOT_ICONS := {"vapen": "sword", "skjold": "shield", "hjelm": "helm", "brystpanser": "chest",
-	"bukser": "legs", "stovler": "boots", "hansker": "gloves", "tilbehor": "amulet"}
+	"bukser": "legs", "stovler": "boots", "hansker": "gloves", "tilbehor": "amulet", "ring": "ring"}
 const CELL := 62.0
-const SLOT_CELL := 60.0
+const SLOT_CELL := 52.0
 const COLUMNS := 6
 ## Filter id -> [title, categories shown].
 const FILTERS := [
 	["alle", "Alle", []],
-	["utstyr", "Utstyr", ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor"]],
+	["utstyr", "Utstyr", ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor", "ring"]],
 	["drikker", "Drikker", ["helsedrikk", "manadrikk", "eliksir"]],
 	["materialer", "Materialer", ["materiale", "oppskrift", "oppgradering"]],
 	["oppdrag", "Oppdrag", ["oppdrag"]],
 ]
 
 ## Slots left and right of the hero preview.
-const LEFT_SLOTS := ["hjelm", "brystpanser", "bukser", "stovler"]
-const RIGHT_SLOTS := ["vapen", "skjold", "hansker", "tilbehor"]
-const PREVIEW_SIZE := Vector2(150, 250)
+const LEFT_SLOTS := ["hjelm", "tilbehor", "brystpanser", "bukser", "stovler"]
+const RIGHT_SLOTS := ["vapen", "skjold", "hansker", "ring"]
+const PREVIEW_SIZE := Vector2(150, 290)
 
 var _preview_pivot: Node3D
 var _preview_model: Node3D
@@ -72,7 +73,7 @@ func _build() -> void:
 	if not in_town:
 		_view = "sekk"
 	var header := _header("Lager" if _view == "lager" else "Inventar")
-	var gold := UIStyle.make_label("Gull: %d" % c.gold, 22, UIStyle.GOLD, 4)
+	var gold := UIStyle.make_label(Currency.purse_text(c), 20, UIStyle.GOLD, 4)
 	gold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(gold)
 	if in_town:
@@ -169,7 +170,7 @@ func _build() -> void:
 	_refit()
 
 
-## The hero in the middle with the eight slots on both sides, so you see what
+## The hero in the middle with the nine slots on both sides, so you see what
 ## you are wearing (the model uses exactly the same look as in the world).
 func _build_paperdoll(parent: Control, c: RefCounted) -> void:
 	var row := HBoxContainer.new()
@@ -533,7 +534,7 @@ func _info_card(item: RefCounted, count: int, worn: bool) -> PanelContainer:
 		for line: Array in ItemText.effect_lines(item) + ItemText.set_lines(item, _character().equipment):
 			_label(info, line[0], 14, line[1], 380)
 	elif not item.is_equipment():
-		_label(info, "Verdi: %d gull" % item.value if item.value > 0 else "", 13, Color(1, 1, 1, 0.55))
+		_label(info, ("Pris: %d gullmynt" % item.gold_price) if item.gold_price > 0 else ("Verdi: %d sølv" % item.value if item.value > 0 else ""), 13, Color(1, 1, 1, 0.55))
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 10)

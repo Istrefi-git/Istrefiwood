@@ -69,7 +69,7 @@ static func craft_block_reason(character: RefCounted, recipe_id: String, max_lev
 	if not missing.is_empty():
 		return "Mangler: " + ", ".join(missing) + "."
 	if character.gold < int(rec["gold"]):
-		return "Du har ikke nok gull (%d trengs)." % int(rec["gold"])
+		return "Du har ikke nok sølv (%d trengs)." % int(rec["gold"])
 	if not _fits_after(character, rec):
 		return "Sekken er full. Gjør plass først."
 	return ""
@@ -103,7 +103,7 @@ static func craft(character: RefCounted, recipe_id: String, max_level: int = 999
 		return {"ok": false, "text": reason}
 	var rec := CraftCatalog.find(recipe_id)
 	if not character.spend_gold(int(rec["gold"])):
-		return {"ok": false, "text": "Du har ikke nok gull."}
+		return {"ok": false, "text": "Du har ikke nok sølv."}
 	for id: String in rec["materials"]:
 		character.inventory.remove(id, int(rec["materials"][id]))
 	var result := str(rec["result"])
@@ -144,7 +144,7 @@ static func upgrade_block_reason(character: RefCounted, where: Dictionary) -> St
 	if not missing.is_empty():
 		return "Mangler: " + ", ".join(missing) + "."
 	if character.gold < int(next["gold"]):
-		return "Du har ikke nok gull (%d trengs)." % int(next["gold"])
+		return "Du har ikke nok sølv (%d trengs)." % int(next["gold"])
 	return ""
 
 

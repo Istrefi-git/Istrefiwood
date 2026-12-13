@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Layout uses anchors so it adapts to any screen size / aspect ratio.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const Currency := preload("res://scripts/data/currency.gd")
 const SkillChoicePanel := preload("res://scripts/ui/skill_choice_panel.gd")
 const InventoryPanel := preload("res://scripts/ui/inventory_panel.gd")
 const QuestLogPanel := preload("res://scripts/ui/quest_log_panel.gd")
@@ -233,7 +234,7 @@ func _refresh(animate: bool = true) -> void:
 	_mana_text.text = "%d / %d" % [c.mana, max_mp]
 	_xp_text.text = "%d / %d" % [c.xp, c.xp_to_next_level]
 	_potion_label.text = "Drikker: %d helse, %d mana" % [c.count_category("helsedrikk"), c.count_category("manadrikk")]
-	_gold_label.text = "Gull: %d" % c.gold
+	_gold_label.text = Currency.purse_text(c)
 	var targets := [[_hp_bar, float(c.health)], [_mana_bar, float(c.mana)], [_xp_bar, float(c.xp)]]
 	for pair: Array in targets:
 		var bar: ProgressBar = pair[0]

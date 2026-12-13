@@ -230,7 +230,7 @@ func _fill_detail() -> void:
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(l)
 	var gold_ok: bool = c.gold >= int(rec["gold"])
-	_text(_detail, "Pris: %d gull  (du har %d)" % [int(rec["gold"]), c.gold], 15,
+	_text(_detail, "Pris: %d sølv  (du har %d)" % [int(rec["gold"]), c.gold], 15,
 		Color("ffd76a") if gold_ok else Color("ff8a7a"))
 	var reason := Crafting.craft_block_reason(c, _selected, _max_level)
 	if reason != "":

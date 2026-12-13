@@ -8,7 +8,7 @@ const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 ## Phase 10: 30 -> 40 slots; bag upgrades add more (character_data.gd).
 const DEFAULT_CAPACITY := 40
 ## Order of categories when sorting (phase 10).
-const SORT_ORDER := ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor",
+const SORT_ORDER := ["vapen", "skjold", "hjelm", "brystpanser", "bukser", "stovler", "hansker", "tilbehor", "ring",
 	"helsedrikk", "manadrikk", "eliksir", "oppgradering", "oppskrift", "materiale", "oppdrag"]
 
 var capacity := DEFAULT_CAPACITY

@@ -180,9 +180,12 @@ func _test_inventory() -> void:
 	# 7: add and stack.
 	c.inventory.entries.clear()
 	check(c.inventory.add("goblinore", 25) == 25, "7: 25 goblinører lagt til")
-	check(c.inventory.used_slots() == 2, "7: stables i 20 + 5 (%d plasser)" % c.inventory.used_slots())
+	check(c.inventory.used_slots() == 1, "7: 25 stables i én bunke på 100 (%d plasser)" % c.inventory.used_slots())
+	c.inventory.add("goblinore", 90)
+	check(c.inventory.used_slots() == 2 and c.inventory.count_of("goblinore") == 115, "7: 115 stables i 100 + 15")
+	c.inventory.remove("goblinore", 90)
 	c.inventory.add("goblinkloyver", 2)
-	check(c.inventory.used_slots() == 4, "7: utstyr tar én plass per gjenstand")
+	check(c.inventory.used_slots() == 3, "7: utstyr tar én plass per gjenstand")
 	# 8: use a consumable.
 	c.potions = 3
 	c.set_health(10)
@@ -408,7 +411,7 @@ func _test_saving() -> void:
 	m.load_dict(broken)
 	# (Phase 10: the bag holds 40 slots.)
 	var cap: int = m.inventory.capacity
-	check(m.inventory.count_of("helsedrikk") == mini(999, cap * 10) and m.inventory.used_slots() == mini(100, cap),
+	check(m.inventory.count_of("helsedrikk") == mini(999, cap * 100) and m.inventory.used_slots() == mini(10, cap),
 		"23: ødelagte stabler deles opp og kan aldri overstige plassene")
 	check(m.equipment.slots["vapen"] == "" and m.equipment.slots["hjelm"] == "laerhette", "23: gjenstand i feil plass ignoreres")
 

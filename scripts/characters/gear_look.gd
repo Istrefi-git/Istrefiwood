@@ -7,7 +7,7 @@ extends RefCounted
 
 const ItemData := preload("res://scripts/data/item_data.gd")
 
-const SLOTS := ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor", "vapen"]
+const SLOTS := ["hjelm", "brystpanser", "bukser", "stovler", "hansker", "skjold", "tilbehor", "ring", "vapen"]
 
 
 static func look_for(character: RefCounted) -> Resource:
@@ -31,6 +31,11 @@ static func look_for(character: RefCounted) -> Resource:
 		var item: RefCounted = eq.item_in(slot)
 		if item != null:
 			gear[slot] = _entry(item)
+	# The model has one accessory: the amulet, or the ring when none is worn.
+	if gear.has("ring"):
+		if not gear.has("tilbehor"):
+			gear["tilbehor"] = gear["ring"]
+		gear.erase("ring")
 	look.set_meta("gear", gear)
 	return look
 

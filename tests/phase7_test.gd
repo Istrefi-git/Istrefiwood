@@ -225,11 +225,16 @@ func _test_materials() -> void:
 	var stacks := 0
 	for e: Dictionary in c.inventory.entries:
 		stacks += 1 if e["id"] == "jernmalm" else 0
-	check(c.inventory.count_of("jernmalm") == 25 and stacks == 2, "Materiale: stables (25 i to bunker)")
+	check(c.inventory.count_of("jernmalm") == 25 and stacks == 1, "Materiale: stables (25 i én bunke)")
+	c.inventory.add("jernmalm", 180)
+	stacks = 0
+	for e: Dictionary in c.inventory.entries:
+		stacks += 1 if e["id"] == "jernmalm" else 0
+	check(c.inventory.count_of("jernmalm") == 205 and stacks == 3, "Materiale: 100 i hver bunke (205 i tre bunker)")
 	var saved: Dictionary = c.to_dict()
 	var c2 := CharacterData.new()
 	c2.load_dict(saved)
-	check(c2.inventory.count_of("jernmalm") == 25, "Materiale: lagres")
+	check(c2.inventory.count_of("jernmalm") == 205, "Materiale: lagres")
 
 
 func _drops(monster_id: String, level: int, n: int) -> Dictionary:
@@ -330,7 +335,7 @@ func _test_crafting() -> void:
 	c.inventory.add("ulvetann", 3)
 	c.inventory.add("magisk_krystall", 1)
 	c.gold = 100
-	check(Crafting.craft_block_reason(c, rid, 25).contains("gull"), "Smi: blokkert uten nok gull")
+	check(Crafting.craft_block_reason(c, rid, 25).contains("sølv"), "Smi: blokkert uten nok sølv")
 	c.gold = 500
 	check(Crafting.craft_block_reason(c, rid, 25) == "", "Smi: klar når alt er der")
 	var r: Dictionary = gs.craft(rid, 25)

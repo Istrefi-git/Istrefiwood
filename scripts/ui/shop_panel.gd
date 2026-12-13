@@ -9,6 +9,7 @@ extends "res://scripts/ui/modal_panel.gd"
 const ShopCatalog := preload("res://scripts/data/shop_catalog.gd")
 const ItemIcon := preload("res://scripts/ui/item_icon.gd")
 const ItemText := preload("res://scripts/ui/item_text.gd")
+const Currency := preload("res://scripts/data/currency.gd")
 const ItemData := preload("res://scripts/data/item_data.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const Equipment := preload("res://scripts/core/equipment.gd")
@@ -67,7 +68,7 @@ func _build() -> void:
 		tabs.add_child(b)
 		_tab_buttons[t[0]] = b
 	if int(shop.get("rest", 0)) > 0:
-		var rest := UIStyle.make_button("Lei et rom (%d gull)" % int(shop["rest"]), false, 17, Vector2(200, 42))
+		var rest := UIStyle.make_button("Lei et rom (%d sølv)" % int(shop["rest"]), false, 17, Vector2(200, 42))
 		rest.pressed.connect(_rest)
 		tabs.add_child(rest)
 	var spacer := Control.new()
@@ -92,7 +93,7 @@ func _build() -> void:
 		view.connect("changed", _on_view_changed)
 		_list = null
 		_message = _label(_box, "", 16, Color("ffd27a"))
-		_gold_label.text = "%d gull" % _character().gold
+		_gold_label.text = Currency.purse_text(_character())
 		_refit()
 		return
 
@@ -123,13 +124,13 @@ func _toggle_mine() -> void:
 
 
 func _on_view_changed(message: String) -> void:
-	_gold_label.text = "%d gull" % _character().gold
+	_gold_label.text = Currency.purse_text(_character())
 	_flash(message)
 
 
 func _refresh() -> void:
 	var c := _character()
-	_gold_label.text = "%d gull" % c.gold
+	_gold_label.text = Currency.purse_text(c)
 	if _list == null:
 		return
 	if _mine_button:
@@ -154,9 +155,11 @@ func _fill_buy(c: RefCounted) -> void:
 		if c.level < unlock:
 			_row(item, 1, "Nivå %d" % unlock, "Låst", false, _buy.bind(id), Color(1, 1, 1, 0.45), true)
 		else:
-			_row(item, 1, "%d gull" % price, "Kjøp", reason == "", _buy.bind(id),
-				Color("ffd76a") if c.gold >= price else Color("ff8a7a"))
-			if reason != "" and c.gold >= price:
+			var affordable := ShopCatalog.can_afford(c, item)
+			var price_text := Currency.gold_text(price) if ShopCatalog.costs_gold(item) else Currency.silver_text(price)
+			_row(item, 1, price_text, "Kjøp", reason == "", _buy.bind(id),
+				Color("ffe27a") if ShopCatalog.costs_gold(item) and affordable else (Color("ffd76a") if affordable else Color("ff8a7a")))
+			if reason != "" and affordable:
 				_label(_list, "     " + reason, 13, Color("ffb08a"))
 		shown += 1
 	if shown == 0:
@@ -171,7 +174,7 @@ func _fill_sell(c: RefCounted) -> void:
 		if item == null or gold <= 0:
 			continue
 		var count := int(c.inventory.entries[i]["count"])
-		_row(item, count, "%d gull" % gold, "Selg", true, _sell.bind(i), Color("ffd76a"))
+		_row(item, count, "%d sølv" % gold, "Selg", true, _sell.bind(i), Color("ffd76a"))
 		if item.rarity >= ItemData.Rarity.LEGENDARY:
 			_label(_list, "     %s: du blir spurt to ganger før salg." % item.rarity_name(), 12, item.rarity_color())
 		shown += 1
@@ -264,7 +267,9 @@ func _buy(item_id: String) -> void:
 		return
 	var price := ShopCatalog.price(item)
 	var lines: Array = [[item.display_name, item.rarity_color().lightened(0.15)],
-		"Pris: %d gull" % price, ["Du har %d gull, etterpå %d." % [c.gold, c.gold - price], Color(1, 1, 1, 0.7)]]
+		"Pris: %s" % (Currency.gold_text(price) if ShopCatalog.costs_gold(item) else Currency.silver_text(price)),
+		["Du har %s, etterpå %s." % [Currency.gold_text(c.gold_coins) if ShopCatalog.costs_gold(item) else Currency.silver_text(c.gold),
+			Currency.gold_text(c.gold_coins - price) if ShopCatalog.costs_gold(item) else Currency.silver_text(c.gold - price)], Color(1, 1, 1, 0.7)]]
 	if item.is_equipment():
 		var block := Equipment.block_reason(item, c.class_id, c.level)
 		if block != "":
@@ -297,10 +302,10 @@ func _sell(index: int) -> void:
 		return
 	var gold := ShopCatalog.sell_price(item)
 	ConfirmDialog.ask(self, "Selge %s?" % item.rarity_name().to_lower(), [[item.display_name, item.rarity_color()],
-		"Du får %d gull." % gold, ["Slike skatter er svært sjeldne.", Color(1, 1, 1, 0.7)]], "Ja, selg",
+		"Du får %d sølv." % gold, ["Slike skatter er svært sjeldne.", Color(1, 1, 1, 0.7)]], "Ja, selg",
 		func() -> void:
 			ConfirmDialog.ask(self, "Helt sikker?", [["%s blir borte for alltid." % item.display_name, Color("ff9a8a")]],
-				"Selg for %d gull" % gold, _do_sell.bind(index, item.id), true), true)
+				"Selg for %d sølv" % gold, _do_sell.bind(index, item.id), true), true)
 
 
 ## `expected_id` guards against the bag having changed while a question was open.
@@ -318,7 +323,7 @@ func _do_sell(index: int, expected_id: String) -> void:
 	GameState.save_game()
 	GameState.inventory_changed.emit()
 	GameState.stats_changed.emit()
-	_flash("Solgt: %s for %d gull" % [item.display_name, gold])
+	_flash("Solgt: %s for %d sølv" % [item.display_name, gold])
 	_refresh()
 
 

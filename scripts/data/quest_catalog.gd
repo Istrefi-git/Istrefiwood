@@ -984,7 +984,7 @@ const QUESTS := {
 		"min_level": 64,
 		"requires": ["obsidianvokterens_fall"],
 		"objectives": [{"type": "kill", "monster": "askefyrsten", "count": 1, "text": "Askefyrsten beseiret"}],
-		"rewards": {"gold": 6000, "class_items": {
+		"rewards": {"gold": 6000, "gold_coins": 1, "class_items": {
 			"kriger": "verdensbrenneren", "magiker": "stjernefallets_stav", "jeger": "himmelskytteren", "paladin": "evighetens_lys"}},
 		"offer": [
 			"Han er våken, {navn}. Askefyrsten. Hele fjellet skjelver.",

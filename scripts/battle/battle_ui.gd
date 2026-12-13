@@ -11,6 +11,7 @@ signal target_pressed(index: int)
 ## The player cancelled choosing a target for an attack.
 signal aim_cancelled
 
+const Currency := preload("res://scripts/data/currency.gd")
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const RewardList := preload("res://scripts/ui/reward_list.gd")
@@ -740,7 +741,9 @@ func show_victory(report: Dictionary, monster_name: String, character: RefCounte
 	_centered(box, "Du beseiret %s!" % monster_name, 20, UIStyle.PARCHMENT)
 	_centered(box, "+%d XP" % report["xp"], 34, Color("ffd84a"))
 	if int(report.get("gold", 0)) > 0:
-		_centered(box, "+%d gull" % int(report["gold"]), 22, UIStyle.GOLD)
+		_centered(box, "+%d sølv" % int(report["gold"]), 22, UIStyle.GOLD)
+	if int(report.get("gold_coins", 0)) > 0:
+		_centered(box, "+%s!" % Currency.gold_text(int(report["gold_coins"])), 26, Color("ffe27a"))
 	var found: int = report["potions_found"]
 	var loot: Array = report.get("loot_added", []).duplicate()
 	if found > 0:

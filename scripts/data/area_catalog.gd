@@ -268,7 +268,7 @@ const AREAS := {
 				"first": [
 					"Pass deg for kjelen, kjære. Den biter hvis du kommer for nær.",
 					"Solveig heter jeg, og jeg har blandet drikker her i snart femti vintre.",
-					"Helsedrikker, manadrikker og et par sterkere ting for den som har gull og mot.",
+					"Helsedrikker, manadrikker og et par sterkere ting for den som har sølv og mot.",
 				],
 				"lines": [
 					"Skyggeessens ... det er det jeg trenger mest om dagen. Skogen er full av den nå.",

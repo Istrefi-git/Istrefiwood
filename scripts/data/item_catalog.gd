@@ -389,7 +389,7 @@ const ITEMS := {
 	"ulvetannamulett": {"name": "Ulvetannamulett", "cat": "tilbehor", "rarity": 1, "level": 3,
 		"type": "Amulett", "stats": {"attack": 2, "speed": 1}, "value": 35, "icon": "necklace", "color": "eee6d2",
 		"desc": "Tre ulvetenner bundet med sølvtråd. Gjør deg modigere enn du egentlig er."},
-	"vokterring": {"name": "Mosegrodd vokterring", "cat": "tilbehor", "rarity": 3, "level": 7,
+	"vokterring": {"name": "Mosegrodd vokterring", "cat": "ring", "rarity": 3, "level": 7,
 		"type": "Ring", "stats": {"max_health": 25, "defense": 4, "max_mana": 15}, "value": 300, "icon": "ring", "color": "7dbb5a",
 		"desc": "En ring av forsteinet tre. Den passer på alle fingre, som om den vokser etter deg."},
 	"hjertesteinsplint": {"name": "Hjertesteinsplinten", "cat": "tilbehor", "rarity": 4, "level": 7,
@@ -406,4 +406,12 @@ const ITEMS := {
 	"eventyrersekk": {"name": "Eventyrersekk", "cat": "oppgradering", "rarity": 3, "level": 42, "use": "bag", "bag_tier": 3,
 		"value": 4000, "icon": "backpack", "color": "c05a3a",
 		"desc": "Sekken til en ekte eventyrer, laget av drakeskinn fra Askelandet. Krever reisesekken først."},
+	# --- Exclusive wares, paid for with gold coins (currency.gd) ---
+	"mestersekk": {"name": "Mestersekk", "cat": "oppgradering", "rarity": 4, "level": 50, "use": "bag", "bag_tier": 4,
+		"value": 0, "gold_price": 3, "icon": "backpack", "color": "e0b84a",
+		"desc": "En sekk av dragehud og gullstikket tråd. Gir 10 plasser til. Krever eventyrersekken først."},
+	"heltens_eliksir": {"name": "Heltens eliksir", "cat": "eliksir", "rarity": 4, "level": 30, "stack": 10,
+		"use": "buff", "buff": "attack", "buff_pct": 0.25, "buff_battles": 10, "value": 0, "gold_price": 1,
+		"icon": "elixir", "color": "ffd84a",
+		"desc": "Flytende gull. Du slår 25 % hardere i ti kamper."},
 }

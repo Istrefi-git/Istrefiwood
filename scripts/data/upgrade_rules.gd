@@ -56,7 +56,7 @@ static func can_upgrade_item(item: RefCounted) -> bool:
 static func main_stat(item: RefCounted) -> String:
 	if item.category == "vapen":
 		return "attack"
-	if item.category == "tilbehor":
+	if item.category == "tilbehor" or item.category == "ring":
 		var best := "attack"
 		var best_v := -1
 		for key: String in ["attack", "defense"]:

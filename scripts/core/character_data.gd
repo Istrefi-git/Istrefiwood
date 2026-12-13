@@ -21,7 +21,7 @@ const XP_LINEAR := 50
 const XP_SQUARE := 12
 const START_POTIONS := 3
 ## Health potions are "helsedrikk" items in the bag (one stack).
-const MAX_POTIONS := 10
+const MAX_POTIONS := 100
 const HEALTH_POTION_ID := "helsedrikk"
 const MANA_POTION_ID := "manadrikk"
 ## Version of the saved character layout (2 = inventory, gear, gold, quests,
@@ -35,7 +35,10 @@ var character_name := ""
 var inventory := Inventory.new()
 var equipment := Equipment.new()
 var quests := QuestLog.new()
+## Sølvmynter, the everyday money (kept under the name `gold` for old saves).
 var gold := 0
+## Gullmynter: extremely rare, for exclusive wares only (currency.gd).
+var gold_coins := 0
 ## Items won while the bag was full, waiting to be collected: [[id, count]].
 var pending_rewards: Array = []
 var class_id := ""
@@ -80,7 +83,7 @@ var buffs: Dictionary = {}
 var bag_upgrades := 0
 var stash := Inventory.new()
 const BAG_STEP := 10
-const MAX_BAG_UPGRADES := 3
+const MAX_BAG_UPGRADES := 4
 const STASH_CAPACITY := 60
 
 ## Phase 10: the chosen specialisation (path_catalog.gd id, "" = none yet).
@@ -108,6 +111,7 @@ func setup_new(new_name: String, class_data: Resource) -> void:
 	equipment = Equipment.new()
 	quests = QuestLog.new()
 	gold = 0
+	gold_coins = 0
 	pending_rewards = []
 	potions = START_POTIONS
 	learned_skills = class_data.starting_skill_ids()
@@ -289,7 +293,7 @@ func choose_path_block_reason(path_id: String) -> String:
 	if path_id == path:
 		return "Du har allerede valgt den retningen."
 	if gold < path_change_cost():
-		return "Du trenger %d gull for å bytte retning." % path_change_cost()
+		return "Du trenger %d sølv for å bytte retning." % path_change_cost()
 	return ""
 
 
@@ -396,6 +400,7 @@ func to_dict() -> Dictionary:
 		"pending_skills": pending_skills.duplicate(),
 		"save_version": SAVE_VERSION,
 		"gold": gold,
+		"gold_coins": gold_coins,
 		"inventory": inventory.to_array(),
 		"equipment": equipment.to_dict(),
 		"quests": quests.to_dict(),
@@ -489,6 +494,7 @@ func _load_items(data: Dictionary) -> void:
 	equipment = Equipment.new()
 	quests = QuestLog.new()
 	gold = maxi(0, int(data.get("gold", 0)))
+	gold_coins = maxi(0, int(data.get("gold_coins", 0)))
 	if data.has("inventory"):
 		inventory.load_array(data["inventory"])
 	else:
@@ -719,7 +725,19 @@ func add_gold(amount: int) -> void:
 	gold = maxi(0, gold + amount)
 
 
-## The ONE way gold is spent (shops, crafting, upgrades, inn): takes it only
+## Gold coins (rare): income and the one way they are spent.
+func add_gold_coins(amount: int) -> void:
+	gold_coins = maxi(0, gold_coins + amount)
+
+
+func spend_gold_coins(amount: int) -> bool:
+	if amount < 0 or amount > gold_coins:
+		return false
+	gold_coins -= amount
+	return true
+
+
+## The ONE way silver is spent (shops, crafting, upgrades, inn): takes it only
 ## if there is enough. Returns false and changes nothing otherwise.
 func spend_gold(amount: int) -> bool:
 	if amount < 0 or amount > gold:
@@ -906,8 +924,9 @@ func turn_in_quest(quest_id: String) -> Dictionary:
 		return {}
 	var rewards := QuestLog.rewards_for(quest_id, class_id)
 	add_gold(int(rewards["gold"]))
+	add_gold_coins(int(rewards.get("gold_coins", 0)))
 	var got := receive_items(rewards["items"])
 	var levels := add_xp(int(rewards["xp"]))
-	return {"quest": quest_id, "xp": rewards["xp"], "gold": rewards["gold"], "items": rewards["items"],
+	return {"quest": quest_id, "xp": rewards["xp"], "gold": rewards["gold"], "gold_coins": int(rewards.get("gold_coins", 0)), "items": rewards["items"],
 		"added": got["added"], "pending": got["pending"], "levels_gained": levels,
 		"recipes": learn_unlocked_by("quest", quest_id)}

@@ -143,7 +143,7 @@ static func rewards_for(quest_id: String, class_id: String) -> Dictionary:
 	var by_class: Dictionary = r.get("class_items", {})
 	if by_class.has(class_id):
 		items.append([str(by_class[class_id]), 1])
-	return {"xp": quest_xp(quest_id), "gold": int(r.get("gold", 0)), "items": items}
+	return {"xp": quest_xp(quest_id), "gold": int(r.get("gold", 0)), "gold_coins": int(r.get("gold_coins", 0)), "items": items}
 
 
 ## Phase 9.5: quest XP follows the quest's level and kind ("tier"), as a

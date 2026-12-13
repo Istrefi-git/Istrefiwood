@@ -4,6 +4,7 @@ extends "res://scripts/ui/modal_panel.gd"
 ## objectives with progress bars and the rewards).
 
 const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
+const Currency := preload("res://scripts/data/currency.gd")
 const QuestLog := preload("res://scripts/core/quest_log.gd")
 const ItemRegistry := preload("res://scripts/data/item_registry.gd")
 const ItemIcon := preload("res://scripts/ui/item_icon.gd")
@@ -214,7 +215,7 @@ func _build_detail(parent: Control, id: String) -> void:
 
 	_label(col, "Belønning", 17, UIStyle.GOLD)
 	var rewards := QuestLog.rewards_for(id, c.class_id)
-	_label(col, "%d XP   -   %d gull" % [rewards["xp"], rewards["gold"]], 15, Color("ffd84a"))
+	_label(col, "%d XP   -   %d sølv%s" % [rewards["xp"], rewards["gold"], ("   -   " + Currency.gold_text(int(rewards["gold_coins"]))) if int(rewards.get("gold_coins", 0)) > 0 else ""], 15, Color("ffd84a"))
 	for pair: Array in rewards["items"]:
 		var item: RefCounted = ItemRegistry.find(str(pair[0]))
 		if item == null:

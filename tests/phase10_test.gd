@@ -22,6 +22,10 @@ const AreaRegistry := preload("res://scripts/data/area_registry.gd")
 const QuestCatalog := preload("res://scripts/data/quest_catalog.gd")
 const ChestCatalog := preload("res://scripts/data/chest_catalog.gd")
 const MapCatalog := preload("res://scripts/data/world_map_catalog.gd")
+const Currency := preload("res://scripts/data/currency.gd")
+const Equipment := preload("res://scripts/core/equipment.gd")
+const GearBudget := preload("res://scripts/data/gear_budget.gd")
+const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
 
 var fails := 0
 var checks := 0
@@ -74,6 +78,7 @@ func _run() -> void:
 	_test_inventory()
 	_test_region()
 	_test_mana_shield()
+	_test_economy_and_slots()
 	print("CHECKS: %d" % checks)
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
@@ -684,3 +689,79 @@ func _test_mana_shield() -> void:
 			if e is Dictionary and e.get("type") == "mana" and e.has("absorbed"):
 				paid += int(e["absorbed"])
 	check(paid == 0 and c.player.mana == 0, "Manaskjold: uten mana tar helsen hele slaget")
+
+
+# -----------------------------------------------------------------------------
+# Two currencies, stacks of 100, worn gear not for sale, ring and amulet slots
+# -----------------------------------------------------------------------------
+
+
+func _test_economy_and_slots() -> void:
+	# Stacks of 100 (potions, materials), one slot per 100.
+	var c := _hero("kriger", 60)
+	c.inventory.entries.clear()
+	c.inventory.add("jernmalm", 250)
+	var slots := 0
+	for e: Dictionary in c.inventory.entries:
+		slots += 1
+	check(c.inventory.count_of("jernmalm") == 250 and slots == 3, "Stabler: 250 jernmalm tar 3 plasser (100 + 100 + 50)")
+	check(ItemRegistry.find("helsedrikk").max_stack == 100 and ItemRegistry.find("goblinkloyver").max_stack == 1,
+		"Stabler: drikker stables til 100, utstyr ikke")
+	# Silver and gold coins.
+	c.gold = 0
+	c.gold_coins = 0
+	c.add_gold(50)
+	c.add_gold_coins(2)
+	check(c.gold == 50 and c.gold_coins == 2, "Valuta: sølv og gullmynter er hver for seg")
+	check(not c.spend_gold_coins(3) and c.gold_coins == 2 and c.spend_gold_coins(1) and c.gold_coins == 1, "Valuta: gullmynter kan ikke bli negative")
+	var d := CharacterData.new()
+	d.load_dict(c.to_dict())
+	check(d.gold == 50 and d.gold_coins == 1, "Valuta: begge lagres og lastes")
+	var old: Dictionary = c.to_dict()
+	old.erase("gold_coins")
+	d.load_dict(old)
+	check(d.gold_coins == 0 and d.gold == 50, "Valuta: gammel lagring uten gullmynter får 0")
+	check(Currency.boss_coin_chance(20) == 0.0 and Currency.boss_coin_chance(70) < 0.1 and Currency.boss_coin_chance(70) > Currency.boss_coin_chance(30),
+		"Valuta: gullmynter er ekstremt sjeldne (%.0f %% på nivå 70)" % (Currency.boss_coin_chance(70) * 100.0))
+	# Exclusive wares cost gold coins and cannot be bought with silver.
+	var bag: RefCounted = ItemRegistry.find("mestersekk")
+	check(ShopCatalog.costs_gold(bag) and ShopCatalog.price(bag) == 3, "Gullvarer: Mestersekken koster 3 gullmynter")
+	c.gold = 999999
+	c.gold_coins = 2
+	check(ShopCatalog.buy_block_reason(c, "mestersekk", "glodhavn_rustning").contains("gullmynter"), "Gullvarer: sølv er ikke nok")
+	check(ShopCatalog.sell_price(bag) == 0, "Gullvarer: kan ikke selges for sølv")
+	c.gold_coins = 3
+	var silver_before: int = c.gold
+	check(ShopCatalog.buy(c, "mestersekk", "glodhavn_rustning") == "" and c.gold_coins == 0 and c.gold == silver_before,
+		"Gullvarer: kjøpt med gullmynter, ikke sølv")
+	check(QuestRegistry.find("askefyrstens_fall")["rewards"].get("gold_coins", 0) == 1, "Valuta: hovedoppdraget gir én gullmynt")
+	# Worn gear is not in the bag, so it cannot be sold; spares can.
+	var h := _hero("kriger", 40)
+	h.inventory.entries.clear()
+	h.inventory.add("kriger_ring_30", 1)
+	check(h.equip_from_inventory(0) == "", "Utstyr: ring tas på")
+	var for_sale := false
+	for i in h.inventory.entries.size():
+		if ShopCatalog.sell_price(h.inventory.item_at(i)) > 0 and h.inventory.item_at(i).id == "kriger_ring_30":
+			for_sale = true
+	check(not for_sale and h.equipment.item_in("ring") != null, "Salg: utstyr du har på deg vises ikke i salgslisten")
+	# Ring and amulet have their own slots.
+	check("ring" in ItemData.EQUIP_SLOTS and "tilbehor" in ItemData.EQUIP_SLOTS, "Ring og amulett: to egne plasser")
+	var ok := true
+	for cls_id: String in ["kriger", "paladin", "magiker", "jeger"]:
+		var r: RefCounted = ItemRegistry.find("%s_ring_30" % cls_id)
+		var a: RefCounted = ItemRegistry.find("%s_tilbehor_30" % cls_id)
+		ok = ok and r != null and a != null and r.category == "ring" and a.category == "tilbehor" and r.icon == "ring" and a.icon != "ring"
+	check(ok, "Ring og amulett: alle klasser har både ring og amulett")
+	h.inventory.add("kriger_tilbehor_30", 1)
+	check(h.equip_from_inventory(h.inventory.entries.size() - 1) == "", "Ring og amulett: amulett tas på")
+	check(h.equipment.item_in("ring") != null and h.equipment.item_in("tilbehor") != null and h.equipment.item_in("ring").id != h.equipment.item_in("tilbehor").id,
+		"Ring og amulett: begge er på samtidig")
+	check(ItemRegistry.find("vokterring").category == "ring" and ItemRegistry.find("ulvetannamulett").category == "tilbehor",
+		"Ring og amulett: unike gjenstander havner i riktig plass")
+	var e := Equipment.new()
+	e.load_dict({"tilbehor": "vokterring"})
+	check(e.slots["ring"] == "vokterring" and e.slots["tilbehor"] == "", "Ring og amulett: ring fra gammel lagring flyttes til ringplassen")
+	var sum_two: float = float(ItemRegistry.find("kriger_ring_30").bonus("max_health") + ItemRegistry.find("kriger_tilbehor_30").bonus("max_health"))
+	var old_share: float = GearBudget.full_set("kriger", 30, 1)["max_health"] * 0.13
+	check(absf(sum_two - old_share) < 4.0, "Ring og amulett: sammen gir de like mye som det gamle tilbehøret (%.0f mot %.0f)" % [sum_two, old_share])

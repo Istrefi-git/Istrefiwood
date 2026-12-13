@@ -30,7 +30,9 @@ const SLOT_SHARE := {
 	"bukser":      {"attack": 0.0,  "defense": 0.18, "max_health": 0.16, "max_mana": 0.1,  "speed": 0.1},
 	"stovler":     {"attack": 0.0,  "defense": 0.1,  "max_health": 0.07, "max_mana": 0.04, "speed": 0.5},
 	"hansker":     {"attack": 0.22, "defense": 0.1,  "max_health": 0.05, "max_mana": 0.06, "speed": 0.1},
-	"tilbehor":    {"attack": 0.22, "defense": 0.04, "max_health": 0.13, "max_mana": 0.14, "speed": 0.15},
+	# The accessory share is split between the amulet and the ring.
+	"tilbehor":    {"attack": 0.11, "defense": 0.02, "max_health": 0.065, "max_mana": 0.07, "speed": 0.075},
+	"ring":        {"attack": 0.11, "defense": 0.02, "max_health": 0.065, "max_mana": 0.07, "speed": 0.075},
 }
 
 const STATS := ["attack", "defense", "max_health", "max_mana", "speed"]

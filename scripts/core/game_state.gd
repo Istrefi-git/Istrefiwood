@@ -400,7 +400,7 @@ func open_chest(area_id: String, chest_id: String) -> Dictionary:
 	save_game()
 	var tier_name := str(ChestCatalog.info(str(chest.get("tier", ""))).get("name", "Kiste"))
 	# Short lines (they must fit a phone screen): the gold, then each item.
-	Events.notification_requested.emit("%s åpnet: %d gull" % [tier_name, int(loot["gold"])])
+	Events.notification_requested.emit("%s åpnet: %d sølv" % [tier_name, int(loot["gold"])])
 	for pair: Array in loot["items"]:
 		var item: RefCounted = ItemRegistry.find(str(pair[0]))
 		Events.notification_requested.emit("Funnet: " + item.display_name + (" x%d" % int(pair[1]) if int(pair[1]) > 1 else ""))
@@ -452,7 +452,7 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 		rewards: Dictionary = {}, mana_potions_left: int = -1, used_items: Variant = null) -> Dictionary:
 	var c: RefCounted = character
 	var report := {"xp": 0, "levels_gained": 0, "potions_found": 0, "potions_added": 0,
-		"gold": 0, "loot_added": [], "loot_pending": [], "quests_progressed": [],
+		"gold": 0, "gold_coins": 0, "loot_added": [], "loot_pending": [], "quests_progressed": [],
 		"old_stats": _stat_snapshot(), "new_stats": {}, "recipes": []}
 	c.set_health(player_health)
 	c.set_mana(player_mana)
@@ -491,6 +491,8 @@ func finish_battle(outcome: String, player_health: int, player_mana: int, potion
 			report["potions_added"] = c.add_potions(report["potions_found"])
 			report["gold"] = int(rewards.get("gold", 0))
 			c.add_gold(report["gold"])
+			report["gold_coins"] = int(rewards.get("gold_coins", 0))
+			c.add_gold_coins(report["gold_coins"])
 			var got: Dictionary = c.receive_items(rewards.get("items", []))
 			report["loot_added"] = got["added"]
 			report["loot_pending"] = got["pending"]
@@ -598,7 +600,7 @@ func _exploration_reward(area: Resource) -> void:
 		return
 	var gold := roundi(preload("res://scripts/data/monster_curve.gd").gold(roundi((r.x + r.y) * 0.5)) * EXPLORE_GOLD)
 	character.add_gold(gold)
-	Events.notification_requested.emit("Utforsket: %s  +%d gull" % [str(area.display_name), gold])
+	Events.notification_requested.emit("Utforsket: %s  +%d sølv" % [str(area.display_name), gold])
 
 
 ## Leaves the current place through its exit circle, back to the place it

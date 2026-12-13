@@ -26,6 +26,11 @@ const VIEW := {
 	"tilbehor": Vector2(10, 6), "vapen": Vector2(VAPEN_YAW, 4),
 }
 
+## Rings are drawn by the accessory model.
+static func _model_slot(item: RefCounted) -> String:
+	return "tilbehor" if str(item.category) == "ring" else str(item.category)
+
+
 static var _instance: Node = null
 static var _cache: Dictionary = {}
 
@@ -40,7 +45,7 @@ var _failed := false
 
 ## The icon of a gear item (null while it is being made, or if unsupported).
 static func texture_for(item: RefCounted) -> Texture2D:
-	if item == null or not item.is_equipment() or not VIEW.has(str(item.category)):
+	if item == null or not item.is_equipment() or not VIEW.has(_model_slot(item)):
 		return null
 	var key := key_of(item)
 	if _cache.has(key):
@@ -138,7 +143,7 @@ func _build(item: RefCounted, key: String) -> void:
 		return
 	var look: Resource = cls.duplicate()
 	look.has_cape = false
-	look.set_meta("gear", {str(item.category): GearLook._entry(item)})
+	look.set_meta("gear", {_model_slot(item): GearLook._entry(item)})
 	_model = Node3D.new()
 	_model.set_script(CharacterModel)
 	_model.set("gear_only", true)
@@ -150,7 +155,7 @@ func _build(item: RefCounted, key: String) -> void:
 		var left: Node3D = _model.get("_left_elbow")
 		if left != null:
 			left.visible = false
-	_frame(str(item.category), _view(item, cls))
+	_frame(_model_slot(item), _view(item, cls))
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_wait = SETTLE_FRAMES
 
@@ -172,7 +177,7 @@ func _class_for(item: RefCounted) -> Resource:
 ## The camera angle for an item: staffs and bows are held pointing forward,
 ## so they are seen from the side; rings from above.
 func _view(item: RefCounted, cls: Resource) -> Vector2:
-	var slot := str(item.category)
+	var slot := _model_slot(item)
 	if slot == "vapen" and int(cls.weapon) in [1, 2]:  # Weapon.STAFF, Weapon.BOW
 		return Vector2(90, 4)
 	if slot == "tilbehor" and str(item.icon) == "ring":

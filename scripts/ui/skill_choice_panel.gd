@@ -262,7 +262,7 @@ func _show_paths() -> void:
 	if _character.path_unlocked():
 		var cost: int = _character.path_change_cost()
 		_text("Retningen gir deg fem nye angrep (nivå 15-60) og en varig bonus." +
-			("" if cost == 0 else "  Å bytte koster %d gull (du har %d). Treningen i den gamle retningens angrep går tapt." % [cost, _character.gold]),
+			("" if cost == 0 else "  Å bytte koster %d sølv (du har %d). Treningen i den gamle retningens angrep går tapt." % [cost, _character.gold]),
 			15, UIStyle.PARCHMENT)
 	else:
 		_text("Du kan velge retning på nivå %d. Slik ser de ut:" % PathCatalog.PATH_LEVEL, 15, UIStyle.PARCHMENT)
@@ -314,7 +314,7 @@ func _path_card(p: Dictionary) -> Control:
 	if not mine:
 		var reason: String = _character.choose_path_block_reason(str(p["id"]))
 		var cost: int = _character.path_change_cost()
-		var b := UIStyle.make_button(("Velg %s" % p["name"]) if cost == 0 else ("Bytt til %s (%d gull)" % [p["name"], cost]),
+		var b := UIStyle.make_button(("Velg %s" % p["name"]) if cost == 0 else ("Bytt til %s (%d sølv)" % [p["name"], cost]),
 			reason == "", 16, Vector2(width - 30.0, 44))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var pid := str(p["id"])

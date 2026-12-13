@@ -124,3 +124,6 @@ func load_dict(data: Variant) -> void:
 		var item: RefCounted = ItemRegistry.find(id)
 		if item != null and item.category == slot:
 			slots[slot] = id
+		elif item != null and item.category == "ring" and slot == "tilbehor" and str(slots["ring"]) == "":
+			# Old saves wore rings in the shared accessory slot.
+			slots["ring"] = id

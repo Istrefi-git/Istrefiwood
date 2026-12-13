@@ -70,7 +70,8 @@ const CLASS_GEAR := {
 		"bukser": ["benskinner", "Tunge bukser", "legs"],
 		"stovler": ["jernstøvler", "Tunge støvler", "boots"],
 		"hansker": ["stridshansker", "Tunge hansker", "gloves"],
-		"tilbehor": ["kampring", "Ring", "ring"],
+		"tilbehor": ["krigeramulett", "Amulett", "amulet"],
+		"ring": ["kampring", "Ring", "ring"],
 	},
 	"paladin": {
 		"vapen": ["langsverd", "Sverd", "sword"],
@@ -81,6 +82,7 @@ const CLASS_GEAR := {
 		"stovler": ["platesko", "Tunge støvler", "boots"],
 		"hansker": ["panserhansker", "Tunge hansker", "gloves"],
 		"tilbehor": ["helligamulett", "Amulett", "amulet"],
+		"ring": ["lysring", "Ring", "ring"],
 	},
 	"magiker": {
 		"vapen": ["stav", "Stav", "staff"],
@@ -89,7 +91,8 @@ const CLASS_GEAR := {
 		"bukser": ["runebukser", "Lette bukser", "legs"],
 		"stovler": ["sko", "Lette sko", "boots"],
 		"hansker": ["silkehansker", "Lette hansker", "gloves"],
-		"tilbehor": ["runering", "Ring", "ring"],
+		"tilbehor": ["magikeramulett", "Amulett", "amulet"],
+		"ring": ["runering", "Ring", "ring"],
 	},
 	"jeger": {
 		"vapen": ["langbue", "Bue", "bow"],
@@ -99,6 +102,7 @@ const CLASS_GEAR := {
 		"stovler": ["støvler", "Lette støvler", "boots"],
 		"hansker": ["skytterhansker", "Lette hansker", "gloves"],
 		"tilbehor": ["halskjede", "Halskjede", "necklace"],
+		"ring": ["jegerring", "Ring", "ring"],
 	},
 }
 
@@ -115,7 +119,7 @@ const TIER_RESIST := {45: 0.03, 50: 0.04, 55: 0.05, 60: 0.06, 65: 0.07, 70: 0.08
 
 ## Gold value by slot (share of a weapon).
 const SLOT_VALUE := {"vapen": 1.0, "brystpanser": 0.8, "skjold": 0.7, "hjelm": 0.55, "bukser": 0.6,
-	"stovler": 0.5, "hansker": 0.5, "tilbehor": 0.6}
+	"stovler": 0.5, "hansker": 0.5, "tilbehor": 0.6, "ring": 0.6}
 const RARITY_VALUE := [0.7, 1.0, 1.6, 2.6, 4.2, 7.0]
 
 ## Named weapons: id -> {class, level, rarity, name, desc, focus, effects,
@@ -261,7 +265,7 @@ const RARE := {
 	"gruveherrens_lykt": {"cat": "tilbehor", "level": 30, "rarity": 2, "set": "gruveherre", "name": "Gruveherrens lykt",
 		"icon": "gem", "type": "Lykt", "color": "ffcc66", "focus": {"max_health": 1.3},
 		"desc": "Lykta som hang på hjelmen hans. Flammen i den brenner uten olje."},
-	"frostkrystallring": {"cat": "tilbehor", "level": 28, "rarity": 2, "name": "Frostkrystallring",
+	"frostkrystallring": {"cat": "ring", "level": 28, "rarity": 2, "name": "Frostkrystallring",
 		"icon": "ring", "type": "Ring", "color": "bfe8ff", "effects": {"crit": 0.05},
 		"desc": "En ring med en liten iskrystall. Hendene blir kalde og rolige, og hvert slag sitter."},
 	"trolltannamulett": {"cat": "tilbehor", "level": 33, "rarity": 2, "name": "Trolltann-amulett",
@@ -277,7 +281,7 @@ const RARE := {
 		"icon": "gem", "type": "Relikvie", "color": "e0c8ff", "effects": {"lifesteal": 0.06, "crit": 0.05, "vs": {"and": 0.15, "vandod": 0.15}},
 		"desc": "Det som var igjen av Den falne vokteren da skyggene slapp ham. Det banker fortsatt, svakt."},
 	# --- Phase 10: Askelandet ---
-	"askeringen": {"cat": "tilbehor", "level": 48, "rarity": 3, "name": "Askeringen",
+	"askeringen": {"cat": "ring", "level": 48, "rarity": 3, "name": "Askeringen",
 		"icon": "ring", "type": "Ring", "color": "b0a090", "effects": {"resist": 0.08, "crit": 0.03},
 		"desc": "En ring av grå stein fra askeslettene. Trolldom preller av den som bærer den."},
 	"lavahjertet": {"cat": "tilbehor", "level": 58, "rarity": 3, "name": "Lavahjertet",

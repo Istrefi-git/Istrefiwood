@@ -173,7 +173,7 @@ func _fill_detail() -> void:
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(l)
 	var gold := int(next["gold"])
-	_text(_detail, "Pris: %d gull  (du har %d)" % [gold, c.gold], 15, Color("ffd76a") if c.gold >= gold else Color("ff8a7a"))
+	_text(_detail, "Pris: %d sølv  (du har %d)" % [gold, c.gold], 15, Color("ffd76a") if c.gold >= gold else Color("ff8a7a"))
 	_text(_detail, "Oppgraderingen lykkes alltid. Ingenting kan gå i stykker.", 12, Color(1, 1, 1, 0.55), 360)
 	var reason := Crafting.upgrade_block_reason(c, _where)
 	if reason != "":

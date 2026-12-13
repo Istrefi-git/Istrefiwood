@@ -3,6 +3,7 @@ extends "res://scripts/ui/modal_panel.gd"
 ## icon, rarity and bonuses). Rewards that did not fit in the bag are
 ## listed as waiting (collect them from the inventory).
 
+const Currency := preload("res://scripts/data/currency.gd")
 const QuestRegistry := preload("res://scripts/data/quest_registry.gd")
 const RewardList := preload("res://scripts/ui/reward_list.gd")
 
@@ -19,8 +20,11 @@ func show_report(report: Dictionary) -> void:
 	_box.add_child(heading)
 	var title := _label(_box, str(report.get("title", quest.get("title", ""))), 22, UIStyle.PARCHMENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var xp := _label(_box, "+%d XP     +%d gull" % [int(report["xp"]), int(report["gold"])], 28, Color("ffd84a"))
+	var xp := _label(_box, "+%d XP     +%d sølv" % [int(report["xp"]), int(report["gold"])], 28, Color("ffd84a"))
 	xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if int(report.get("gold_coins", 0)) > 0:
+		var coins := _label(_box, "+%s!" % Currency.gold_text(int(report["gold_coins"])), 26, Color("ffe27a"))
+		coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if int(report.get("levels_gained", 0)) > 0:
 		var lvl := _label(_box, "NIVÅ OPP!  Du er nå nivå %d" % GameState.character.level, 22, Color("7dffb2"))
 		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

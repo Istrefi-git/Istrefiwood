@@ -60,7 +60,7 @@ const POTION_HEAL_PERCENT := 0.35
 const POTION_MIN_HEAL := 30
 const MANA_POTION_PERCENT := 0.4
 const MANA_POTION_MIN := 20
-const MAX_POTIONS := 10
+const MAX_POTIONS := 100
 const START_POTIONS := 3
 
 ## Monster XP grows by this fraction per level above the monster's base level.

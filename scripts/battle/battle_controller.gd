@@ -28,6 +28,7 @@ extends RefCounted
 ##   status_tick {target, index, id, amount, remaining, max, text}
 ##   status_end {target, index, id, text}
 
+const Currency := preload("res://scripts/data/currency.gd")
 const Combatant := preload("res://scripts/battle/combatant.gd")
 const CombatRules := preload("res://scripts/battle/combat_rules.gd")
 const EnemyAI := preload("res://scripts/battle/enemy_ai.gd")
@@ -636,7 +637,7 @@ func _resolve_hit(events: Array, attacker: Combatant, defender: Combatant, power
 ## gives a little extra XP for the harder fight.
 func _win(events: Array) -> void:
 	state = State.VICTORY
-	rewards = {"xp": 0, "potions": 0, "gold": 0, "items": [], "kills": []}
+	rewards = {"xp": 0, "potions": 0, "gold": 0, "gold_coins": 0, "items": [], "kills": []}
 	for e: Combatant in enemies:
 		var r := CombatRules.roll_rewards(e.source, e.level, rng, character)
 		if e.elite:
@@ -649,6 +650,9 @@ func _win(events: Array) -> void:
 		rewards["gold"] += int(r["gold"])
 		(rewards["items"] as Array).append_array(r["items"])
 		(rewards["kills"] as Array).append(str(e.source.id))
+		# Gold coins are extremely rare: only a big boss can drop one (currency.gd).
+		if e.source.is_boss and rng.randf() < Currency.boss_coin_chance(e.level):
+			rewards["gold_coins"] += 1
 	if enemies.size() > 1:
 		rewards["xp"] = roundi(rewards["xp"] * (1.0 + GROUP_XP_BONUS * (enemies.size() - 1)))
 		events.append({"type": "message", "text": "Alle fiendene er beseiret!"})

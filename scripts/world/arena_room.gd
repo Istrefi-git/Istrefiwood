@@ -222,7 +222,7 @@ func _on_chest(node: Node3D, room: Dictionary) -> void:
 			items.append(["helsedrikk", int(chest["potions"])])
 		c.add_gold(int(chest.get("gold", 0)))
 		c.receive_items(items)
-		Events.notification_requested.emit("Kisten: +%d gull%s" % [int(chest.get("gold", 0)),
+		Events.notification_requested.emit("Kisten: +%d sølv%s" % [int(chest.get("gold", 0)),
 			"" if items.is_empty() else " og %d gjenstand(er)" % items.size()])
 	node.call("open_lid")
 	node.call("set_enabled", false)
