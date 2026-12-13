@@ -65,7 +65,58 @@ var _l_elbow_pose := -0.18
 ## Battle: weapons are held ready (the greatsword in hand instead of on the back).
 var combat_stance := false
 ## 0 = rest, 1 = full attack/cast gesture with the weapon arm (battle tweens).
+## With an attack_style, 0..-1 is the follow-through after the blow.
 var attack_pose := 0.0
+## Phase 11: the move of the current attack (battle_scene.gd sets it before
+## each attack): see ATTACK_POSES. "" keeps the plain gesture (enemies).
+var attack_style := ""
+## The pivot in the weapon hand, its rest angle and the weapon's rest angle
+## (degrees from straight up, + = towards the enemy).
+var _weapon_hand: Node3D
+var _weapon_hand_rest := 0.0
+var _weapon_rest_deg := 0.0
+
+## Per attack style: the wind-up row and the follow-through row, each
+## [right shoulder, right elbow, right arm out, left shoulder, left elbow,
+##  left arm out, body lean, body twist, head tilt, stride, weapon angle].
+## Angles are radians added to the rest pose; the weapon angle is the blade's
+## absolute angle in degrees from straight up (+ = towards the enemy), or NAN
+## to let the weapon follow the arm.
+const ATTACK_POSES := {
+	# Diagonal cut: from high over the right shoulder down across the body.
+	"slash": [[-2.0, 0.3, 0.45, -0.3, 0.0, -0.2, -0.08, 0.35, -0.05, 0.1, -80.0],
+		[-0.8, 0.45, -0.25, 0.25, 0.0, 0.0, 0.24, -0.3, 0.1, 0.35, 105.0]],
+	# Both hands high behind the head, then a chop with a deep lean.
+	"overhead": [[-2.75, 0.3, 0.1, -2.5, -0.2, 0.1, -0.2, 0.1, -0.25, 0.05, -110.0],
+		[-0.85, 0.15, 0.0, -0.75, 0.0, 0.0, 0.42, -0.05, 0.2, 0.45, 100.0]],
+	# Pulled back at the hip, then a straight lunge.
+	"thrust": [[0.35, -0.7, 0.2, -0.6, 0.0, -0.15, -0.08, 0.5, 0.0, 0.15, 85.0],
+		[-1.35, 0.6, 0.0, 0.35, 0.0, 0.05, 0.3, -0.45, 0.05, 0.55, 88.0]],
+	# Arms spread, blade out: the battle scene turns the whole hero around.
+	"spin": [[-0.9, 0.7, 1.0, -0.6, 0.3, -0.9, 0.05, 0.7, 0.0, 0.2, 90.0],
+		[-0.9, 0.7, 1.0, -0.6, 0.3, -0.9, 0.1, -0.4, 0.0, 0.3, 90.0]],
+	# The shield arm drives forward with the shoulder behind it.
+	"bash": [[0.25, -0.2, 0.15, 0.3, -0.1, -0.1, -0.05, -0.45, 0.0, 0.15, NAN],
+		[0.15, -0.1, 0.2, -0.9, 0.9, 0.1, 0.3, 0.5, 0.05, 0.55, NAN]],
+	# Staff drawn back, free hand forward, then the staff points at the foe.
+	"cast": [[-0.9, 0.4, 0.15, -1.5, 0.3, -0.15, -0.1, 0.3, -0.05, 0.1, -20.0],
+		[-1.3, 0.9, 0.05, -1.6, 0.6, 0.0, 0.18, -0.25, 0.05, 0.35, 55.0]],
+	# The free hand is pulled to the shoulder and flung forward.
+	"flick": [[-0.6, 0.2, 0.1, 0.2, -1.2, -0.2, -0.05, -0.35, 0.0, 0.1, 0.0],
+		[-0.5, 0.2, 0.1, -1.55, 0.7, 0.05, 0.2, 0.35, 0.05, 0.35, 10.0]],
+	# Both arms raised to the sky, then brought down.
+	"sky": [[-2.6, 0.9, 0.2, -2.5, 0.6, -0.3, -0.2, 0.05, -0.35, 0.0, -5.0],
+		[-1.2, 0.6, 0.0, -0.9, 0.3, 0.0, 0.25, -0.05, 0.1, 0.3, 50.0]],
+	# The weapon arm alone raised high (the shield stays up).
+	"raise": [[-2.6, 0.75, 0.15, 0.0, 0.0, 0.0, -0.15, 0.1, -0.3, 0.0, -5.0],
+		[-1.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.25, -0.1, 0.1, 0.3, 60.0]],
+	# Bow: draw to the cheek, then the hand flies back on release.
+	"draw": [[-1.3, -0.9, 0.05, -1.0, 0.55, 0.0, -0.03, 0.3, 0.0, 0.1, NAN],
+		[-0.95, -1.5, 0.7, -1.0, 0.55, 0.0, 0.0, 0.35, 0.0, 0.1, NAN]],
+	# Bow aimed high for a volley.
+	"sky_draw": [[-1.9, -0.9, 0.05, -1.6, 0.55, 0.0, -0.2, 0.25, -0.35, 0.0, NAN],
+		[-1.6, -1.5, 0.7, -1.6, 0.55, 0.0, -0.18, 0.3, -0.3, 0.0, NAN]],
+}
 
 
 func apply_class(cls: Resource, combat: bool = false) -> void:
@@ -83,6 +134,8 @@ func apply_class(cls: Resource, combat: bool = false) -> void:
 	_r_elbow_pose = -0.18
 	_l_shoulder_pose = 0.0
 	_l_elbow_pose = -0.18
+	_weapon_hand = null
+	_weapon_rest_deg = 0.0
 	_leg_swing_scale = 0.55 if cls.armor == CharacterClass.Armor.ROBE else 1.0
 
 	_build_rig()
@@ -628,6 +681,7 @@ func _build_greatsword() -> void:
 		_r_shoulder_pose = -0.3
 		_r_elbow_pose = -0.9
 		var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
+		_set_weapon_hand(hand, 25.0)
 		var tilt := _pivot(Vector3.ZERO, hand, Vector3(25, 0, 0))
 		w = _pivot(Vector3.ZERO, tilt, Vector3(0, -90, 0))
 	elif WeaponModel.TWO_HAND_BLADES.has(design):
@@ -644,6 +698,13 @@ func _build_greatsword() -> void:
 	_box(_body, Vector3(0.05, 0.62, 0.02), LEATHER, Vector3(0.0, 0.33, -0.17 * b), Vector3(6, 0, 36))
 	_box(_body, Vector3(0.06, 0.06, 0.025), accent, Vector3(-0.02, 0.36, 0.175 * b), Vector3(0, 0, -36), true)
 	_in_gear = kept
+
+
+## Remembers the weapon hand so attacks can turn the wrist.
+func _set_weapon_hand(hand: Node3D, rest_deg: float) -> void:
+	_weapon_hand = hand
+	_weapon_hand_rest = hand.rotation.x
+	_weapon_rest_deg = rest_deg
 
 
 ## The design of the worn weapon (gear_designs.gd), or the class default.
@@ -671,6 +732,7 @@ func _build_staff() -> void:
 	_r_shoulder_pose = -0.12
 	_r_elbow_pose = -1.1
 	var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
+	_set_weapon_hand(hand, 0.0)
 	# Turned so the flat ornaments face the sides (and the battle camera).
 	var w := _pivot(Vector3.ZERO, hand, Vector3(0, -90, 0))
 	WeaponModel.staff(self, w, _weapon_design("krystall"), gear.get("vapen", {}))
@@ -711,6 +773,7 @@ func _build_sword_and_shield() -> void:
 	_r_shoulder_pose = -0.08
 	_r_elbow_pose = -0.5
 	var hand := _hand_pivot(_right_elbow, _r_shoulder_pose + _r_elbow_pose)
+	_set_weapon_hand(hand, 115.0)
 	var holder := _pivot(Vector3.ZERO, hand, Vector3(115, 0, 0))
 	var weapon := _pivot(Vector3.ZERO, holder, Vector3(0, -90, 0))
 	WeaponModel.one_hander(self, weapon, _weapon_design("langsverd"), gear.get("vapen", {}))
@@ -759,7 +822,8 @@ func animate(delta: float, speed_ratio: float) -> void:
 	_right_arm.rotation.x = _r_shoulder_pose - arm_swing * (1.0 if r_free else 0.25)
 	_left_elbow.rotation.x = _l_elbow_pose - (maxf(0.0, -arm_swing) * 0.5 if l_free else 0.0)
 	_right_elbow.rotation.x = _r_elbow_pose - (maxf(0.0, arm_swing) * 0.5 if r_free else 0.0)
-	if attack_pose > 0.0:
+	var styled := ATTACK_POSES.has(attack_style)
+	if attack_pose > 0.0 and not styled:
 		if class_data.weapon == CharacterClass.Weapon.BOW:
 			_left_arm.rotation.x -= attack_pose * 1.0
 			_left_elbow.rotation.x += attack_pose * 0.55
@@ -776,13 +840,44 @@ func animate(delta: float, speed_ratio: float) -> void:
 	_body.position.y = HIP_Y + bob + breathe
 	_left_leg.position.y = HIP_Y - 0.02 + bob
 	_right_leg.position.y = HIP_Y - 0.02 + bob
-	_body.rotation.x = 0.06 * speed_ratio + attack_pose * 0.12
+	_body.rotation.x = 0.06 * speed_ratio + (attack_pose * 0.12 if not styled else 0.0)
 	_body.rotation.y = s * 0.08 * speed_ratio
 	_head.rotation.y = -s * 0.06 * speed_ratio + sin(_time * 0.5) * 0.06 * (1.0 - speed_ratio)
 	_head.rotation.x = -0.04 * speed_ratio
+	if _weapon_hand:
+		_weapon_hand.rotation.x = _weapon_hand_rest
+	if styled and attack_pose != 0.0:
+		_apply_attack_pose()
 	if _cape:
 		_cape.rotation.x = 0.1 + 0.4 * speed_ratio + sin(_time * 2.6 + _phase * 0.5) * 0.05
 	if _hair_back:
 		_hair_back.rotation.x = 0.06 + 0.15 * speed_ratio + sin(_time * 2.2) * 0.03
 	if _orbit:
 		_orbit.rotation.y = _time * 1.6
+
+
+## Blends the current attack style's wind-up (attack_pose > 0) or
+## follow-through (attack_pose < 0) onto the rest pose.
+func _apply_attack_pose() -> void:
+	var rows: Array = ATTACK_POSES[attack_style]
+	var row: Array = rows[0] if attack_pose > 0.0 else rows[1]
+	var k := absf(attack_pose)
+	_right_arm.rotation.x += row[0] * k
+	_right_elbow.rotation.x += row[1] * k
+	_right_arm.rotation.z += row[2] * k
+	_left_arm.rotation.x += row[3] * k
+	_left_elbow.rotation.x += row[4] * k
+	_left_arm.rotation.z += row[5] * k
+	_body.rotation.x += row[6] * k
+	_body.rotation.y += row[7] * k
+	_head.rotation.x += row[8] * k
+	var stride: float = row[9] * k
+	_left_leg.rotation.x -= stride
+	_right_leg.rotation.x += stride * 0.7
+	_left_knee.rotation.x += stride * 0.5
+	_right_knee.rotation.x += stride * 0.35
+	var angle: float = row[10]
+	if _weapon_hand and not is_nan(angle):
+		# Turn the wrist so the weapon reaches its angle, whatever the arm does.
+		var wrist: float = deg_to_rad(angle - _weapon_rest_deg) - (float(row[0]) + float(row[1]))
+		_weapon_hand.rotation.x = _weapon_hand_rest + wrist * k

@@ -420,3 +420,129 @@ func potion(pos: Vector3, mana: bool = false) -> void:
 	tw.tween_callback(func() -> void:
 		burst(flask.position, Color("8ab8ff") if mana else Color("ff7a8a"), 16, 2.0, 0.1)
 		flask.queue_free())
+
+
+# -----------------------------------------------------------------------------
+# Phase 11: weapon trails and spell circles
+# -----------------------------------------------------------------------------
+
+## A fading crescent that traces a weapon swing. The arc lies in the plane of
+## `u` and `v` around `centre`, from `from_deg` to `to_deg`; the leading edge
+## (to_deg) is the widest and brightest.
+func swoosh(centre: Vector3, u: Vector3, v: Vector3, radius: float, from_deg: float, to_deg: float,
+		color: Color, width: float = 0.45, duration: float = 0.3) -> void:
+	var steps := maxi(8, int(absf(to_deg - from_deg) / 7.0))
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for i in steps + 1:
+		var t := float(i) / steps
+		var a := deg_to_rad(lerpf(from_deg, to_deg, t))
+		var d := u * cos(a) + v * sin(a)
+		var w := width * (0.2 + 0.8 * t)
+		var head := color.lerp(Color(1, 1, 1), 0.45 * t)
+		verts.append(d * radius)
+		verts.append(d * (radius - w))
+		cols.append(Color(head, pow(t, 1.4)))
+		cols.append(Color(color, pow(t, 1.4) * 0.1))
+		if i < steps:
+			var k := i * 2
+			idx.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+	var mi := _mesh(_arrays_mesh(verts, cols, idx), Color(1, 1, 1, 0.95), centre)
+	var mat: StandardMaterial3D = mi.material_override
+	mat.vertex_color_use_as_albedo = true
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mat, "albedo_color:a", 0.0, duration).set_delay(0.05)
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.12, duration + 0.05)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## A straight streak for thrusts: it shoots out from `from` to `to` and fades.
+func streak(from: Vector3, to: Vector3, color: Color, width: float = 0.16, duration: float = 0.25) -> void:
+	var length := from.distance_to(to)
+	var box := BoxMesh.new()
+	box.size = Vector3(width, width * 0.35, length)
+	var mid := (from + to) * 0.5
+	var mi := _mesh(box, Color(color.lerp(Color(1, 1, 1), 0.4), 0.85), mid)
+	mi.look_at_from_position(mid, to, Vector3.UP)
+	mi.scale = Vector3(1, 1, 0.15)
+	var mat: StandardMaterial3D = mi.material_override
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(0.6, 1, 1), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
+	tw.tween_callback(mi.queue_free)
+	burst(to, color, 10, 2.5, 0.08)
+
+
+## A glowing spell circle on the ground (rings, a six-pointed star and rune
+## ticks) that slowly turns. Free it with clear_node().
+func magic_circle(pos: Vector3, color: Color, radius: float = 1.1) -> Node3D:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	_annulus(verts, cols, idx, radius, radius - 0.08, 48)
+	_annulus(verts, cols, idx, radius * 0.78, radius * 0.78 - 0.05, 40)
+	_annulus(verts, cols, idx, radius * 0.3, radius * 0.3 - 0.03, 24)
+	var r := radius * 0.78
+	for tri in 2:
+		for k in 3:
+			var a0 := deg_to_rad(90.0 + tri * 60.0 + k * 120.0)
+			var a1 := deg_to_rad(90.0 + tri * 60.0 + (k + 1) * 120.0)
+			_strip(verts, cols, idx, Vector3(cos(a0), 0, sin(a0)) * r, Vector3(cos(a1), 0, sin(a1)) * r, 0.045)
+	for k in 16:
+		var a := TAU * k / 16.0
+		var d := Vector3(cos(a), 0, sin(a))
+		_strip(verts, cols, idx, d * radius * 0.82, d * radius * (0.93 if k % 2 == 0 else 0.88), 0.05 if k % 2 == 0 else 0.03)
+	var mi := _mesh(_arrays_mesh(verts, cols, idx), Color(color, 0.0), pos + Vector3(0, 0.05, 0))
+	var mat: StandardMaterial3D = mi.material_override
+	mat.vertex_color_use_as_albedo = true
+	mi.scale = Vector3.ONE * 0.35
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mat, "albedo_color:a", 0.9, 0.2)
+	tw.tween_property(mi, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var turn := mi.create_tween().set_loops()
+	turn.tween_property(mi, "rotation:y", TAU, 3.0).as_relative()
+	sparkles(pos + Vector3(0, 0.3, 0), color, 12)
+	return mi
+
+
+func _annulus(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedInt32Array,
+		outer: float, inner: float, segments: int) -> void:
+	var base := verts.size()
+	for i in segments + 1:
+		var a := TAU * i / segments
+		var d := Vector3(cos(a), 0, sin(a))
+		verts.append(d * outer)
+		verts.append(d * inner)
+		cols.append(Color(1, 1, 1))
+		cols.append(Color(1, 1, 1))
+		if i < segments:
+			var k := base + i * 2
+			idx.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+
+
+func _strip(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedInt32Array,
+		a: Vector3, b: Vector3, width: float) -> void:
+	var n := (b - a).cross(Vector3.UP).normalized() * width * 0.5
+	var base := verts.size()
+	verts.append_array(PackedVector3Array([a + n, a - n, b + n, b - n]))
+	for i in 4:
+		cols.append(Color(1, 1, 1))
+	idx.append_array([base, base + 1, base + 2, base + 1, base + 3, base + 2])
+
+
+func _arrays_mesh(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Dust kicked up where a jumping hero lands.
+func dust(pos: Vector3, radius: float = 1.6) -> void:
+	burst(pos + Vector3(0, 0.15, 0), Color("9a7a55"), 26, 3.2, 0.15)
+	ring(pos, Color(0.95, 0.85, 0.65), radius, 0.4)

@@ -98,8 +98,26 @@ const SKILL_FX := {
 	"divine_wrath": {"kind": "sky", "color": Color(1.0, 0.8, 0.3), "impact": "big"},
 }
 
+## Phase 11: the hero's move for each attack (character_model.gd ATTACK_POSES).
+const SKILL_STYLE := {
+	"power_strike": "overhead", "double_strike": "slash", "armor_break": "thrust", "stun_strike": "overhead",
+	"whirlwind": "spin", "guard_strike": "thrust", "earthquake": "overhead",
+	"fireball": "cast", "spark": "flick", "frost": "cast", "lightning": "sky", "drain": "cast",
+	"ice_storm": "sky", "meteor": "sky",
+	"precise_shot": "draw", "quick_shot": "draw", "snare_shot": "draw", "pierce_shot": "draw",
+	"volley": "sky_draw", "cover_shot": "draw", "dragon_arrow": "draw",
+	"holy_light": "raise", "shield_bash": "bash", "smite": "overhead", "guard_smite": "thrust",
+	"judgement": "raise", "healing_light": "raise", "divine_wrath": "raise",
+}
+## Attacks where the hero leaps and lands with the blow.
+const LEAP_SKILLS := ["power_strike", "earthquake", "smite"]
+
 ## The hero's equipped attacks (skill_data.gd).
 var skills: Array = []
+## Phase 11: plain attacks cycle through the weapon's moves.
+var _attack_count := 0
+var _settle_tween: Tween
+var _cast_circle: Node3D
 
 ## Where the enemies stand, by group size (x: right of the hero, z: towards
 ## the camera). The leader (index 0) takes the first place.
@@ -772,6 +790,10 @@ func _player_windup(ev: Dictionary, target_index: int) -> void:
 		return
 	var fx := _fx(effect)
 	var special := effect != "attack"
+	_stop_settle()
+	var style := _choose_style(effect)
+	_player_model.set("attack_style", style)
+	var leap: bool = effect in LEAP_SKILLS
 	if special:
 		_ui.show_toast(ev["name"] + "!")
 		_vfx.sparkles(_player_root.position + Vector3(0, 1.3, 0), fx["color"], 20)
@@ -781,13 +803,119 @@ func _player_windup(ev: Dictionary, target_index: int) -> void:
 			aim = _group_centre()
 		var boss: bool = _emonster(target_index).is_boss and not _current_area
 		var target := aim + Vector3(-1.5 - (1.0 if boss else 0.0), 0, 0.15)
-		await _move_attacker(_player_root, target, 0.24, true)
+		if leap:
+			_hop(0.9, 0.3)
+		await _move_attacker(_player_root, target, 0.24 if not leap else 0.3, true)
 		return
 	# Ranged, magic or ground attacks: step forward and raise the weapon.
+	# Spells draw a glowing circle under the caster's feet.
+	if style in ["cast", "flick", "sky", "raise"]:
+		_clear_cast_circle()
+		_cast_circle = _vfx.magic_circle(Vector3(_player_root.position.x + 0.45, 0, _player_root.position.z),
+			fx["color"], 1.0 if style != "sky" else 1.35)
 	await _move_attacker(_player_root, _player_root.position + Vector3(0.45, 0, 0), 0.18, false)
 	var tw := create_tween()
-	tw.tween_property(_player_model, "attack_pose", 1.0, 0.28 if effect != "precise_shot" else 0.5)
+	var raise_time := 0.28
+	if effect == "precise_shot" or style in ["sky", "raise"]:
+		raise_time = 0.45
+	tw.tween_property(_player_model, "attack_pose", 1.0, raise_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if leap:
+		tw.parallel().tween_property(_player_model, "position:y", 0.9, raise_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await tw.finished
+
+
+## The move for an attack: a skill's own style, or for plain attacks the
+## weapon's moves in turn.
+func _choose_style(effect: String) -> String:
+	if SKILL_STYLE.has(effect):
+		return SKILL_STYLE[effect]
+	var moves: Array = ["slash"]
+	match cls.weapon:
+		CharacterClass.Weapon.GREATSWORD:
+			var design := str(_player_model.call("_weapon_design", "storsverd"))
+			if CharacterModel.WeaponModel.TWO_HAND_BLADES.has(design):
+				moves = ["slash", "overhead", "thrust"]
+			else:
+				moves = ["overhead", "slash"]
+		CharacterClass.Weapon.SWORD_AND_SHIELD:
+			moves = ["slash", "thrust", "overhead"]
+		CharacterClass.Weapon.STAFF:
+			moves = ["cast", "flick"]
+		CharacterClass.Weapon.BOW:
+			moves = ["draw"]
+	_attack_count += 1
+	return moves[(_attack_count - 1) % moves.size()]
+
+
+## The hero jumps (the model rises inside its root) for leap attacks.
+func _hop(height: float, duration: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(_player_model, "position:y", height, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _stop_settle() -> void:
+	if _settle_tween and _settle_tween.is_valid():
+		_settle_tween.kill()
+	_settle_tween = null
+
+
+func _clear_cast_circle() -> void:
+	if _cast_circle:
+		_vfx.clear_node(_cast_circle)
+		_cast_circle = null
+
+
+## The hero's blow: wind up (again) if needed, then swing through to the
+## follow-through with a weapon trail; spins turn the hero around, leaps land.
+func _player_strike() -> void:
+	var m := _player_model
+	_stop_settle()
+	var style := str(m.get("attack_style"))
+	if _current_effect == "double_strike":
+		style = "slash" if _hit_index % 2 == 0 else "thrust"
+		m.set("attack_style", style)
+	var tw := create_tween()
+	if float(m.get("attack_pose")) < 0.5:
+		tw.tween_property(m, "attack_pose", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(_swing_fx.bind(style))
+	var spin := style == "spin"
+	tw.tween_property(m, "attack_pose", -1.0, 0.13 if not spin else 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if spin:
+		tw.parallel().tween_property(m, "rotation:y", -TAU, 0.24).from(0.0)
+	var airborne := m.position.y > 0.05
+	if airborne:
+		tw.parallel().tween_property(m, "position:y", 0.0, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	m.rotation.y = 0.0
+	if airborne:
+		_vfx.dust(Vector3(_player_root.position.x + 0.5, 0, _player_root.position.z), 2.2)
+		_vfx.shake(0.5)
+	_settle_tween = create_tween()
+	_settle_tween.tween_property(m, "attack_pose", 0.0, 0.3).set_delay(0.12)
+
+
+## The weapon trail of a swing, in the hero's own frame.
+func _swing_fx(style: String) -> void:
+	var color: Color = _fx(_current_effect)["color"]
+	var basis := _player_root.global_transform.basis.orthonormalized()
+	var fwd := basis.z
+	var right := basis.x
+	var feet := _player_root.global_position
+	var s := PLAYER_MODEL_SCALE
+	match style:
+		"slash":
+			_vfx.swoosh(feet + Vector3(0, 1.25 * s, 0) + fwd * 0.3, fwd, (Vector3.UP * 0.9 + right * 0.4).normalized(),
+				1.35 * s, 150.0, -50.0, color, 0.5)
+		"overhead":
+			_vfx.swoosh(feet + Vector3(0, 1.2 * s, 0) + fwd * 0.25, fwd, Vector3.UP, 1.5 * s, 170.0, -55.0, color, 0.6)
+		"thrust":
+			var from := feet + Vector3(0, 1.15 * s, 0) + fwd * 0.4
+			_vfx.streak(from, from + fwd * 1.9, color)
+		"spin":
+			_vfx.swoosh(feet + Vector3(0, 1.05 * s, 0), fwd, right, 1.55 * s, 0.0, 360.0, color, 0.45, 0.35)
+		"bash":
+			_vfx.burst(feet + Vector3(0, 1.1 * s, 0) + fwd * 0.9, color, 16, 3.0)
+			_vfx.ring(feet + fwd * 0.9, color, 1.2, 0.25)
 
 
 ## The middle of the living enemies (area attacks aim there).
@@ -877,9 +1005,14 @@ func _return_attacker() -> void:
 	var model := _player_model if is_player else _emodel(_actor_index)
 	var home := PLAYER_HOME if is_player else _enemy_homes[_actor_index]
 	_set_move(root, 0.8)
+	if is_player:
+		_stop_settle()
+		_clear_cast_circle()
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(root, "position", home, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(model, "attack_pose", 0.0, 0.2)
+	if is_player and model.position.y != 0.0:
+		tw.tween_property(model, "position:y", 0.0, 0.2)
 	await tw.finished
 	_set_move(root, 0.0)
 
@@ -917,7 +1050,7 @@ func _deliver(target: String, index: int = 0) -> void:
 		_delivered[-1] = true
 		match fx["kind"]:
 			"melee":
-				await _strike(_player_model)
+				await _player_strike()
 			"projectile":
 				_release_player()
 				var kind: String = fx.get("projectile", "bolt")
@@ -1073,8 +1206,19 @@ func _helper_lunge() -> void:
 	back.tween_property(_helper, "position", home, 0.3).set_delay(0.25)
 
 
+## Ranged attacks and spells let go: the follow-through, then rest. A
+## leaping hero lands with a puff of dust.
 func _release_player() -> void:
-	create_tween().tween_property(_player_model, "attack_pose", 0.0, 0.15)
+	_clear_cast_circle()
+	_stop_settle()
+	var m := _player_model
+	_settle_tween = create_tween()
+	_settle_tween.tween_property(m, "attack_pose", -1.0, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if m.position.y > 0.05:
+		_settle_tween.parallel().tween_property(m, "position:y", 0.0, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_settle_tween.tween_callback(func() -> void:
+			_vfx.dust(Vector3(_player_root.position.x + 0.4, 0, _player_root.position.z), 2.4))
+	_settle_tween.tween_property(m, "attack_pose", 0.0, 0.35).set_delay(0.15)
 
 
 func _hand_pos() -> Vector3:
