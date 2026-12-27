@@ -28,6 +28,7 @@ extends "res://scripts/world/area_builder.gd"
 ## Walls on the near side (south and east of the floor, towards the camera)
 ## are low so they never hide the hero; the far walls are tall.
 
+const GroundPainter := preload("res://scripts/world/ground_painter.gd")
 const NP := preload("res://scripts/world/nordic_props.gd")
 const SecretWall := preload("res://scripts/world/secret_wall.gd")
 
@@ -42,8 +43,8 @@ const THEMES := {
 		"light": "ffb060", "glow": "ffb070", "dark": "050403",
 	},
 	"tempel": {
-		"env": ["06050a", "9a8ac0", 1.0, "140c20", 0.0, "d0bcff", 0.55],
-		"floor": ["625a74", "5a526c", "6a6280"], "wall": "6e6488", "wall_top": "4a4262",
+		"env": ["06050a", "a49cb8", 1.0, "140c20", 0.0, "e6dcf6", 0.55],
+		"floor": ["6a6678", "625e70", "767084"], "wall": "6e6884", "wall_top": "4a4262",
 		"light": "b070ff", "glow": "c070ff", "dark": "040306",
 	},
 	"isgrotte": {
@@ -91,6 +92,19 @@ const THEMES := {
 		"floor": ["5c5666", "544e5e", "645e70"], "wall": "3e3848", "wall_top": "6a3a52",
 		"light": "ff5a7a", "glow": "ff4a6a", "dark": "030204",
 	},
+}
+
+## How the floor of each theme is painted (world_ground.gdshader).
+const FLOORS := {
+	"gruve": {"land_kind": 1, "land_scale": 1.0},
+	"tempel": {"land_kind": 2, "land_scale": 0.95, "patch_amount": 0.15},
+	"isgrotte": {"land_kind": 5, "land_scale": 0.55, "land_line": Color("bfe6fa"), "sparkle": 0.5},
+	"leir": {"land_kind": 0}, "hule": {"land_kind": 0},
+	"skyggehule": {"land_kind": 5, "land_scale": 0.7},
+	"ruin": {"land_kind": 2, "land_scale": 1.0, "patch_color": Color("5c6a48"), "patch_amount": 0.6},
+	"arena": {"land_kind": 0}, "rotkammer": {"land_kind": 0, "patch_color": Color("5a7a38"), "patch_amount": 0.6},
+	"lavagrotte": {"land_kind": 5, "land_scale": 0.75},
+	"obsidian": {"land_kind": 2, "land_scale": 0.9, "patch_amount": 0.1},
 }
 
 var _theme: Dictionary
@@ -193,6 +207,9 @@ func _floor_and_walls() -> void:
 	var floors: Array = _theme["floor"]
 	var wall := Color(_theme["wall"])
 	var top := Color(_theme["wall_top"])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
 	for z in _rows:
 		var zc := -_half.y + (z + 0.5) * CELL
 		# Floor runs.
@@ -206,8 +223,7 @@ func _floor_and_walls() -> void:
 				x += 1
 			var length := (x - start) * CELL
 			var cx := -_half.x + start * CELL + length * 0.5
-			PropFactory.add_box(_nav_region, Vector3(length, 0.06, CELL), Color(floors[z % floors.size()]),
-				Vector3(cx, 0.0, zc))
+			_floor_quad(st, cx, zc, length)
 		# Solid rock runs (colliders) and visible wall runs.
 		x = 0
 		while x < _cols:
@@ -234,6 +250,19 @@ func _floor_and_walls() -> void:
 			var p := Vector3(-_half.x + s3 * CELL + len3 * 0.5, h * 0.5, zc)
 			PropFactory.add_box(_nav_region, Vector3(len3, h, CELL), wall.darkened(_rng.randf_range(0.0, 0.12)), p)
 			PropFactory.add_box(_nav_region, Vector3(len3 + 0.02, 0.08, CELL + 0.02), top, p + Vector3(0, h * 0.5, 0))
+	# Phase 12: one painted floor (cobbles, slabs, trodden earth, cracked ice)
+	# instead of coloured rows.
+	var floor_mesh := MeshInstance3D.new()
+	floor_mesh.name = "Floor"
+	floor_mesh.mesh = st.commit()
+	var fa := Color(floors[1])
+	var fb := Color(floors[2])
+	var look := {"land_a": fa.darkened(0.14), "land_b": fb.lightened(0.06), "land_line": fa.darkened(0.42),
+		"patch_color": Color(_theme.get("patch", floors[0])), "patch_amount": 0.4}
+	look.merge(FLOORS.get(str(area.theme), {}), true)
+	floor_mesh.material_override = GroundPainter.material(look)
+	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(floor_mesh)
 	# Craggy rocks along the tall walls.
 	for i in int(area.size.x * area.size.y / 30.0):
 		var cx2 := _rng.randi_range(0, _cols - 1)
@@ -256,6 +285,13 @@ func _floor_and_walls() -> void:
 				var rock := PropFactory.create_rock(_rng, _rng.randf_range(0.6, 1.2), false)
 				rock.position = Vector3(c.x, WALL_TALL - 0.4, c.y)
 				_nav_region.add_child(rock)
+
+
+func _floor_quad(st: SurfaceTool, cx: float, cz: float, length: float) -> void:
+	var a := Vector3(cx - length * 0.5, 0.03, cz - CELL * 0.5)
+	var b := Vector3(cx + length * 0.5, 0.03, cz + CELL * 0.5)
+	for v: Vector3 in [a, Vector3(b.x, a.y, a.z), b, a, b, Vector3(a.x, a.y, b.z)]:
+		st.add_vertex(v)
 
 
 ## 0 = floor or deep rock, 1 = low wall (near side), 2 = tall wall.
@@ -346,7 +382,7 @@ func _room_prop(kind: String, i: int) -> Node3D:
 		"camp":
 			return NP.create_wood_pile(false) if i % 3 == 0 else PropFactory.create_crate(0.7)
 		"shrine":
-			return _brazier() if i % 2 == 0 else NP.create_statue()
+			return _brazier() if i % 2 == 0 else NP.without_snow(NP.create_statue())
 		"tents":
 			return _tent() if i % 3 != 2 else PropFactory.create_storage_pile(_rng)
 		"den":
@@ -354,7 +390,7 @@ func _room_prop(kind: String, i: int) -> Node3D:
 		"crypt":
 			return _coffin() if i % 2 == 0 else _rubble_pile()
 		"statues":
-			return NP.create_statue() if i % 2 == 0 else _broken_column()
+			return NP.without_snow(NP.create_statue()) if i % 2 == 0 else _broken_column()
 		"roots":
 			return _root_arch() if i % 2 == 0 else _glow_mushrooms()
 		"ice":
@@ -622,8 +658,10 @@ func _lights() -> void:
 	for p: Vector2 in spots:
 		var lamp := PropFactory.add_sphere(self, 0.15, color, Vector3(p.x, 2.2, p.y), Vector3(1, 1.3, 1), 8, 2.2)
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var light := _light(Vector3(p.x, 2.0, p.y), color, 2.2, 11.0)
-		_flicker(light, 2.2)
+		# The lamp glows in the theme's colour; its light is paler, so floors
+		# and people keep colours of their own.
+		var light := _light(Vector3(p.x, 2.0, p.y), color.lerp(Color("fff4e6"), 0.5), 1.7, 11.0)
+		_flicker(light, 1.7)
 
 
 # -----------------------------------------------------------------------------

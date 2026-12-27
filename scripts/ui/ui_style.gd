@@ -82,6 +82,7 @@ static func style_button(button: Button, primary: bool = true, font_size: int = 
 		button.add_theme_stylebox_override("normal", panel(PANEL_BG, GOLD_DARK, 14, 2))
 		button.add_theme_stylebox_override("hover", panel(Color(0.2, 0.16, 0.12, 0.92), GOLD, 14, 2))
 		button.add_theme_stylebox_override("pressed", panel(Color(0.08, 0.06, 0.05, 0.95), GOLD, 14, 2))
+		button.add_theme_stylebox_override("disabled", panel(Color(0.12, 0.1, 0.08, 0.8), GOLD_DARK.darkened(0.35), 14, 2))
 
 
 static func make_button(text: String, primary: bool = true, font_size: int = 22, min_size: Vector2 = Vector2(220, 56)) -> Button:

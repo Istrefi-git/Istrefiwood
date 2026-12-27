@@ -739,9 +739,10 @@ static func _merge_group(root: Node3D, meshes: Array[MeshInstance3D]) -> MeshIns
 
 	for mi in meshes:
 		var mat := mi.material_override as StandardMaterial3D
-		# Vertex colours are stored in linear space (the Compatibility renderer
-		# does not honour vertex_color_is_srgb), so convert from sRGB here.
-		var base_color := mat.albedo_color.srgb_to_linear()
+		# Phase 12: colours go in exactly as written. The Compatibility renderer
+		# shades in display space; converting to linear here (as was done since
+		# the first prototype) drew every merged prop far too dark.
+		var base_color := mat.albedo_color
 		var glow := mat.emission_energy_multiplier if mat.emission_enabled else 0.0
 		var xform: Transform3D = root_inv * mi.global_transform
 		var normal_basis := xform.basis.inverse().transposed()

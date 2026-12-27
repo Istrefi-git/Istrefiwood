@@ -466,21 +466,23 @@ func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "BattleCamera"
 	add_child(_camera)
+	# Phase 12: a lower camera, so the landscape behind the fighters shows. The
+	# aim point keeps their feet above the log and the buttons.
 	var n := controller.enemies.size()
 	if n >= 3:
 		var far_x: float = (FORMATIONS[clampi(n, 1, 5)] as Array)[-1].x
 		var cx := (PLAYER_HOME.x + far_x) * 0.5 + 0.45
-		_camera.position = Vector3(cx, 4.5 + 0.3 * (n - 3), 10.6 + 0.8 * (n - 3))
-		_camera.look_at(Vector3(cx, 0.7, 0), Vector3.UP)
+		_camera.position = Vector3(cx, 3.5 + 0.25 * (n - 3), 10.9 + 0.8 * (n - 3))
+		_camera.look_at(Vector3(cx, 0.95, 0), Vector3.UP)
 	elif n == 2:
-		_camera.position = Vector3(0.35, 3.8, 9.2)
-		_camera.look_at(Vector3(0.35, 0.75, 0), Vector3.UP)
+		_camera.position = Vector3(0.35, 2.95, 9.5)
+		_camera.look_at(Vector3(0.35, 0.95, 0), Vector3.UP)
 	elif monster.is_boss:
-		_camera.position = Vector3(0.5, 4.4, 10.6)
-		_camera.look_at(Vector3(0.5, 1.15, 0), Vector3.UP)
+		_camera.position = Vector3(0.5, 3.1, 11.0)
+		_camera.look_at(Vector3(0.5, 1.4, 0), Vector3.UP)
 	else:
-		_camera.position = Vector3(0, 3.5, 8.4)
-		_camera.look_at(Vector3(0, 0.75, 0), Vector3.UP)
+		_camera.position = Vector3(0, 2.6, 8.6)
+		_camera.look_at(Vector3(0, 0.95, 0), Vector3.UP)
 	_camera.current = true
 	_fit_camera()
 	ScreenScale.layout_changed.connect(_fit_camera)

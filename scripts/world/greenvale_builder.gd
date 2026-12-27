@@ -9,7 +9,7 @@ extends Node3D
 const PropFactory := preload("res://scripts/world/prop_factory.gd")
 const Heartstone := preload("res://scripts/world/heartstone.gd")
 const AreaRegistry := preload("res://scripts/data/area_registry.gd")
-const GrassShader := preload("res://assets/shaders/grass_ground.gdshader")
+const GroundPainter := preload("res://scripts/world/ground_painter.gd")
 const Kit := preload("res://scripts/world/village_kit.gd")
 const Foliage := preload("res://scripts/world/foliage.gd")
 const WaterShader := preload("res://assets/shaders/water.gdshader")
@@ -49,6 +49,7 @@ const LAMP_POSITIONS := [
 
 ## Each path: [from (x, z), to (x, z), width].
 var _paths: Array = []
+var _ground_mat: ShaderMaterial = null
 ## Areas kept clear of random scatter: [centre (x, z), radius].
 var _blockers: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -73,6 +74,7 @@ func _ready() -> void:
 	_build_trees()
 	_build_boundary()
 
+	GroundPainter.paint_roads(_ground_mat, _paths, Vector2(40, 40))
 	PropFactory.merge_static_meshes(_nav_region)
 	_build_grass_and_flowers()
 	_build_ambient_particles()
@@ -103,46 +105,32 @@ func _build_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(110, 110)
 	ground.mesh = plane
-	var mat := ShaderMaterial.new()
-	mat.shader = GrassShader
-	ground.material_override = mat
+	_ground_mat = GroundPainter.material({
+		"land_a": Color(0.27, 0.43, 0.18), "land_b": Color(0.43, 0.58, 0.25), "land_line": Color(0.2, 0.34, 0.14),
+		"patch_color": Color(0.56, 0.57, 0.3), "patch_amount": 0.4,
+		"road_a": Color("a08050"), "road_b": Color("c6a673"), "road_line": Color("755c39"), "ruts": 1.0})
+	ground.material_override = _ground_mat
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground)
 	# The ground collider lives under the nav region so it becomes walkable navmesh.
 	PropFactory.add_box_collider(_nav_region, Vector3(120, 1, 120), Vector3(0, -0.5, 0))
 
 
+## A worn dirt road. Phase 12: painted by the ground shader once every road
+## is known (_ready). The random numbers are still drawn as they were for the
+## old strips, so every tree and rock keeps its place.
 func _add_path(from: Vector2, to: Vector2, width: float) -> void:
 	_paths.append([from, to, width])
-	var delta := to - from
-	var length := delta.length()
-	var mid := (from + to) * 0.5
-	var rot_y := rad_to_deg(atan2(-delta.y, delta.x))
-	# Phase 9: a worn dirt road. Darker bed, packed surface, and soft
-	# irregular edges (overlapping discs) instead of a straight strip.
-	PropFactory.add_box(_nav_region, Vector3(length + 0.3, 0.02, width + 0.2), Color("9c7e52"),
-		Vector3(mid.x, 0.01, mid.y), Vector3(0, rot_y, 0))
-	PropFactory.add_box(_nav_region, Vector3(length, 0.02, width - 0.1), Color("cfb07c"),
-		Vector3(mid.x, 0.03, mid.y), Vector3(0, rot_y, 0))
-	var dir := delta / length
-	var side := Vector2(-dir.y, dir.x)
-	var steps := int(length / 0.8)
-	for i in steps + 1:
-		var along := from + dir * (float(i) / maxf(1.0, steps) * length)
-		for sd: float in [-1.0, 1.0]:
-			var p := along + side * sd * (width * 0.5 + _rng.randf_range(-0.15, 0.1))
-			var r := _rng.randf_range(0.3, 0.55)
-			PropFactory.add_cylinder(_nav_region, r, r + 0.1, 0.02, Color("b99b6a"), Vector3(p.x, 0.014, p.y), 8)
-	# Wheel ruts down the middle of the wide roads.
+	var length := from.distance_to(to)
+	for i in int(length / 0.8) + 1:
+		for sd in 2:
+			_rng.randf()
+			_rng.randf()
 	if width >= 2.3:
-		for sd: float in [-0.28, 0.28]:
+		for sd in 2:
 			var k := 0.0
 			while k < length - 1.0:
-				var seg := _rng.randf_range(1.0, 2.6)
-				var c := from + dir * (k + seg * 0.5) + side * sd * width
-				PropFactory.add_box(_nav_region, Vector3(seg, 0.02, 0.16), Color("c3a473"),
-					Vector3(c.x, 0.042, c.y), Vector3(0, rot_y, 0))
-				k += seg + _rng.randf_range(0.6, 2.0)
+				k += _rng.randf_range(1.0, 2.6) + _rng.randf_range(0.6, 2.0)
 
 
 func _build_paths_and_plaza() -> void:
@@ -155,10 +143,11 @@ func _build_paths_and_plaza() -> void:
 		var door_z := pos.y + facing * (size.y * 0.5 + 0.4)
 		_add_path(Vector2(pos.x, door_z), Vector2(pos.x, facing * -1.0), 1.5)
 
-	# Plaza: round paved square with a darker border.
-	PropFactory.add_cylinder(_nav_region, PLAZA_RADIUS + 0.35, PLAZA_RADIUS + 0.35, 0.05, Color("8c8279"), Vector3(0, 0.035, 0), 32)
-	PropFactory.add_cylinder(_nav_region, PLAZA_RADIUS, PLAZA_RADIUS, 0.06, Color("c9bfae"), Vector3(0, 0.05, 0), 32)
-	PropFactory.add_cylinder(_nav_region, 3.2, 3.2, 0.065, Color("b3a896"), Vector3(0, 0.06, 0), 24)
+	# Plaza: round paved square with a kerb, painted by the ground shader.
+	_ground_mat.set_shader_parameter("plaza", Vector3(0, 0, PLAZA_RADIUS + 0.35))
+	_ground_mat.set_shader_parameter("plaza_a", Color("948c80"))
+	_ground_mat.set_shader_parameter("plaza_b", Color("bab0a0"))
+	_ground_mat.set_shader_parameter("plaza_line", Color("665f56"))
 	_blockers.append([Vector2.ZERO, PLAZA_RADIUS + 0.5])
 
 
@@ -457,7 +446,7 @@ func _make_multimesh(mesh: Mesh, transforms: Array[Transform3D], colors: Array[C
 	mm.instance_count = transforms.size()
 	for i in transforms.size():
 		mm.set_instance_transform(i, transforms[i])
-		mm.set_instance_color(i, colors[i].srgb_to_linear())
+		mm.set_instance_color(i, colors[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = node_name
 	mmi.multimesh = mm
@@ -549,8 +538,10 @@ func _build_grass_and_flowers() -> void:
 				continue
 			var s := _rng.randf_range(0.7, 1.4)
 			var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, 1, s * _rng.randf_range(0.7, 1.0)))
-			cobble_xf.append(Transform3D(basis, Vector3(p.x, 0.045, p.y)))
-			cobble_col.append(stone_colors[_rng.randi() % stone_colors.size()])
+			var tone: Color = stone_colors[_rng.randi() % stone_colors.size()]
+			if i % 3 == 0:
+				cobble_xf.append(Transform3D(basis, Vector3(p.x, 0.02, p.y)))
+				cobble_col.append(tone.darkened(0.12))
 	for i in 140:
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * (PLAZA_RADIUS - 0.3)
@@ -558,8 +549,10 @@ func _build_grass_and_flowers() -> void:
 			continue
 		var s := _rng.randf_range(0.9, 1.5)
 		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, 1, s))
-		cobble_xf.append(Transform3D(basis, Vector3(cos(a) * r, 0.075, sin(a) * r)))
-		cobble_col.append(stone_colors[_rng.randi() % stone_colors.size()].darkened(0.08))
+		var tone: Color = stone_colors[_rng.randi() % stone_colors.size()].darkened(0.08)
+		if i % 9 == 0:
+			cobble_xf.append(Transform3D(basis, Vector3(cos(a) * r, 0.03, sin(a) * r)))
+			cobble_col.append(tone)
 	_make_multimesh(cobble, cobble_xf, cobble_col, "Cobblestones")
 
 

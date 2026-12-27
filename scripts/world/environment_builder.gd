@@ -23,7 +23,7 @@ static func build(parent: Node) -> void:
 	env.ambient_light_color = Color("c4d4ff")
 	env.ambient_light_energy = 0.48
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.9
+	env.tonemap_exposure = 0.66
 	env.tonemap_white = 1.45
 	env.glow_enabled = true
 	env.glow_intensity = 0.42
@@ -36,8 +36,8 @@ static func build(parent: Node) -> void:
 	env.fog_density = 0.0032
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.98
-	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.16
 	env.adjustment_brightness = 1.0
 
 	var world_env := WorldEnvironment.new()

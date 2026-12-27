@@ -7,9 +7,10 @@ extends "res://scripts/world/area_builder.gd"
 
 const Kit := preload("res://scripts/world/village_kit.gd")
 const NP := preload("res://scripts/world/nordic_props.gd")
-const SnowShader := preload("res://assets/shaders/snow_ground.gdshader")
+const GroundPainter := preload("res://scripts/world/ground_painter.gd")
 
 ## Streets: [from (x, z), to (x, z), width]. Scatter stays off them.
+var _ground_mat: ShaderMaterial = null
 var _streets: Array = []
 
 
@@ -29,58 +30,77 @@ func build(area_data: Resource) -> void:
 # Shared outdoor helpers
 # -----------------------------------------------------------------------------
 
-func _ground(colors: Array, patch_amount: float, sparkle: float) -> void:
+## The land. colors: [dark, mid, light, patch]. The roads are painted on it
+## when the place is finished (all of them are known then), see _paint_roads.
+func _ground(colors: Array, patch_amount: float, sparkle: float, extra: Dictionary = {}) -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = area.size + Vector2(90, 90)
 	ground.mesh = plane
-	var mat := ShaderMaterial.new()
-	mat.shader = SnowShader
-	mat.set_shader_parameter("color_dark", colors[0])
-	mat.set_shader_parameter("color_mid", colors[1])
-	mat.set_shader_parameter("color_light", colors[2])
-	mat.set_shader_parameter("color_patch", colors[3])
-	mat.set_shader_parameter("patch_amount", patch_amount)
-	mat.set_shader_parameter("sparkle", sparkle)
-	ground.material_override = mat
+	var look := {
+		"land_a": (colors[0] as Color).lerp(colors[1], 0.5), "land_b": colors[2],
+		"land_line": (colors[0] as Color).darkened(0.12), "patch_color": colors[3],
+		"patch_amount": patch_amount, "sparkle": sparkle,
+	}
+	look.merge(extra, true)
+	_ground_mat = GroundPainter.material(look)
+	ground.material_override = _ground_mat
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground)
 	_ground_collider()
 
 
-## A street or path: border, surface and (phase 9) soft irregular edges.
-## In the snow (Frostheim, Frostfjellene) old cobbles show through the
-## trodden snow; elsewhere the edges are worn earth.
-func _street(from: Vector2, to: Vector2, width: float, color: Color, border: Color) -> void:
+func _finish() -> void:
+	if _ground_mat != null and not _streets.is_empty():
+		GroundPainter.paint_roads(_ground_mat, _streets, _half + Vector2(6, 6))
+	super._finish()
+
+
+## A street or path. Phase 12: painted by the ground shader (cobbles in the
+## towns, trodden earth in the wilds) instead of laid out as flat strips.
+func _street(from: Vector2, to: Vector2, width: float, color: Color, _border: Color) -> void:
 	_streets.append([from, to, width])
 	var delta := to - from
 	var length := delta.length()
-	var mid := (from + to) * 0.5
-	var rot_y := rad_to_deg(atan2(-delta.y, delta.x))
-	PropFactory.add_box(_nav_region, Vector3(length + 0.3, 0.02, width + 0.4), border,
-		Vector3(mid.x, 0.01, mid.y), Vector3(0, rot_y, 0))
-	PropFactory.add_box(_nav_region, Vector3(length, 0.02, width), color,
-		Vector3(mid.x, 0.03, mid.y), Vector3(0, rot_y, 0))
 	if length < 0.5:
 		return
 	var snowy := str(area.theme) in ["frostheim", "frostfjell"]
 	var dir := delta / length
 	var side := Vector2(-dir.y, dir.x)
-	var edge_col := border.lerp(color, 0.45)
+	# The random numbers below used to place the strips' edge discs. They are
+	# still drawn, so every tree, rock and prop after them stays where it was.
 	for i in int(length / 0.9) + 1:
 		var along := from + dir * minf(length, i * 0.9 + _rng.randf() * 0.4)
 		for sd: float in [-1.0, 1.0]:
 			var p := along + side * sd * (width * 0.5 + _rng.randf_range(-0.1, 0.15))
 			if _is_free(p, 0.2) or not snowy:
-				var r := _rng.randf_range(0.3, 0.55)
-				PropFactory.add_cylinder(_nav_region, r, r + 0.1, 0.02, edge_col, Vector3(p.x, 0.016, p.y), 8)
+				_rng.randf()
 	if snowy:
-		# Old cobbles showing through the trodden snow.
+		# Some of the old paving stones stand a little proud of the road.
 		for i in int(length * width * 0.35):
 			var p := from + dir * _rng.randf() * length + side * _rng.randf_range(-0.42, 0.42) * width
-			var c := Color("8a8f98").lerp(Color("a9aeb6"), _rng.randf())
-			PropFactory.add_cylinder(_nav_region, _rng.randf_range(0.14, 0.24), 0.26, 0.03, c, Vector3(p.x, 0.04, p.y), 6, Vector3(0, _rng.randf() * 60.0, 0))
+			var c := color.lerp(Color("a9aeb6"), _rng.randf() * 0.7)
+			var r := _rng.randf_range(0.14, 0.24)
+			var turn := _rng.randf() * 60.0
+			if i % 3 == 0:
+				PropFactory.add_cylinder(_nav_region, r, r + 0.05, 0.05, c, Vector3(p.x, 0.02, p.y), 6, Vector3(0, turn, 0))
+
+
+## The town square: ring paving with a kerb, painted by the ground shader.
+## (The flagstones it replaces drew random numbers, so they still are drawn:
+## everything placed after them stays where it was.)
+func _plaza(centre: Vector2, radius: float, stone_a: Color, stone_b: Color, line: Color, first_ring: float) -> void:
+	_ground_mat.set_shader_parameter("plaza", Vector3(centre.x, centre.y, radius + 0.4))
+	_ground_mat.set_shader_parameter("plaza_a", stone_a)
+	_ground_mat.set_shader_parameter("plaza_b", stone_b)
+	_ground_mat.set_shader_parameter("plaza_line", line)
+	var ring_r := first_ring
+	while ring_r < radius - 0.3:
+		_rng.randf()
+		for k in int(TAU * ring_r / 1.05):
+			_rng.randf()
+		ring_r += 1.0
 
 
 func _distance_to_streets(p: Vector2) -> float:
@@ -248,8 +268,9 @@ func _shop_front(target: String, pos: Vector2, rot: float, size: Vector3) -> voi
 func _build_frostheim() -> void:
 	# Phase 9: cold, clear winter light. A low warm-white sun, blue sky
 	# light in the shadows; the warm windows and fires stand out against it.
-	_environment(Color("a6c0dc"), Color("7f9cd0"), 0.62, Color("cfdcec"), 0.0032, Color("fff0dc"), 0.98)
-	_ground([Color("b9c7da"), Color("d0dbe8"), Color("e8eef6"), Color("9fb0c6")], 0.3, 0.8)
+	_environment(Color("a6c0dc"), Color("86a0d4"), 0.6, Color("cfdcec"), 0.0032, Color("ffecd2"), 0.7)
+	_ground([Color("9db0cc"), Color("b4c5dc"), Color("d6e1ee"), Color("8d9cb4")], 0.3, 0.7, {
+		"road_kind": 1, "road_a": Color("747c8a"), "road_b": Color("99a2b0"), "road_line": Color("bccbdd"), "road_scale": 1.55})
 	var h := _half
 	var layout: Dictionary = area.layout
 	var plaza: Vector2 = layout.get("plaza", Vector2(0, -4))
@@ -262,22 +283,7 @@ func _build_frostheim() -> void:
 	_street(Vector2(0, h.y + 2), Vector2(0, -h.y - 2), 3.8, street, street_edge)
 	_street(Vector2(-h.x - 2, plaza.y), Vector2(h.x + 2, plaza.y), 3.4, street, street_edge)
 	# Plaza: wide paved circle with a darker ring and a snowy statue.
-	PropFactory.add_cylinder(_nav_region, plaza_r + 0.4, plaza_r + 0.4, 0.05, street_edge, Vector3(plaza.x, 0.035, plaza.y), 40)
-	PropFactory.add_cylinder(_nav_region, plaza_r, plaza_r, 0.06, Color("b3bac4"), Vector3(plaza.x, 0.05, plaza.y), 40)
-	PropFactory.add_cylinder(_nav_region, plaza_r * 0.55, plaza_r * 0.55, 0.065, Color("a2a9b3"), Vector3(plaza.x, 0.06, plaza.y), 32)
-	# Phase 9: rings of flagstones (each a little different) and snow
-	# drifted along the rim.
-	var ring_r := 2.9
-	while ring_r < plaza_r - 0.3:
-		var n_slabs := int(TAU * ring_r / 1.05)
-		var turn := _rng.randf() * TAU
-		for k in n_slabs:
-			var a := turn + k * TAU / n_slabs
-			var sp := plaza + Vector2(cos(a), sin(a)) * ring_r
-			var shade := Color("b3bac4").darkened(_rng.randf_range(-0.06, 0.14))
-			PropFactory.add_box(_nav_region, Vector3(0.9, 0.04, TAU * ring_r / n_slabs - 0.08), shade,
-				Vector3(sp.x, 0.09, sp.y), Vector3(0, -rad_to_deg(a), 0))
-		ring_r += 1.0
+	_plaza(plaza, plaza_r, Color("868e9b"), Color("aeb6c2"), Color("dbe5f0"), 2.9)
 	for k2 in 14:
 		var a2 := _rng.randf() * TAU
 		var dp := plaza + Vector2(cos(a2), sin(a2)) * (plaza_r + 0.2)
@@ -409,7 +415,8 @@ func _build_frostheim() -> void:
 ## ash under a red sky, with a lava fountain on the plaza.
 func _build_glodhavn() -> void:
 	_environment(Color("4a3c3a"), Color("988e94"), 0.62, Color("5a4e4c"), 0.004, Color("ffe2cc"), 0.95)
-	_ground([Color("3e3a38"), Color("4e4946"), Color("5e5854"), Color("4a3c36")], 0.35, 0.0)
+	_ground([Color("45403f"), Color("544e4c"), Color("6c6461"), Color("57402f")], 0.4, 0.0, {
+		"road_kind": 1, "road_a": Color("5c5654"), "road_b": Color("7d7570"), "road_line": Color("393332"), "road_scale": 1.5})
 	var h := _half
 	var layout: Dictionary = area.layout
 	var plaza: Vector2 = layout.get("plaza", Vector2(0, -3))
@@ -418,18 +425,7 @@ func _build_glodhavn() -> void:
 	var street_edge := Color("3e3834")
 	_street(Vector2(0, h.y + 2), Vector2(0, -h.y - 2), 3.8, street, street_edge)
 	_street(Vector2(-h.x - 2, plaza.y), Vector2(h.x + 2, plaza.y), 3.4, street, street_edge)
-	PropFactory.add_cylinder(_nav_region, plaza_r + 0.4, plaza_r + 0.4, 0.05, Color("2e2826"), Vector3(plaza.x, 0.035, plaza.y), 40)
-	PropFactory.add_cylinder(_nav_region, plaza_r, plaza_r, 0.06, Color("6a625c"), Vector3(plaza.x, 0.05, plaza.y), 40)
-	var ring_r := 3.4
-	while ring_r < plaza_r - 0.3:
-		var n_slabs := int(TAU * ring_r / 1.05)
-		var turn := _rng.randf() * TAU
-		for k in n_slabs:
-			var a := turn + k * TAU / n_slabs
-			var sp := plaza + Vector2(cos(a), sin(a)) * ring_r
-			PropFactory.add_box(_nav_region, Vector3(0.9, 0.04, TAU * ring_r / n_slabs - 0.08), Color("5a524c").darkened(_rng.randf_range(-0.08, 0.15)),
-				Vector3(sp.x, 0.09, sp.y), Vector3(0, -rad_to_deg(a), 0))
-		ring_r += 1.0
+	_plaza(plaza, plaza_r, Color("57504d"), Color("7a706a"), Color("2e2826"), 3.4)
 	# The lava fountain: a stone basin with glowing lava and a black obelisk.
 	_reserved.append([plaza, 3.0])
 	var fountain := Node3D.new()

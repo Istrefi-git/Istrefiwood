@@ -79,7 +79,8 @@ func _environment(bg: Color, ambient: Color, ambient_energy: float, fog: Color, 
 	env.ambient_light_color = ambient
 	env.ambient_light_energy = ambient_energy
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 0.78
+	env.tonemap_white = 1.3
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.06
@@ -90,8 +91,8 @@ func _environment(bg: Color, ambient: Color, ambient_energy: float, fog: Color, 
 		env.fog_light_color = fog
 		env.fog_density = fog_density
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.0
-	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.14
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

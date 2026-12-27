@@ -21,7 +21,7 @@ const QuestLog := preload("res://scripts/core/quest_log.gd")
 ## The utility buttons under the attacks (keys 5-8).
 const UTILITY_ACTIONS := ["defend", "potion", "mana_potion", "flee"]
 const MAX_ATTACK_SLOTS := 4
-const LOG_LINES := 4
+const LOG_LINES := 3
 const LOG_LINES_COMPACT := 2
 
 var _root: Control
@@ -443,6 +443,23 @@ func _build_banner() -> void:
 
 
 func _build_log_and_actions(skills: Array) -> void:
+	# Phase 12: a soft dark band, so the panel reads on snow and sunny grass too.
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.03, 0.025, 0.04, 0.0))
+	fade.set_color(1, Color(0.03, 0.025, 0.04, 0.82))
+	var fade_tex := GradientTexture2D.new()
+	fade_tex.gradient = fade
+	fade_tex.fill_to = Vector2(0, 1)
+	fade_tex.width = 8
+	fade_tex.height = 64
+	var band := TextureRect.new()
+	band.texture = fade_tex
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	band.offset_top = -150 if ScreenScale.compact else -270
+	_root.add_child(band)
 	var bottom := VBoxContainer.new()
 	bottom.anchor_left = 0.5
 	bottom.anchor_right = 0.5
@@ -461,11 +478,11 @@ func _build_log_and_actions(skills: Array) -> void:
 	_root.add_child(bottom)
 
 	var log_panel := PanelContainer.new()
-	var ls := UIStyle.panel(Color(0.08, 0.06, 0.05, 0.78), UIStyle.GOLD_DARK, 12, 2)
-	ls.content_margin_top = 4 if compact else 8
-	ls.content_margin_bottom = 4 if compact else 8
+	var ls := UIStyle.panel(Color(0.08, 0.06, 0.05, 0.66), UIStyle.GOLD_DARK.darkened(0.2), 10, 1)
+	ls.content_margin_top = 4 if compact else 5
+	ls.content_margin_bottom = 4 if compact else 6
 	log_panel.add_theme_stylebox_override("panel", ls)
-	log_panel.custom_minimum_size = Vector2(0, 40 if compact else 104)
+	log_panel.custom_minimum_size = Vector2(0, 40 if compact else 82)
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(log_panel)
 	_log_box = VBoxContainer.new()
@@ -625,7 +642,7 @@ func set_actions_enabled(enabled: bool, availability: Dictionary = {}, potions: 
 		var reason: String = availability.get(id, "")
 		# Unavailable actions stay clickable but dimmed: pressing one explains why.
 		button.disabled = not enabled
-		button.modulate = Color(1, 1, 1, 1) if enabled and reason == "" else Color(0.75, 0.75, 0.75, 0.5)
+		button.modulate = Color(1, 1, 1, 1) if enabled and reason == "" else Color(0.74, 0.72, 0.7, 0.9)
 	for i in _skills.size():
 		var id := "skill_%d" % i
 		if not _button_subtitles.has(id):

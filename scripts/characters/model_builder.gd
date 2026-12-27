@@ -358,7 +358,7 @@ func _merge_glows(seg: Node3D) -> void:
 	for mi in glows:
 		var mat := mi.material_override as StandardMaterial3D
 		var energy: float = mat.emission_energy_multiplier if mat.emission_enabled else 1.0
-		var lin := mat.albedo_color.srgb_to_linear() * clampf(energy * 0.62, 0.9, 1.5) / GLOW_SCALE
+		var lin := mat.albedo_color * clampf(energy * 0.62, 0.9, 1.5) / GLOW_SCALE
 		lin.a = 1.0
 		var xform := mi.transform
 		var nbasis := xform.basis.inverse().transposed()
@@ -434,7 +434,7 @@ func _merge_segment(seg: Node3D) -> void:
 			if mi.get_meta("metal", false) != metal:
 				continue
 			var mat := mi.material_override as StandardMaterial3D
-			var color := mat.albedo_color.srgb_to_linear()
+			var color := mat.albedo_color
 			var xform := mi.transform
 			var nbasis := xform.basis.inverse().transposed()
 			for s_idx in mi.mesh.get_surface_count():

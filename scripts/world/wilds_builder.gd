@@ -14,7 +14,6 @@ extends "res://scripts/world/region_builder.gd"
 ## layout keys: "paths": [[from, to, width]], "landmarks": [{type, pos, ...}],
 ## "trees": number of trees, "rocks": number of rocks, "props": extra scatter.
 
-const GrassShader := preload("res://assets/shaders/grass_ground.gdshader")
 const WaterShader := preload("res://assets/shaders/water.gdshader")
 const Foliage := preload("res://scripts/world/foliage.gd")
 
@@ -22,25 +21,25 @@ const Foliage := preload("res://scripts/world/foliage.gd")
 ## environment (background, ambient, ambient energy, fog, fog density, sun,
 ## sun energy).
 const THEMES := {
-	"utmark": {"path": Color("c9a874"), "path_edge": Color("9c7f55")},
+	"utmark": {"path": Color("b8976a"), "path_edge": Color("7c6444")},
 	"skyggeskog": {
 		"ground": [Color("2b4034"), Color("38523f"), Color("4a6650"), Color("4a3e62")], "patch": 0.5, "sparkle": 0.0,
 		"path": Color("574a3e"), "path_edge": Color("352d26"),
 		"env": [Color("222838"), Color("7a7cac"), 1.0, Color("38405a"), 0.007, Color("dcd0ff"), 0.92]},
 	"frostfjell": {
-		"ground": [Color("97a6ba"), Color("b0bdcd"), Color("ccd6e3"), Color("6f7a8a")], "patch": 0.4, "sparkle": 0.8,
-		"path": Color("8e98a6"), "path_edge": Color("6a7380"),
-		"env": [Color("a4bad6"), Color("7890c4"), 0.52, Color("c4d4e8"), 0.0045, Color("fff2e0"), 0.88]},
+		"ground": [Color("8497b4"), Color("9fb0c8"), Color("c6d3e3"), Color("6d7a8e")], "patch": 0.45, "sparkle": 0.7,
+		"path": Color("8a95a6"), "path_edge": Color("a9b8cb"), "path_kind": 1, "path_scale": 1.3,
+		"env": [Color("a4bad6"), Color("869cce"), 0.55, Color("c4d4e8"), 0.0045, Color("ffeed8"), 0.66]},
 	"ruiner": {
-		"ground": [Color("6a6a52"), Color("7f7d62"), Color("98947a"), Color("566b44")], "patch": 0.6, "sparkle": 0.0,
-		"path": Color("b9b09a"), "path_edge": Color("8a8370"),
+		"ground": [Color("5e6644"), Color("727a50"), Color("92935f"), Color("8c8468")], "patch": 0.6, "sparkle": 0.0,
+		"path": Color("a39c8c"), "path_edge": Color("6a6a50"), "path_kind": 2, "path_scale": 0.95,
 		"env": [Color("6a5a70"), Color("8a7a98"), 0.55, Color("9a8aa0"), 0.004, Color("ffd2a0"), 0.8]},
 	"aske": {
-		"ground": [Color("4a4644"), Color("5c5754"), Color("726c68"), Color("4a3c36")], "patch": 0.45, "sparkle": 0.0,
-		"path": Color("7a726c"), "path_edge": Color("4a4440"),
+		"ground": [Color("4c4848"), Color("5e5958"), Color("7e7875"), Color("5a3e30")], "patch": 0.55, "sparkle": 0.0,
+		"path": Color("8a7f76"), "path_edge": Color("4a4240"),
 		"env": [Color("4a3c3a"), Color("948a90"), 0.6, Color("5a4e4c"), 0.005, Color("ffe2cc"), 0.9]},
 	"ildfjell": {
-		"ground": [Color("302c2c"), Color("3e3a39"), Color("524c4a"), Color("4a2a22")], "patch": 0.55, "sparkle": 0.0,
+		"ground": [Color("35302f"), Color("443f3e"), Color("5e5653"), Color("5a382c")], "patch": 0.5, "land": {"land_kind": 5, "land_scale": 0.5}, "sparkle": 0.0,
 		"path": Color("6a625c"), "path_edge": Color("38322f"),
 		"env": [Color("38282a"), Color("a08488"), 0.62, Color("4a3634"), 0.0065, Color("ffccaa"), 0.82]},
 }
@@ -78,26 +77,24 @@ func build(area_data: Resource) -> void:
 
 func _ground_for_theme() -> void:
 	if str(area.theme) == "utmark":
-		_environment(Color("a8d0f0"), Color("c0d0f0"), 0.6, Color("d8e4d0"), 0.0035, Color("ffe8c4"), 1.08)
-		var ground := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = area.size + Vector2(90, 90)
-		ground.mesh = plane
-		var mat := ShaderMaterial.new()
-		mat.shader = GrassShader
-		mat.set_shader_parameter("color_dark", Color(0.23, 0.38, 0.16))
-		mat.set_shader_parameter("color_mid", Color(0.32, 0.47, 0.2))
-		mat.set_shader_parameter("color_light", Color(0.44, 0.55, 0.26))
-		mat.set_shader_parameter("color_dry", Color(0.62, 0.6, 0.3))
-		ground.material_override = mat
-		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(ground)
-		_ground_collider()
+		_environment(Color("a8d0f0"), Color("c0d0f0"), 0.6, Color("d8e4d0"), 0.0035, Color("ffe8c4"), 0.86)
+		_ground([Color(0.22, 0.37, 0.15), Color(0.31, 0.47, 0.19), Color(0.44, 0.57, 0.25), Color(0.6, 0.55, 0.27)], 0.55, 0.0, _road_look())
 		return
 	var env: Array = _theme["env"]
 	_environment(env[0], env[1], env[2], env[3], env[4], env[5], env[6])
 	var g: Array = _theme["ground"]
-	_ground(g, float(_theme["patch"]), float(_theme["sparkle"]))
+	_ground(g, float(_theme["patch"]), float(_theme["sparkle"]), _road_look())
+
+
+## How the paths of this theme are painted.
+func _road_look() -> Dictionary:
+	var path: Color = _theme["path"]
+	var look := {
+		"road_kind": int(_theme.get("path_kind", 0)), "road_scale": float(_theme.get("path_scale", 1.0)),
+		"road_a": path.darkened(0.2), "road_b": path.lightened(0.04), "road_line": _theme["path_edge"], "ruts": 1.0,
+	}
+	look.merge(_theme.get("land", {}), true)
+	return look
 
 
 ## Thick nature outside the walkable area so the place never ends in a void.

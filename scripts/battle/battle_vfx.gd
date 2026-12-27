@@ -109,7 +109,7 @@ func damage_number(pos: Vector3, text: String, color: Color, big: bool = false, 
 # -----------------------------------------------------------------------------
 
 func flash(model: Node3D, color: Color = Color(1, 1, 1), duration: float = 0.25) -> void:
-	var mat := glow_material(Color(color, 0.85))
+	var mat := glow_material(Color(color, 0.6))
 	var meshes: Array[MeshInstance3D] = []
 	_collect_meshes(model, meshes)
 	for mi in meshes:

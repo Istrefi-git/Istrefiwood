@@ -359,7 +359,7 @@ const AREAS := {
 		"requires_level": 9,
 		"size": Vector2(58, 50), "camera_distance": 24.0,
 		"exit_position": Vector2(0, 22.4), "start_position": Vector2(0, 20.0),
-		"arena": "forest",
+		"arena": "valley",
 		"layout": {
 			"trees": 70, "rocks": 22, "props": 14,
 			"paths": [
@@ -774,7 +774,7 @@ const AREAS := {
 		"entrance_label": "Veien mot Askelandet", "requires_level": 40,
 		"size": Vector2(60, 56), "camera_distance": 25.0,
 		"exit_position": Vector2(0, 25.4), "start_position": Vector2(0, 22.6),
-		"arena": "lava",
+		"arena": "ash",
 		"layout": {
 			"levels": "Nivå 40–70", "level_max": 40,
 			"plaza": Vector2(0, -3), "plaza_radius": 8.0,
@@ -943,7 +943,7 @@ const AREAS := {
 		"requires_level": 40,
 		"size": Vector2(84, 72), "camera_distance": 24.0,
 		"exit_position": Vector2(39.2, 0), "start_position": Vector2(36.6, 0),
-		"arena": "lava",
+		"arena": "ash",
 		"layout": {
 			"trees": 46, "rocks": 30, "props": 18,
 			"paths": [
@@ -996,7 +996,7 @@ const AREAS := {
 		"requires_level": 54,
 		"size": Vector2(80, 76), "camera_distance": 24.0,
 		"exit_position": Vector2(0, 35.4), "start_position": Vector2(0, 32.8),
-		"arena": "lava",
+		"arena": "ash",
 		"layout": {
 			"trees": 26, "rocks": 34, "props": 20,
 			"paths": [

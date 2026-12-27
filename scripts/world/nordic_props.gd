@@ -574,6 +574,17 @@ static func create_statue() -> Node3D:
 	return s
 
 
+## Takes the snow off a prop that stands indoors.
+static func without_snow(prop: Node3D) -> Node3D:
+	for child in prop.get_children():
+		if child is MeshInstance3D:
+			var mat := (child as MeshInstance3D).material_override as StandardMaterial3D
+			if mat != null and (mat.albedo_color == SNOW or mat.albedo_color == SNOW_SHADE):
+				prop.remove_child(child)
+				child.queue_free()
+	return prop
+
+
 # -----------------------------------------------------------------------------
 # Street props
 # -----------------------------------------------------------------------------

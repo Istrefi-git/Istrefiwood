@@ -24,7 +24,7 @@ static func _tri_mesh(tris: Array) -> ArrayMesh:
 	var uvs := PackedVector2Array()
 	for t: Array in tris:
 		var col: Color = t[3]
-		var lin := col.srgb_to_linear()
+		var lin := col
 		var n := ((t[1] as Vector3) - (t[0] as Vector3)).cross((t[2] as Vector3) - (t[0] as Vector3)).normalized()
 		if n.y < 0.0:
 			n = -n
@@ -183,7 +183,7 @@ static func scatter(parent: Node3D, kind: String, points: Array, rng: RandomNumb
 			var col: Color = palette[rng.randi() % palette.size()]
 			var jitter := rng.randf_range(-0.06, 0.06)
 			col = col.lightened(jitter) if jitter > 0.0 else col.darkened(-jitter)
-			mm.set_instance_color(i, col.srgb_to_linear())
+			mm.set_instance_color(i, col)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Foliage_%s_%d_%d" % [kind, key.x, key.y]
 		mmi.multimesh = mm
