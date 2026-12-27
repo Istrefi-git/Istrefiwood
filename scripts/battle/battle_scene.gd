@@ -1423,7 +1423,7 @@ func _play_heal(ev: Dictionary) -> void:
 	var root := _player_root if target == "player" else _eroot(idx)
 	var amount := int(ev["amount"])
 	_vfx.damage_number(root.position + Vector3(0, _height(target, idx) + 0.1, 0), "+%d" % amount, COLOR_HEAL)
-	_vfx.sparkles(root.position + Vector3(0, 0.9, 0), COLOR_HEAL, 22)
+	_vfx.empower(Vector3(root.position.x, 0, root.position.z), COLOR_HEAL, _height(target, idx))
 	if target == "player":
 		_shown_player_hp = int(ev["remaining"])
 		_refresh_player_bars()
@@ -1449,7 +1449,10 @@ func _play_status(ev: Dictionary) -> void:
 		"status":
 			_ui.add_log(ev["text"], col)
 			_vfx.damage_number(top + Vector3(0, 0.4, 0), "%s!" % str(ev.get("name", "")), col)
-			_vfx.sparkles(root.position + Vector3(0, _height(target, idx) * 0.6, 0), col, 16)
+			if bool(StatusEffects.def(id).get("debuff", false)):
+				_vfx.sparkles(root.position + Vector3(0, _height(target, idx) * 0.6, 0), col, 16)
+			else:
+				_vfx.empower(Vector3(root.position.x, 0, root.position.z), col, _height(target, idx))
 			_ui.set_statuses(on_player, idx, StatusEffects.chips(c))
 			await _wait(0.4)
 		"status_tick":

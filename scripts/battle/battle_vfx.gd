@@ -64,35 +64,55 @@ func _fade_and_free(node: Node3D, mat: StandardMaterial3D, duration: float, dela
 # Damage numbers
 # -----------------------------------------------------------------------------
 
+## Moves a point down (and a little nearer the camera) until something rising
+## `rise` metres from it stays below the health panels at the top of the screen.
+func _below_panels(pos: Vector3, rise: float) -> Vector3:
+	if camera == null or not camera.is_inside_tree():
+		return pos
+	var limit := camera.get_viewport().get_visible_rect().size.y * 0.2
+	for k in 30:
+		if camera.unproject_position(pos + Vector3(0, rise, 0)).y >= limit:
+			break
+		pos.y -= 0.1
+	return pos
+
+
 func damage_number(pos: Vector3, text: String, color: Color, big: bool = false, subtitle: String = "") -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.fixed_size = false
-	label.pixel_size = 0.0055 if big else 0.0042
+	# Numbers are what the eye looks for, so they are large; words ("Bom!",
+	# the name of an effect) stay smaller.
+	var number := text.lstrip("+-").is_valid_int()
+	label.pixel_size = (0.0098 if big else 0.0074) if number else 0.005
 	label.font_size = 72
-	label.outline_size = 18
+	label.outline_size = 22
 	label.modulate = color
 	label.outline_modulate = Color(0.08, 0.04, 0.02, 1.0)
 	label.render_priority = 10
 	label.outline_render_priority = 9
-	label.position = pos + Vector3(randf_range(-0.25, 0.25), 0, 0)
+	label.position = _below_panels(pos, 1.0 + label.pixel_size * (70.0 if subtitle != "" else 40.0)) \
+		+ Vector3(randf_range(-0.25, 0.25), 0, 0)
 	add_child(label)
 	if subtitle != "":
 		var sub := Label3D.new()
 		sub.text = subtitle
 		sub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		sub.no_depth_test = true
-		sub.pixel_size = 0.0032
+		sub.pixel_size = 0.0038
 		sub.font_size = 64
 		sub.outline_size = 14
 		sub.modulate = Color("ffe08a")
 		sub.outline_modulate = Color(0.25, 0.05, 0.0)
 		sub.render_priority = 10
 		sub.outline_render_priority = 9
-		sub.position = Vector3(0, 0.42, 0)
+		sub.position = Vector3(0, label.pixel_size * 58.0, 0)
 		label.add_child(sub)
+		var fade := sub.create_tween().set_parallel(true)
+		fade.tween_property(sub, "modulate:a", 0.0, 0.45).set_delay(0.9)
+		fade.tween_property(sub, "outline_modulate:a", 0.0, 0.45).set_delay(0.9)
 	label.scale = Vector3.ONE * (0.4 if big else 0.6)
 	var tw := label.create_tween()
 	tw.tween_property(label, "scale", Vector3.ONE * (1.25 if big else 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -200,6 +220,36 @@ func aura(pos: Vector3, color: Color, radius: float = 1.0) -> Node3D:
 	tw.tween_property(mat, "albedo_color:a", 0.25, 0.5)
 	tw.tween_property(mat, "albedo_color:a", 0.8, 0.5)
 	return root
+
+
+## A strengthening effect takes hold: a spell circle under the fighter, thin
+## shafts of light that shoot up around it, and motes that rise with them.
+func empower(pos: Vector3, color: Color, height: float = 2.0) -> void:
+	var radius := clampf(height * 0.42, 0.8, 1.8)
+	var circle := magic_circle(pos, color, radius)
+	get_tree().create_timer(1.0).timeout.connect(clear_node.bind(circle))
+	for k in 9:
+		var a := TAU * k / 9.0
+		var tall := height * randf_range(0.55, 1.05)
+		var shaft := CylinderMesh.new()
+		shaft.top_radius = 0.0
+		shaft.bottom_radius = 0.055
+		shaft.height = tall
+		shaft.radial_segments = 6
+		shaft.rings = 1
+		var foot := pos + Vector3(cos(a), 0, sin(a)) * radius * 0.92
+		var mi := _mesh(shaft, Color(color, 0.0), foot + Vector3(0, tall * 0.1, 0), false)
+		mi.scale = Vector3(1, 0.1, 1)
+		var delay := 0.035 * k
+		var mat: StandardMaterial3D = mi.material_override
+		var tw := mi.create_tween().set_parallel(true)
+		tw.tween_property(mat, "albedo_color:a", 0.8, 0.12).set_delay(delay)
+		tw.tween_property(mi, "scale", Vector3.ONE, 0.3).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "position:y", tall * 0.5, 0.3).set_delay(delay)
+		tw.chain().tween_property(mat, "albedo_color:a", 0.0, 0.5)
+		tw.tween_property(mi, "position:y", tall * 0.5 + height * 0.5, 0.5)
+		tw.chain().tween_callback(mi.queue_free)
+	sparkles(pos + Vector3(0, height * 0.35, 0), color, 26)
 
 
 func clear_node(node: Node3D) -> void:
